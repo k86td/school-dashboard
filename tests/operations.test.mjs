@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validerOperations, tagAjout } from "../src/app/operations.js";
+import { validerOperations, tagAjout, tagModifie } from "../src/app/operations.js";
+import { replaceTag, formatTag } from "../src/app/tag.js";
+import { tagFormulaire } from "../src/app/views/evenement.js";
 import { normalizeEvent } from "../src/app/model.js";
 
 const events = [
@@ -19,7 +21,7 @@ test("validerOperations garde les opérations sûres et explique les rejets", ()
     { op: "ajouter", titre: "Y", type: "etude", cours: "MAT-1900", debut: "2026-12-04T20:00", fin: "2026-12-04T19:00" },
     { op: "renommer", id: "a", titre: "" },
   ], { events, cours });
-  assert.deepEqual(ok.map((o) => o.op), ["deplacer", "ajouter"]);
+  assert.deepEqual(ok.map((o) => o.op), ["modifier", "ajouter"]);
   assert.equal(ok[0].debut.getHours(), 17);
   assert.deepEqual(ok[1].obj, ["MAT-1900/c5/o4"]);
   assert.deepEqual(rejets.map((r) => r.raison), [
@@ -30,4 +32,27 @@ test("validerOperations garde les opérations sûres et explique les rejets", ()
 
 test("validerOperations tolère une réponse sans opérations", () => {
   assert.deepEqual(validerOperations(undefined, { events, cours }), { ok: [], rejets: [] });
+});
+
+test("modifier ajoute un objectif au bloc existant sans créer d'événement", () => {
+  const ev = normalizeEvent({ id: "c", summary: "Étude Partiel 3", start: { dateTime: "2026-12-01T14:00:00" }, end: { dateTime: "2026-12-01T16:00:00" }, description: "[sd] type=etude cours=MAT-1900 obj=MAT-1900/c5/o3 statut=planifie\n----\nnote" });
+  const objectifs = ["MAT-1900/c5/o3", "MAT-1900/c5/o4"];
+  const { ok, rejets } = validerOperations([
+    { op: "modifier", id: "c", ajouterObj: ["MAT-1900/c5/o4", "MAT-1900/c9/o99"] },
+    { op: "modifier", id: "c", titre: "Étude Partiel 3" },
+    { op: "renommer", id: "c", titre: "Nouveau" },
+  ], { events: [ev], cours, objectifs });
+  assert.deepEqual(ok.map((o) => o.op), ["modifier", "modifier"]);
+  assert.deepEqual(ok[0].obj, ["MAT-1900/c5/o3", "MAT-1900/c5/o4"]);
+  assert.equal(ok[0].titre, undefined);
+  assert.equal(ok[1].titre, "Nouveau");
+  assert.deepEqual(rejets.map((r) => r.raison), ["aucun changement pour « Étude Partiel 3 »"]);
+  assert.equal(replaceTag(ev.description, tagModifie(ev, ok[0])), "[sd] type=etude cours=MAT-1900 obj=MAT-1900/c5/o3,o4 statut=planifie\n----\nnote");
+});
+
+test("tagFormulaire garde le statut et réécrit objectifs et échéance", () => {
+  const ev = normalizeEvent({ id: "d", summary: "Bloc", start: { dateTime: "2026-12-01T14:00:00" }, end: { dateTime: "2026-12-01T16:00:00" }, description: "[sd] type=etude cours=MAT-1900 obj=MAT-1900/c5/o3 statut=partiel fin=15:00" });
+  const tag = tagFormulaire(ev, { type: "etude", cours: "MAT-1900", obj: new Set(["MAT-1900__c6__o1", "MAT-1900__c5__o4"]), echeance: "MAT-1900__final" });
+  assert.equal(formatTag(tag), "[sd] type=etude cours=MAT-1900 obj=MAT-1900/c5/o4,MAT-1900/c6/o1 echeance=MAT-1900/final statut=partiel fin=15:00");
+  assert.equal(formatTag(tagFormulaire(ev, { type: "labo", cours: "MAT-1900", obj: new Set(), echeance: "" })), "[sd] type=labo cours=MAT-1900");
 });

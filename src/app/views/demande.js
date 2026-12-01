@@ -2,11 +2,11 @@
 import { h, toast } from "../ui.js";
 import { isoLocal, addDays, jourCourt, heure, ymd } from "../dates.js";
 import { messageErreur, COLOR_ID } from "../agenda.js";
-import { validerOperations, tagAjout } from "../operations.js";
-import { objTagId, formatTag } from "../tag.js";
+import { validerOperations, tagAjout, tagModifie } from "../operations.js";
+import { objTagId, objDocId, formatTag, replaceTag } from "../tag.js";
 import { dateEcheance } from "../model.js";
 
-const VERBE = { ajouter: "AJOUT", deplacer: "DÉPLACE", renommer: "RENOMME", retirer: "RETIRE" };
+const VERBE = { ajouter: "AJOUT", modifier: "MODIFIE", retirer: "RETIRE" };
 
 export function renderDemande(ctx) {
   if (!ctx.sample || !ctx.agenda?.calendarId) return null;
@@ -16,7 +16,7 @@ export function renderDemande(ctx) {
     prop ? h("div", { class: "card prop" },
       prop.message ? h("p", { class: "small" }, h("span", { class: "spark", "aria-hidden": "true" }, "✻"), prop.message) : null,
       prop.ok.length
-        ? h("ul", { class: "ops" }, ...prop.ok.map((op) => h("li", null, h("span", { class: `opv ${op.op}` }, VERBE[op.op]), h("span", null, decrire(op)))))
+        ? h("ul", { class: "ops" }, ...prop.ok.map((op) => h("li", null, h("span", { class: `opv ${op.op}` }, VERBE[op.op]), h("span", null, decrire(op, ctx)))))
         : h("p", { class: "muted small" }, "Aucun changement à appliquer."),
       prop.rejets.length ? h("p", { class: "muted small" }, `${prop.rejets.length} changement${prop.rejets.length > 1 ? "s" : ""} ignoré${prop.rejets.length > 1 ? "s" : ""} : ${prop.rejets.map((r) => r.raison).join(", ")}.`) : null,
       h("div", { class: "row" },
@@ -33,12 +33,23 @@ export function renderDemande(ctx) {
   );
 }
 
-function decrire(op) {
+function decrire(op, ctx) {
   const quand = (a, b) => `${jourCourt(a)} ${heure(a)} – ${heure(b)}`;
-  if (op.op === "ajouter") return `${op.titre} · ${op.cours} · ${quand(op.debut, op.fin)}`;
-  if (op.op === "deplacer") return `${op.ev.titre} : ${quand(op.ev.start, op.ev.end)} → ${quand(op.debut, op.fin)}`;
-  if (op.op === "renommer") return `${op.ev.titre} → ${op.titre}`;
-  return `${op.ev.titre} · ${quand(op.ev.start, op.ev.end)}`;
+  const texte = (id) => ctx.state.objectifs.find((o) => o.id === objDocId(id))?.texte || id;
+  if (op.op === "ajouter") return `${op.titre} · ${op.cours} · ${quand(op.debut, op.fin)}${op.obj.length ? ` · ${op.obj.length} obj.` : ""}`;
+  if (op.op === "retirer") return `${op.ev.titre} · ${quand(op.ev.start, op.ev.end)}`;
+  const ch = [];
+  if (op.titre) ch.push(`renommé « ${op.titre} »`);
+  if (op.debut) ch.push(`${quand(op.ev.start, op.ev.end)} → ${quand(op.debut, op.fin)}`);
+  if (op.obj) {
+    const avant = op.ev.objIds.map(objTagId);
+    const plus = op.obj.filter((id) => !avant.includes(id)).map(texte);
+    const moins = avant.filter((id) => !op.obj.includes(id)).map(texte);
+    if (plus.length) ch.push(`+ ${plus.join(", ")}`);
+    if (moins.length) ch.push(`− ${moins.join(", ")}`);
+  }
+  if (op.echeance !== undefined) ch.push(op.echeance ? `prépare ${ctx.state.echeances.find((e) => e.id === objDocId(op.echeance))?.titre || op.echeance}` : "ne prépare plus d'échéance");
+  return `${op.ev.titre} (${jourCourt(op.ev.start)}) : ${ch.join(" ; ")}`;
 }
 
 function contexte(ctx) {
@@ -53,12 +64,17 @@ function contexte(ctx) {
   }));
   const echeances = state.echeances.filter((e) => dateEcheance(e) >= state.now).sort((a, b) => dateEcheance(a) - dateEcheance(b)).slice(0, 12)
     .map((e) => ({ id: objTagId(e.id), titre: e.titre, type: e.type, date: e.date, chapitres: e.chapitres }));
-  const objectifs = state.objectifs.filter((o) => o.statut !== "maitrise").slice(0, 150).map((o) => ({ id: objTagId(o.id), texte: o.texte }));
+  // Objectifs déjà visés par un bloc de la semaine, même maîtrisés, puis les non maîtrisés.
+  const vises = new Set((state.weekEvents || []).flatMap((e) => e.objIds));
+  const objectifs = state.objectifs.filter((o) => vises.has(o.id)).concat(state.objectifs.filter((o) => !vises.has(o.id) && o.statut !== "maitrise"))
+    .slice(0, 200).map((o) => ({ id: objTagId(o.id), texte: o.texte }));
+  const sel = (state.weekEvents || []).find((e) => e.id === ctx.selection);
   return {
     maintenant: isoLocal(state.now).slice(0, 16),
+    evenementSelectionne: sel ? sel.id : undefined,
     semaine: { du: isoLocal(lundi).slice(0, 10), au: isoLocal(addDays(lundi, 6)).slice(0, 10) },
     cours: state.cours.map((c) => ({ sigle: c.id, nom: c.nom })),
-    evenements: evs, echeances, objectifsNonMaitrises: objectifs,
+    evenements: evs, echeances, objectifs,
   };
 }
 
@@ -75,18 +91,21 @@ Demande de l'étudiant : « ${consigne} »
 
 Règles :
 - Ne modifie que des événements "modifiable": true (référence-les par leur id). Les autres sont des contraintes (occupé).
+- Pour changer un événement existant (objectifs, titre, heures, échéance), utilise "modifier" sur son id, avec seulement les champs qui changent. Ne crée jamais un nouvel événement pour modifier un bloc existant, et ne renomme pas un bloc pour y ajouter un objectif.
+- "ajouter" sert seulement quand l'étudiant demande un nouveau bloc.
+- « Ce bloc », « cette session » ou une demande sans bloc précis désigne "evenementSelectionne" s'il existe. Si plusieurs blocs correspondent et qu'aucun n'est sélectionné, ne propose rien et demande lequel dans "message".
+- Les objectifs se désignent par leur id exact pris dans "objectifs" ; n'invente pas d'id.
 - Types : etude (bloc d'étude), tp (bloc TP/projet), labo, examen, remise. Un bloc d'étude vise si possible des objectifs (ids "SIGLE/cN/oN") et l'échéance qu'il prépare (id "SIGLE/xxx").
 - Évite les chevauchements, garde des blocs de 60 à 120 min sauf demande contraire.
 - Si la demande est ambiguë ou impossible, ne propose rien et explique pourquoi dans "message".
 Réponds seulement avec ce JSON :
 {"message":"une ou deux phrases pour l'étudiant","operations":[
  {"op":"ajouter","titre":"…","type":"etude","cours":"SIGLE","debut":"AAAA-MM-JJTHH:MM","fin":"AAAA-MM-JJTHH:MM","obj":["SIGLE/c5/o3"],"echeance":"SIGLE/xxx"},
- {"op":"deplacer","id":"…","debut":"AAAA-MM-JJTHH:MM","fin":"AAAA-MM-JJTHH:MM"},
- {"op":"renommer","id":"…","titre":"…"},
+ {"op":"modifier","id":"…","titre":"…","debut":"AAAA-MM-JJTHH:MM","fin":"AAAA-MM-JJTHH:MM","ajouterObj":["SIGLE/c5/o4"],"retirerObj":["SIGLE/c5/o3"],"echeance":"SIGLE/xxx"},
  {"op":"retirer","id":"…"}]}`;
   try {
     const out = await ctx.sample.json(prompt, { modelTier: "default" });
-    const v = validerOperations(out?.operations, { events: ctx.state.weekEvents || [], cours: ctx.state.cours });
+    const v = validerOperations(out?.operations, { events: ctx.state.weekEvents || [], cours: ctx.state.cours, objectifs: ctx.state.objectifs.map((o) => objTagId(o.id)) });
     d.proposition = { message: String(out?.message || ""), ...v };
     d.texte = "";
   } catch (e) {
@@ -112,9 +131,11 @@ async function appliquer(ctx) {
           calendarId: agenda.calendarId, summary: op.titre, description: formatTag(tagAjout(op)),
           startTime: isoLocal(op.debut), endTime: isoLocal(op.fin), colorId: COLOR_ID[op.type], notificationLevel: "NONE",
         });
-      } else if (op.op === "deplacer") await agenda.deplacer(op.ev, op.debut, op.fin);
-      else if (op.op === "renommer") await agenda.renommer(op.ev, op.titre);
-      else if (op.op === "retirer") await agenda.retirer(op.ev);
+      } else if (op.op === "modifier") {
+        const champs = { titre: op.titre, debut: op.debut, fin: op.fin };
+        if (op.obj || op.echeance !== undefined) champs.description = replaceTag(op.ev.description, tagModifie(op.ev, op));
+        await agenda.majEvenement(op.ev, champs);
+      } else if (op.op === "retirer") await agenda.retirer(op.ev);
       faits++;
     } catch (e) {
       toast(`${VERBE[op.op]} ${op.titre || op.ev?.titre} : ${messageErreur(e)}`, "bad");

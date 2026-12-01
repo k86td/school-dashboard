@@ -4,6 +4,7 @@ import { addDays, sameDay, heure, duree, jourCourt, JOURS, JOURS_LONGS, MOIS_LON
 import { lanes, visibleEnd, proportion, minutesFaites, minutesPrevues, estBloc, marque, objectifsDuChapitre, maitrises, dateEcheance, LIBELLE_ECHEANCE } from "../model.js";
 import { messageErreur } from "../agenda.js";
 import { renderDemande } from "./demande.js";
+import { echeanceLiee, evenementModifiable } from "./evenement.js";
 
 const HOUR_PX = 46;
 const TYPE_LABEL = { examen: "Examen", remise: "Remise", labo: "Labo", etude: "Étude", tp: "TP / projet", autre: "Autre" };
@@ -187,6 +188,7 @@ export function renderPopover(ctx) {
       : null,
     h("div", { class: "pop-actions" },
       marque(ev) ? h("button", { class: "btn ghost", type: "button", onclick: () => enregistrer(ctx, ev, objs, { statut: "planifie" }) }, "Effacer l'état") : null,
+      h("button", { class: "btn ghost", type: "button", onclick: () => ctx.openEventForm(ev.id) }, icon("crayon"), "Modifier le bloc"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn", type: "button", onclick: () => ctx.closePopover() }, "Annuler"),
       h("button", { class: "btn primary", type: "button", disabled: ctx.saving, onclick: () => enregistrer(ctx, ev, objs, f) }, ctx.saving ? "Enregistrement…" : "Enregistrer"),
@@ -268,7 +270,7 @@ function details(ctx, ev) {
       ev.lieu ? [h("dt", null, "Lieu"), h("dd", null, ev.lieu)] : null,
       ev.type === "autre" ? [h("dt", null, "Origine"), h("dd", { class: "muted" }, "Événement ajouté à la main, sans données du dashboard.")] : null,
     ),
-    estBloc(ev) ? h("button", { class: "btn", type: "button", onclick: () => ctx.openPopover(ev.id) }, marque(ev) ? "Modifier l'état du bloc" : "Comment ça s'est passé ?") : null,
+    actions(ctx, ev),
     objs.length
       ? h("div", { class: "card" }, h("h3", null, "Objectifs visés"),
           ...objs.map((o) => h("div", { class: "obj" }, box(o.statut), h("div", null, h("div", null, o.texte), h("div", { class: "muted small" }, o.dernierePratique ? `pratiqué ${depuis(o.dernierePratique, state.now)}` : "jamais pratiqué")))),
@@ -281,6 +283,15 @@ function details(ctx, ev) {
       : null,
     ev.note ? h("div", { class: "card" }, h("h3", null, "Notes"), h("p", { class: "pre" }, ev.note)) : null,
   ];
+}
+
+function actions(ctx, ev) {
+  const ech = echeanceLiee(ctx.state, ev);
+  const modifier = ech
+    ? h("button", { class: "btn", type: "button", onclick: () => ctx.openEcheanceForm(ech.cours, ech.id) }, icon("crayon"), "Modifier l'échéance")
+    : evenementModifiable(ev) ? h("button", { class: "btn", type: "button", onclick: () => ctx.openEventForm(ev.id) }, icon("crayon"), "Modifier") : null;
+  const etat = estBloc(ev) ? h("button", { class: "btn", type: "button", onclick: () => ctx.openPopover(ev.id) }, marque(ev) ? "Modifier l'état du bloc" : "Comment ça s'est passé ?") : null;
+  return modifier || etat ? h("div", { class: "row wrap" }, etat, modifier) : null;
 }
 
 function resumeSemaine(ctx) {

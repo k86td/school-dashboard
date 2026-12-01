@@ -114,14 +114,6 @@ export class Agenda {
     await this.rafraichir();
   }
 
-  async deplacer(ev, debut, fin) {
-    await this.mcp.callTool(SERVER, "update_event", { calendarId: this.calendarId, eventId: ev.id, startTime: isoLocal(debut), endTime: isoLocal(fin), notificationLevel: "NONE" });
-  }
-
-  async renommer(ev, titre) {
-    await this.mcp.callTool(SERVER, "update_event", { calendarId: this.calendarId, eventId: ev.id, summary: titre, notificationLevel: "NONE" });
-  }
-
   async modifier(eventId, { titre, debut, fin, allDay, lieu, description }) {
     const input = { calendarId: this.calendarId, eventId, summary: titre, startTime: isoLocal(debut), endTime: isoLocal(fin), notificationLevel: "NONE" };
     input.allDay = !!allDay;
@@ -129,6 +121,17 @@ export class Agenda {
     if (description !== undefined) input.description = description;
     await this.mcp.callTool(SERVER, "update_event", input);
     await this.rafraichir();
+  }
+
+  /** Mise à jour partielle : seuls les champs fournis changent. */
+  async majEvenement(ev, { titre, debut, fin, allDay, lieu, description, type }) {
+    const input = { calendarId: this.calendarId, eventId: ev.id, notificationLevel: "NONE" };
+    if (titre !== undefined) input.summary = titre;
+    if (debut && fin) { input.startTime = isoLocal(debut); input.endTime = isoLocal(fin); input.allDay = !!allDay; }
+    if (lieu !== undefined) input.location = lieu;
+    if (description !== undefined) input.description = description;
+    if (type && COLOR_ID[type]) input.colorId = COLOR_ID[type];
+    await this.mcp.callTool(SERVER, "update_event", input);
   }
 
   async retirer(ev) {

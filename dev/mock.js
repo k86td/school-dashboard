@@ -39,9 +39,18 @@
     async callTool(server, tool, input) {
       if (tool === "list_calendars") return { payload: { calendars: [{ id: "sd@group.calendar.google.com", summary: "SchoolDashboard" }] } };
       if (tool === "list_events") return { payload: list(input) };
-      if (tool === "update_event" && !input.startTime) { const e = events.find((x) => x.id === input.eventId); if (input.description !== undefined) e.d = input.description; if (input.summary) e.summary = input.summary; return { payload: toG(e) }; }
+      if (tool === "update_event") {
+        const e = events.find((x) => x.id === input.eventId);
+        if (input.description !== undefined) e.d = input.description;
+        if (input.summary) e.summary = input.summary;
+        if (input.location !== undefined) e.loc = input.location;
+        if (input.startTime) {
+          if (input.allDay) { e.allDay = input.startTime.slice(0, 10); delete e.start; delete e.end; }
+          else { delete e.allDay; e.start = input.startTime + "-05:00"; e.end = input.endTime + "-05:00"; }
+        }
+        return { payload: toG(e) };
+      }
       if (tool === "delete_event") { events = events.filter((x) => x.id !== input.eventId); return { payload: {} }; }
-      if (tool === "update_event" && input.startTime) { const e = events.find((x) => x.id === input.eventId); e.start = input.startTime + "-05:00"; e.end = input.endTime + "-05:00"; return { payload: toG(e) }; }
       if (tool === "create_event") {
         const id = "n" + Math.random().toString(36).slice(2, 8);
         const e = input.allDay ? { id, summary: input.summary, allDay: input.startTime.slice(0, 10), d: input.description } : { id, summary: input.summary, start: input.startTime + "-05:00", end: input.endTime + "-05:00", loc: input.location, d: input.description };
@@ -129,6 +138,7 @@
   async function sample() { return { text: "" }; }
   sample.json = async (prompt) => {
     await new Promise((r) => setTimeout(r, 400));
+    if (prompt.includes("Tu modifies l'agenda") && /Demande de l.étudiant : « [^»]*objectif/i.test(prompt)) return { message: "J'ajoute la forme complexe au bloc de ce soir.", operations: [{ op: "modifier", id: "e5", ajouterObj: ["MAT-1900/c5/o5"] }] };
     if (prompt.includes("Tu modifies l'agenda")) return { message: "Je déplace le bloc Ch. 6 à jeudi 13 h et j'ajoute une révision de Parseval vendredi soir.", operations: [{ op: "deplacer", id: "e6", debut: "2026-12-03T17:00", fin: "2026-12-03T19:00" }, { op: "ajouter", titre: "Parseval et forme complexe", type: "etude", cours: "MAT-1900", debut: "2026-12-04T19:00", fin: "2026-12-04T20:30", obj: ["MAT-1900/c5/o4", "MAT-1900/c5/o5"], echeance: "MAT-1900/final" }, { op: "retirer", id: "e17" }] };
     if (prompt.includes("début de chaque page")) return { resume: "J'ai trouvé 2 chapitres dans ce PDF : la suite du Ch. 6 (déjà existant) et un nouveau Ch. 7. Change le rattachement d'une section si besoin.", sections: [{ cle: "c6", num: 6, titre: "Équations aux dérivées partielles", pageDebut: 1, pageFin: 1 }, { cle: null, num: 7, titre: "Transformée de Fourier", pageDebut: 1, pageFin: 1 }] };
     if (prompt.includes("Chapitre : Ch. 7") || prompt.includes("Transformée de Fourier\nObjectifs")) return { objectifs: [{ texte: "Définir la transformée de Fourier et son inverse", poids: 1 }, { texte: "Calculer la transformée de fonctions usuelles", poids: 2 }, { texte: "Appliquer le théorème de convolution", poids: 3 }, { texte: "Résoudre une EDO par transformée de Fourier", poids: 3 }, ...Array.from({ length: 12 }, (_, i) => ({ texte: `Objectif supplémentaire numéro ${i + 1} sur la transformée de Fourier, formulé un peu plus longuement`, poids: 1 + (i % 3) }))] };

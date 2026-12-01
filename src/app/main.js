@@ -8,6 +8,7 @@ import { renderApercu, renderCours } from "./views/cours.js";
 import { renderEcheances, renderEcheancePanel } from "./views/echeances.js";
 import { renderCoursForm, renderEcheanceForm } from "./views/forms.js";
 import { renderConnaissances, nouveauFlow } from "./views/connaissances.js";
+import { renderEvenementForm } from "./views/evenement.js";
 
 const root = document.getElementById("app");
 
@@ -66,6 +67,7 @@ const ctx = {
   refreshAgenda() { if (this.agenda) { state.agendaRevalidating = true; this.agenda.rafraichir(); schedule(); } else boot(); },
   openCoursForm(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "cours"; this.editId = sigle || null; this.form = null; this.confirm = false; schedule(); },
   openEcheanceForm(sigle, echId) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.editId = echId || null; this.form = null; this.confirm = false; schedule(); },
+  openEventForm(id) { if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad"); this.popover = null; this.popForm = null; this.drawer = "evenement"; this.editId = id; this.form = null; this.confirm = false; schedule(); },
   openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
   closeDrawer() { this.drawer = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
 };
@@ -132,6 +134,7 @@ function render() {
   if (p === "semaine" && ctx.popover) layers.push(renderPopover(ctx));
   if (ctx.drawer === "cours") layers.push(renderCoursForm(ctx));
   else if (ctx.drawer === "echeance") layers.push(renderEcheanceForm(ctx));
+  else if (ctx.drawer === "evenement") layers.push(renderEvenementForm(ctx));
   else if (ctx.drawer === "connaissances") layers.push(renderConnaissances(ctx));
   root.replaceChildren(app, ...layers.filter(Boolean));
 
