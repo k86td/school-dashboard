@@ -1,0 +1,84 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Cours et objectifs</title><link rel="stylesheet" href="style.css">
+<style>
+.grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:22px 24px;overflow:auto}
+.cc{background:var(--surface);border:1px solid var(--border-soft);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+.cc .hd{padding:16px 18px 14px;border-bottom:1px solid var(--border-soft)}
+.cc .hd .nm{display:flex;align-items:center;gap:10px}
+.cc .hd b{font:500 12.5px var(--mono);color:var(--text-2)}
+.cc .hd h2{font:500 19px var(--serif)}
+.sec{padding:12px 18px;border-bottom:1px solid var(--border-soft)}
+.sec:last-child{border:0}
+.sec h3{font:600 11px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.next{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.next .when{margin-left:auto;font-size:12.5px;color:var(--text-2)}
+.next .when.soon{color:var(--c-exam)}
+.ch{display:grid;grid-template-columns:1fr 80px 92px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.ch .bar{height:5px}
+.ch .ago{font-size:12px;color:var(--text-3);text-align:right}.ch .ago.old{color:var(--c-remise)}
+.rv{display:flex;gap:8px;font-size:13px;padding:4px 0}.rv .ago{margin-left:auto;font-size:12px;color:var(--c-remise);white-space:nowrap}.rv .ago.never{color:var(--text-3)}
+.stats{display:flex;gap:18px;font-size:12.5px;color:var(--text-2)}
+.stats b{display:block;font:500 18px var(--serif);color:var(--text)}
+.open{padding:12px 18px;font-size:13px;color:var(--accent);margin-top:auto;border-top:1px solid var(--border-soft)}
+</style></head>
+<body><div class="app no-panel">
+<!--SIDE:c-->
+<main class="main">
+  <div class="top"><h1>Cours et objectifs</h1><span class="sub">Session A2026 · 3 cours</span><div class="spacer"></div><span class="btn">+ Échéance</span><span class="btn primary">+ Connaissances</span></div>
+  <div class="grid">
+    <!-- MAT -->
+    <div class="cc">
+      <div class="hd"><div class="nm"><span class="dot" style="background:#c586c0"></span><b>MAT-1900</b></div><h2>Mathématiques de l'ingénieur</h2>
+        <div style="margin-top:10px"><div class="bar"><i style="width:62%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">36 objectifs maîtrisés sur 58</div></div></div>
+      <div class="sec"><h3>Prochaines échéances</h3>
+        <div class="next"><span class="chip">Examen</span>Partiel 2 · Ch. 4 à 6<span class="when soon">ven. · dans 3 j</span></div>
+        <div class="next" style="margin-top:6px"><span class="chip">Projet</span>Mini-projet — Filtrage<span class="when">11 déc.</span></div></div>
+      <div class="sec"><div class="stats"><span><b>4 h 30</b>étude planifiée</span><span><b>1 h 30</b>faite cette semaine</span></div></div>
+      <div class="sec"><h3>Chapitres</h3>
+        <div class="ch">Ch. 4 Laplace<div class="bar"><i style="width:90%"></i></div><span class="ago old">il y a 18 j</span></div>
+        <div class="ch">Ch. 5 Séries de Fourier<div class="bar"><i style="width:58%"></i></div><span class="ago">hier</span></div>
+        <div class="ch">Ch. 6 EDP<div class="bar"><i style="width:33%"></i></div><span class="ago">il y a 3 j</span></div>
+        <div class="ch">Ch. 7 Transformée de Fourier<div class="bar"><i style="width:0%"></i></div><span class="ago">jamais</span></div></div>
+      <div class="sec"><h3>À revoir</h3>
+        <div class="rv"><span class="box"></span>Théorème de la valeur finale<span class="ago">il y a 21 j</span></div>
+        <div class="rv"><span class="box"></span>Fonction périodique et période<span class="ago">il y a 16 j</span></div>
+        <div class="rv"><span class="box"></span>Théorème de Parseval<span class="ago never">jamais</span></div></div>
+      <div class="open">Ouvrir le cours →</div>
+    </div>
+    <!-- GEL -->
+    <div class="cc">
+      <div class="hd"><div class="nm"><span class="dot" style="background:#6fa8dc"></span><b>GEL-2001</b></div><h2>Circuits II</h2>
+        <div style="margin-top:10px"><div class="bar"><i style="width:48%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">22 objectifs maîtrisés sur 46</div></div></div>
+      <div class="sec"><h3>Prochaines échéances</h3>
+        <div class="next"><span class="chip">Labo</span>Rapport labo 3<span class="when soon">mer. · demain</span></div>
+        <div class="next" style="margin-top:6px"><span class="chip">Examen</span>Final · tout le cours<span class="when">14 déc.</span></div></div>
+      <div class="sec"><div class="stats"><span><b>3 h</b>étude planifiée</span><span><b>2 h</b>faites cette semaine</span></div></div>
+      <div class="sec"><h3>Chapitres</h3>
+        <div class="ch">Ch. 4 Filtres actifs<div class="bar"><i style="width:80%"></i></div><span class="ago">il y a 6 j</span></div>
+        <div class="ch">Ch. 5 Réponse en fréquence<div class="bar"><i style="width:55%"></i></div><span class="ago">aujourd'hui</span></div>
+        <div class="ch">Ch. 6 Diagrammes de Bode<div class="bar"><i style="width:10%"></i></div><span class="ago">jamais</span></div></div>
+      <div class="sec"><h3>À revoir</h3>
+        <div class="rv"><span class="box"></span>Théorème de Thévenin en régime AC<span class="ago">il y a 25 j</span></div>
+        <div class="rv"><span class="box"></span>Ampli-op inverseur, gain<span class="ago">il y a 15 j</span></div>
+        <div class="rv"><span class="box"></span>Tracer un diagramme de Bode<span class="ago never">jamais</span></div></div>
+      <div class="open">Ouvrir le cours →</div>
+    </div>
+    <!-- IFT -->
+    <div class="cc">
+      <div class="hd"><div class="nm"><span class="dot" style="background:#9ccc65"></span><b>IFT-1004</b></div><h2>Programmation</h2>
+        <div style="margin-top:10px"><div class="bar"><i style="width:71%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">27 objectifs maîtrisés sur 38</div></div></div>
+      <div class="sec"><h3>Prochaines échéances</h3>
+        <div class="next"><span class="chip">TP</span>TP2 — Parseur JSON<span class="when">dim. · dans 5 j</span></div>
+        <div class="next" style="margin-top:6px"><span class="chip">Examen</span>Final<span class="when">18 déc.</span></div></div>
+      <div class="sec"><div class="stats"><span><b>1 h 30</b>étude planifiée</span><span><b>2 h 15</b>TP faites cette semaine</span></div></div>
+      <div class="sec"><h3>Chapitres</h3>
+        <div class="ch">Ch. 2 Listes chaînées<div class="bar"><i style="width:85%"></i></div><span class="ago">il y a 4 j</span></div>
+        <div class="ch">Ch. 3 Récursivité<div class="bar"><i style="width:60%"></i></div><span class="ago old">il y a 12 j</span></div>
+        <div class="ch">Ch. 4 Arbres<div class="bar"><i style="width:20%"></i></div><span class="ago">il y a 2 j</span></div></div>
+      <div class="sec"><h3>À revoir</h3>
+        <div class="rv"><span class="box"></span>Complexité d'un algorithme récursif<span class="ago">il y a 12 j</span></div>
+        <div class="rv"><span class="box"></span>Pile d'appels et récursion terminale<span class="ago">il y a 12 j</span></div></div>
+      <div class="open">Ouvrir le cours →</div>
+    </div>
+  </div>
+</main>
+</div></body></html>

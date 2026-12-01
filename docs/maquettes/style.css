@@ -110,3 +110,4 @@ pre.raw{font:11.5px/1.55 var(--mono);color:var(--text-2);background:var(--bg-sid
 .opt b{display:block;font-size:15px;color:var(--text)}
 .opt.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
 .sw{display:inline-block;width:16px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.course.on{background:var(--surface-2);color:var(--text)}

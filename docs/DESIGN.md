@@ -86,7 +86,17 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 ### 3.2 Cours et objectifs
 
-![Cours et objectifs](captures/cours.png)
+#### Aperçu de tous les cours
+
+![Aperçu des cours](captures/apercu.png)
+
+- Entrée « Cours et objectifs » de la barre latérale : une colonne par cours de la session, en pleine largeur.
+- Pour chaque cours : progression globale, prochaines échéances (en rouge si moins de 3 jours), heures planifiées et faites cette semaine, chapitres avec leur dernière pratique, et « À revoir » : les objectifs les moins récemment pratiqués ou jamais pratiqués.
+- « Ouvrir le cours » (ou clic sur un sigle dans la barre latérale) mène à la page du cours.
+
+#### Page d'un cours
+
+![Page d'un cours](captures/cours.png)
 
 - Une page par cours : ses échéances (date, type, progression), puis chapitres dépliables.
 - **Échéance** = tout jalon daté d'un cours : examen, remise de TP, de projet ou de labo. Un examen couvre des chapitres (progression = objectifs maîtrisés) ; une remise a un effort estimé (progression = heures de TP/projet faites).
@@ -109,9 +119,11 @@ Claude propose un **diff** (MAJ / AJOUT / DÉPLACE / RETIRE) puis l'applique à 
 ```mermaid
 flowchart LR
   S[Semaine] -- clic sur un bloc --> D[Panneau détails]
-  D -- « Voir le chapitre » --> C[Cours]
-  N[Barre latérale] --> S & C & E[Échéances]
+  D -- « Voir le chapitre » --> C[Page d'un cours]
+  N[Barre latérale] --> S & O[Cours et objectifs] & E[Échéances]
+  O -- « Ouvrir le cours » --> C
   N -- clic sur un sigle --> C
+  O -- « + Connaissances » --> A
   C -- « + Connaissances » --> A[Ajout de connaissances]
   C -- « + Échéance » --> X[Ajout d'échéance]
   E -- clic sur une échéance --> S
@@ -121,7 +133,8 @@ flowchart LR
 |---|---|---|
 | Semaine | Écran d'accueil, « quoi faire quand » | Naviguer entre les semaines, ouvrir un bloc |
 | Panneau détails | Contexte d'un bloc | Voir les objectifs visés, aller au chapitre |
-| Cours | Contenu d'un cours | Voir échéances et chapitres, cocher un objectif maîtrisé, ajouter des connaissances ou une échéance |
+| Cours et objectifs | Aperçu de tous les cours | Repérer l'échéance la plus proche et les sujets à revoir, ouvrir un cours |
+| Page d'un cours | Contenu d'un cours | Voir échéances et chapitres, cocher un objectif maîtrisé, ajouter des connaissances ou une échéance |
 | Échéances | Liste chronologique de toutes les échéances, tous cours confondus | Ajouter une échéance, sauter à la semaine ou au cours concerné |
 | Revue (dans Claude) | Mise à jour et replanification | Raconter l'avancement, valider le diff |
 
