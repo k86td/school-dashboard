@@ -114,6 +114,18 @@ export class Agenda {
     await this.rafraichir();
   }
 
+  async deplacer(ev, debut, fin) {
+    await this.mcp.callTool(SERVER, "update_event", { calendarId: this.calendarId, eventId: ev.id, startTime: isoLocal(debut), endTime: isoLocal(fin), notificationLevel: "NONE" });
+  }
+
+  async renommer(ev, titre) {
+    await this.mcp.callTool(SERVER, "update_event", { calendarId: this.calendarId, eventId: ev.id, summary: titre, notificationLevel: "NONE" });
+  }
+
+  async retirer(ev) {
+    await this.mcp.callTool(SERVER, "delete_event", { calendarId: this.calendarId, eventId: ev.id, notificationLevel: "NONE" });
+  }
+
   async creer({ titre, tag, note, debut, fin, allDay, lieu }) {
     const input = {
       calendarId: this.calendarId,

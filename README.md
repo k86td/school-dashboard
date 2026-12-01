@@ -24,7 +24,7 @@ avec `style.css` et chaque fichier de `src/app/` dans `files`, et les capacités
 
 ```json
 {
-  "mcp": { "servers": [{ "server": "Google Calendar", "tools": ["list_calendars", "list_events", "update_event", "create_event"] }] },
+  "mcp": { "servers": [{ "server": "Google Calendar", "tools": ["list_calendars", "list_events", "update_event", "create_event", "delete_event"] }] },
   "db": {},
   "user": { "scopes": ["profile"] },
   "sample": {},

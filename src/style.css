@@ -215,6 +215,15 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .stats b { font: 500 18px var(--serif); }
 .stats span { font-size: 12.5px; color: var(--text-3); }
 
+/* ---------- Demande à Claude (semaine) */
+.demande { border-top: 1px solid var(--border-soft); padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.demande .ask textarea { flex: 1; resize: none; min-height: 24px; line-height: 1.45; font-size: 13.5px; }
+.prop { gap: 10px; max-height: 45vh; overflow: auto; }
+.ops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ops li { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.opv { font: 600 10.5px var(--mono); letter-spacing: .03em; color: var(--text-2); }
+.opv.ajouter { color: var(--good); } .opv.deplacer { color: var(--accent-text); } .opv.retirer { color: var(--bad); } .opv.renommer { color: var(--warn); }
+
 /* ---------- Cours et objectifs */
 .ccols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
 .ccol { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px; display: flex; flex-direction: column; min-width: 0; }

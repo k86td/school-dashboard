@@ -170,6 +170,8 @@ flowchart LR
 
 Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, état d'un bloc d'étude) ; la **planification** (placer, déplacer, retirer des blocs) passe uniquement par la revue avec Claude, qui part des états déjà saisis. Aucun bouton « déplacer un bloc » dans la page en V1.
 
+Exception demandée par Tristan (1er décembre 2026) : la vue semaine a une zone « Demander à Claude… » pour les modifications rapides. Claude propose des changements (AJOUT, DÉPLACE, RENOMME, RETIRE) sur la semaine affichée, la page les affiche et ne les écrit dans l'agenda qu'après un clic sur « Appliquer ». Seuls les événements portant une balise `[sd]` peuvent être déplacés, renommés ou retirés.
+
 ### 3.6 Flow « Ajouter des connaissances »
 
 ![Ajout de connaissances](captures/connaissances.png)
@@ -276,7 +278,7 @@ Claude **propose** toujours le diff avant de l'appliquer.
 
 | Besoin | Capacité | Constat |
 |---|---|---|
-| Lire/écrire Google Agenda depuis la page | `mcp` avec `server: "Google Calendar"` | Possible. Outils disponibles : `list_calendars`, `list_events`, `get_event`, `create_event`, `update_event`, `delete_event`. Appels faits avec les identifiants du visiteur, après son consentement. |
+| Lire/écrire Google Agenda depuis la page | `mcp` avec `server: "Google Calendar"` | Possible. Outils déclarés : `list_calendars`, `list_events`, `create_event`, `update_event`, `delete_event` (ce dernier seulement pour « Demander à Claude »). Appels faits avec les identifiants du visiteur, après son consentement. |
 | Afficher la semaine | `mcp.watchTool("Google Calendar","list_events",{calendarId, startTime, endTime})` | Cache rejoué puis rafraîchi ; `list_events` filtre par agenda et par texte (`fullText`). |
 | Marquer l'état d'un bloc | `mcp.callTool("Google Calendar","update_event",{calendarId, eventId, description})` | Réécrit seulement la ligne `[sd]` de la description ; l'heure de fin planifiée ne change pas. |
 | Cours / objectifs | `db` (+ `user`) | Documents partagés, lus et écrits par Claude via `ArtifactData`. |

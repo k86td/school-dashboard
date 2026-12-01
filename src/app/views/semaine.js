@@ -3,6 +3,7 @@ import { h, icon, bar, box, toast } from "../ui.js";
 import { addDays, sameDay, heure, duree, jourCourt, JOURS, JOURS_LONGS, MOIS_LONGS, semaineSession, depuis, ymd } from "../dates.js";
 import { lanes, visibleEnd, proportion, minutesFaites, minutesPrevues, estBloc, marque, objectifsDuChapitre, maitrises, dateEcheance, LIBELLE_ECHEANCE } from "../model.js";
 import { messageErreur } from "../agenda.js";
+import { renderDemande } from "./demande.js";
 
 const HOUR_PX = 46;
 const TYPE_LABEL = { examen: "Examen", remise: "Remise", labo: "Labo", etude: "Étude", tp: "TP / projet", autre: "Autre" };
@@ -242,6 +243,7 @@ export function renderPanel(ctx) {
       h("button", { class: `tab ${tab === "semaine" ? "on" : ""}`, type: "button", onclick: () => ctx.setPanelTab("semaine") }, "Cette semaine"),
     ),
     h("div", { class: "pbody" }, tab === "details" && ev ? details(ctx, ev) : tab === "details" ? h("p", { class: "muted" }, "Choisis un bloc dans la semaine pour voir ses détails.") : resumeSemaine(ctx)),
+    renderDemande(ctx),
   );
 }
 
