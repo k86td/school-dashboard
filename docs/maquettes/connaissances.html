@@ -70,6 +70,8 @@
 .prop:last-child{border:0}
 .w{white-space:nowrap;font:11px var(--mono);color:var(--text-2);background:var(--surface-2);border-radius:5px;padding:2px 6px;text-align:center}
 .x{color:var(--text-3);text-align:center}
+.grp{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--border-soft);background:var(--surface-2);border-radius:12px 12px 0 0}
+.grp-t{font:500 14.5px var(--serif);flex:1}.btn.sel{padding:3px 9px;font-size:12px}
 .sf{padding:14px 22px;border-top:1px solid var(--border-soft);display:flex;gap:8px;align-items:center}
 </style>
 <div class="scrim"></div>
@@ -77,20 +79,24 @@
   <div class="sh"><h2>Ajouter des connaissances · MAT-1900</h2><span class="btn icon">✕</span></div>
   <div class="steps"><span class="ok"><b>✓</b>Source</span><span>›</span><span class="on"><b>2</b>Objectifs</span><span>›</span><span><b>3</b>Échéances</span></div>
   <div class="sb">
-    <div><div class="label">Source</div><div style="display:flex;gap:6px;margin-bottom:8px"><span class="opt on" style="padding:5px 12px">PDF</span><span class="opt" style="padding:5px 12px">Site web</span><span class="opt" style="padding:5px 12px">Livre</span><span class="opt" style="padding:5px 12px">Texte collé</span></div><div class="field">📄 notes-MAT1900-ch7.pdf · pages 112 à 138</div></div>
-    <div><div class="label">Rattacher à</div><div class="field">Nouveau chapitre : <b>Ch. 7 — Transformée de Fourier</b> <span class="muted">(proposé par Claude)</span></div></div>
-    <div class="bubble-claude" style="font-size:13.5px;max-width:100%"><span style="color:var(--accent)">✻</span> J'ai lu les 27 pages et j'en ai tiré 7 objectifs, regroupés dans un nouveau chapitre. Le poids estime l'effort (1 ≈ 30 min). Modifie, retire ou ajoute avant d'enregistrer.</div>
-    <div class="card" style="padding:4px 0">
+    <div><div class="label">Source</div><div style="display:flex;gap:6px;margin-bottom:8px"><span class="opt on" style="padding:5px 12px">PDF</span><span class="opt" style="padding:5px 12px">Texte collé</span></div><div class="field">📄 notes-MAT1900-partie3.pdf · 58 pages</div></div>
+    <div class="bubble-claude" style="font-size:13.5px;max-width:100%"><span style="color:var(--accent)">✻</span> J'ai trouvé 2 chapitres dans ce PDF : la suite du Ch. 6 (déjà existant) et un nouveau Ch. 7. Change le rattachement d'une section si besoin.</div>
+    <div class="card" style="padding:0">
+      <div class="grp"><span class="grp-t">Ch. 6 — Équations aux dérivées partielles</span><span class="chip">existant</span><span class="muted" style="font-size:12px">p. 81 à 111</span><span class="btn sel">Changer ▾</span></div>
+      <div class="prop"><span class="box ok"></span>Séparation des variables pour l'équation de la chaleur<span class="w">poids 3</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box ok"></span>Conditions aux limites de Dirichlet et de Neumann<span class="w">poids 2</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box"></span><span class="muted">Classer une EDP linéaire d'ordre 2 · déjà présent</span><span class="w">doublon</span><span class="x">✕</span></div>
+    </div>
+    <div class="card" style="padding:0">
+      <div class="grp"><span class="grp-t">Ch. 7 — Transformée de Fourier</span><span class="chip" style="background:var(--accent-soft);color:#f0a98a">nouveau</span><span class="muted" style="font-size:12px">p. 112 à 138</span><span class="btn sel">Changer ▾</span></div>
       <div class="prop"><span class="box ok"></span>Définir la transformée de Fourier et son inverse<span class="w">poids 1</span><span class="x">✕</span></div>
-      <div class="prop"><span class="box ok"></span>Calculer la transformée de fonctions usuelles (porte, exponentielle)<span class="w">poids 2</span><span class="x">✕</span></div>
-      <div class="prop"><span class="box ok"></span>Utiliser les propriétés : linéarité, décalage, dilatation<span class="w">poids 2</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box ok"></span>Calculer la transformée de fonctions usuelles<span class="w">poids 2</span><span class="x">✕</span></div>
       <div class="prop"><span class="box ok"></span>Appliquer le théorème de convolution<span class="w">poids 3</span><span class="x">✕</span></div>
-      <div class="prop"><span class="box ok"></span>Relier série et transformée de Fourier<span class="w">poids 1</span><span class="x">✕</span></div>
       <div class="prop"><span class="box ok"></span>Résoudre une EDO par transformée de Fourier<span class="w">poids 3</span><span class="x">✕</span></div>
-      <div class="prop"><span class="box"></span><span class="muted">Théorème de Plancherel (hors examen ?)</span><span class="w">poids 1</span><span class="x">✕</span></div>
+      <div class="prop" style="color:var(--text-3)"><span></span>+ 2 autres objectifs</div>
     </div>
     <div class="composer" style="padding:10px 14px;border-radius:12px;font-size:13.5px">Demander un ajustement à Claude…<span class="spacer"></span><span class="mono">↵</span></div>
   </div>
-  <div class="sf"><span class="btn">‹ Retour</span><span class="spacer"></span><span class="muted" style="font-size:12.5px">6 objectifs · poids total 12 ≈ 6 h</span><span class="btn primary">Continuer</span></div>
+  <div class="sf"><span class="btn">‹ Retour</span><span class="spacer"></span><span class="muted" style="font-size:12.5px">2 chapitres · 8 objectifs · ≈ 8 h</span><span class="btn primary">Continuer</span></div>
 </div>
 </div></body></html>

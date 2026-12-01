@@ -103,7 +103,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 - Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
 - **Dernière pratique** : chaque objectif affiche depuis quand il n'a pas été travaillé (« hier », « il y a 5 j », « jamais »), et chaque chapitre affiche sa pratique la plus récente. Au-delà de 14 jours, la date passe en ambre pour signaler un sujet qui risque d'être oublié **[HYPOTHÈSE : seuil]**.
 - Source de la date : la fin du dernier bloc d'étude marqué complété, partiel ou dépassé dont la balise vise l'objectif. Une pratique faite ailleurs (ex. LearnHarness) compte seulement si Tristan la mentionne en revue **[HYPOTHÈSE]**.
-- Un seul bouton « + Connaissances » : on y importe une source (PDF, site, livre, texte) et Claude en tire les objectifs (§3.5). Les chapitres sont créés au passage.
+- Un seul bouton « + Connaissances » : on y importe un PDF ou du texte, Claude le découpe en chapitres et en tire les objectifs (§3.5).
 - « + Échéance » ajoute une échéance de n'importe quel type : type, titre, date, puis chapitres couverts (examen) ou effort estimé (remise).
 
 ### 3.3 Revue avec Claude (dans Claude, pas dans l'artifact)
@@ -156,24 +156,22 @@ Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consult
 
 ![Ajout de connaissances](captures/connaissances.png)
 
-Un seul point d'entrée pour toute matière à étudier, quelle que soit sa forme.
+Un seul point d'entrée pour ajouter de la matière à étudier. **V1 : PDF et texte collé seulement.** Site web et livre viendront plus tard (ils passeraient par une conversation avec Claude, car la page ne peut pas lire un site).
 
-1. **Source** : PDF (notes, diapos, énoncé), site web, livre (titre + chapitres ou pages), ou texte collé.
-2. **Rattacher** : Claude propose de rattacher le contenu à un chapitre existant ou d'en créer un nouveau ; Tristan peut changer.
-3. **Objectifs** : Claude en tire des objectifs pondérés (1 ≈ 30 min), en signalant les doublons avec les objectifs déjà présents. Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
-4. **Échéances** : choisir les échéances qui couvrent ces objectifs (pré-coché selon la date).
-5. Enregistrement : objectifs dans la base, avec un lien vers leur source. Les blocs d'étude seront placés à la prochaine revue.
+1. **Source** : un PDF (notes, diapos, énoncé) ou du texte collé.
+2. **Découpage** : Claude repère les chapitres couverts par la source, avec leurs pages. Un PDF peut donc alimenter **plusieurs chapitres**, existants ou nouveaux. Chaque section a un bouton « Changer » pour la rattacher ailleurs.
+3. **Objectifs** : pour chaque chapitre, Claude propose des objectifs pondérés (1 ≈ 30 min) et marque les doublons d'objectifs déjà présents (décochés). Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
+4. **Échéances** : choisir les échéances qui couvrent ces chapitres (pré-coché selon la date).
+5. Enregistrement : chapitres et objectifs dans la base, chaque objectif lié à sa source et à ses pages. Les blocs d'étude seront placés à la prochaine revue.
 
-Où chaque type de source est traité **[HYPOTHÈSE à valider au prototype]** :
+Traitement technique :
 
-| Source | Traitement | Raison |
-|---|---|---|
-| Texte collé | Dans la page, via `sample` | Rien à extraire |
-| PDF | Dans la page : texte extrait avec pdf.js, puis `sample` ; fichier gardé avec `assets` | `sample` accepte du texte (et des images), pas un PDF brut |
-| Site web | Dans une conversation avec Claude, qui lit la page et écrit les objectifs dans la base (`ArtifactData`) | La page ne peut pas lire un site arbitraire (l'accès navigateur n'existe que dans l'app de bureau) |
-| Livre | Dans une conversation avec Claude, à partir de la table des matières fournie | Pas de contenu à lire directement |
+| Source | Traitement |
+|---|---|
+| Texte collé | Envoyé tel quel à Claude via `sample` |
+| PDF | Texte extrait dans la page avec pdf.js (cdnjs), page par page. Un premier appel `sample` reçoit la table des matières ou les titres pour proposer le découpage ; puis un appel par chapitre pour les objectifs, afin de rester dans les limites d'un appel. Le fichier est gardé avec `assets` pour pouvoir le rouvrir. |
 
-Pour le site web et le livre, le bouton ouvre une consigne à copier dans Claude, et les objectifs apparaissent dans la page une fois écrits.
+PDF scanné (sans texte) : non pris en charge en V1 **[HYPOTHÈSE]** ; la page le signale et propose le texte collé.
 
 ## 4. Modèle de données
 
@@ -212,8 +210,8 @@ cours/{sigle}                 { nom, couleur, session }
 cours/{sigle}/echeances/{id}  { type: examen|tp|projet|labo, titre, date,
                                 chapitres?: ["c4","c5"], effortHeures? }
 cours/{sigle}/chapitres/{c}   { titre, ordre }
-objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, maj }
-sources/{id}                  { cours, type: pdf|web|livre|texte, titre, url?, assetId?, pages? }
+objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, pages?, maj }
+sources/{id}                  { cours, type: pdf|texte, titre, assetId?, pages? }
 revues/{date}                 { resume, diff: [...], appliquee: bool }
 ```
 
