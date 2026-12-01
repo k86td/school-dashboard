@@ -14,7 +14,7 @@
     <span><i style="background:var(--c-labo)"></i>Labo</span>
     <span><i style="background:var(--c-etude)"></i>Étude</span>
     <span><i style="background:var(--c-tp)"></i>TP / projet</span>
-    <div class="spacer"></div><span class="muted">Synchronisé avec « SchoolDashboard » il y a 3 min</span>
+    <div class="spacer"></div><span class="muted">Blocs d'étude :</span><span><i class="sw" style="border:1.5px dashed var(--c-etude);background:none"></i>planifié</span><span><i class="sw" style="background:var(--accent-soft);border-left:3px solid var(--c-etude)"></i>complété</span><span><i class="sw" style="border:1.5px dashed var(--c-etude);background:linear-gradient(to right,var(--accent-soft) 60%,transparent 60%)"></i>partiel</span><span><i class="sw" style="background:repeating-linear-gradient(135deg,rgba(217,119,87,.5) 0 3px,transparent 3px 6px)"></i>dépassé</span>
   </div>
   <div class="cal">
     <div class="head"></div>
@@ -29,14 +29,23 @@
     <!-- LUN -->
     <div class="day">
       <div class="ev labo" style="top:253px;height:131px"><div class="t">Labo 4 — Filtres actifs</div><div class="m">13 h 30 – 16 h 20 · PLT-1120</div><span class="tag">GEL-2001</span></div>
-      <div class="ev etude done" style="top:506px;height:69px"><div class="t">Ch. 4 Transformée de Laplace</div><div class="m">19 h – 20 h 30</div><span class="tag">MAT-1900</span></div>
+      <div class="ev etude partiel" style="top:506px;height:69px;--p:67%"><span class="st-ic">67%</span><div class="t">Ch. 4 Laplace</div><div class="m">19 h – 20 h 30 · arrêté 20 h</div><span class="tag">MAT-1900</span></div>
     </div>
     <!-- MAR (aujourd'hui) -->
     <div class="day today">
-      <div class="ev etude done" style="top:46px;height:69px"><div class="t">Ch. 5 Réponse en fréquence</div><div class="m">9 h – 10 h 30</div><span class="tag">GEL-2001</span></div>
+      <div class="ev etude depasse" style="top:46px;height:92px"><span class="st-ic">✓</span><div class="t">Ch. 5 Réponse en fréquence</div><div class="m">9 h – 10 h 30 · fini 11 h</div><span class="tag">GEL-2001</span><div class="over" style="height:23px">+30 min</div></div>
       <div class="ev tp" style="top:230px;height:92px"><div class="t">TP2 — Parseur JSON</div><div class="m">13 h – 15 h</div><span class="tag">IFT-1004</span></div>
       <div class="now" style="top:375px"></div>
       <div class="ev etude sel" style="top:483px;height:69px"><div class="t">Ch. 5 Séries de Fourier</div><div class="m">18 h 30 – 20 h · 2 obj.</div><span class="tag">MAT-1900</span></div>
+      <div class="pop" style="top:300px;left:calc(100% + 8px)">
+        <h4>Comment ça s'est passé ?</h4>
+        <div class="opts"><div class="opt"><b>✓</b>Complété</div><div class="opt on"><b>½</b>Partiel</div><div class="opt"><b>+</b>Dépassé</div></div>
+        <div class="kv" style="grid-template-columns:110px 1fr"><dt>Arrêté à</dt><dd><span class="btn" style="padding:3px 10px">19 h 30</span></dd></div>
+        <div><div class="muted" style="font-size:12px;margin-bottom:4px">Objectifs atteints</div>
+          <div class="obj" style="padding:3px 0"><span class="box ok"></span>Coefficients d'une série de Fourier</div>
+          <div class="obj" style="padding:3px 0"><span class="box"></span>Théorème de Parseval</div></div>
+        <div style="display:flex;gap:6px;justify-content:flex-end"><span class="btn">Annuler</span><span class="btn primary">Enregistrer</span></div>
+      </div>
     </div>
     <!-- MER -->
     <div class="day">

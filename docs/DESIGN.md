@@ -68,7 +68,17 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 - Grille lundi → dimanche, 8 h → 22 h, ligne « maintenant » sur la journée en cours.
 - Rangée « journée » en haut pour les remises (échéance à 23 h 59).
-- Bloc terminé : barré et atténué. Bloc sélectionné : contour accent.
+- Bloc sélectionné : contour accent.
+- **États d'un bloc d'étude** (les autres types restent pleins) :
+
+  | État | Rendu |
+  |---|---|
+  | Planifié | « vide » : fond transparent, contour pointillé |
+  | Complété | rempli, bordure gauche pleine, ✓ |
+  | Partiel | rempli jusqu'à la proportion faite (ex. 67 %), le reste reste pointillé |
+  | Dépassé | rempli, et le bloc s'allonge jusqu'à l'heure de fin réelle avec une zone hachurée « +30 min » |
+
+- **Clic sur un bloc d'étude** : un popover « Comment ça s'est passé ? » avec trois choix (Complété, Partiel, Dépassé), l'heure de fin réelle (pour Partiel et Dépassé) et les objectifs atteints. « Enregistrer » met à jour l'événement (balise `statut` et `fin`) et les objectifs dans la base. C'est optionnel : si rien n'est saisi, la revue avec Claude le demande.
 - Panneau de droite (comme le panneau « Threads » de Claude) : détails du bloc, objectifs visés et progression du chapitre. La balise technique de l'événement n'est jamais affichée.
 - Onglets Semaine / Jour / Liste : seule la semaine est prévue en V1 **[HYPOTHÈSE]**.
 
@@ -110,7 +120,7 @@ flowchart LR
 | Échéances | Liste chronologique des remises et examens à venir | Ajouter une remise ou un labo, sauter à la semaine concernée |
 | Revue (dans Claude) | Mise à jour et replanification | Raconter l'avancement, valider le diff |
 
-Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, maîtrise d'un objectif) ; la **planification** des blocs passe uniquement par la revue avec Claude. Aucun bouton « déplacer un bloc » dans la page en V1.
+Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, état d'un bloc d'étude) ; la **planification** (placer, déplacer, retirer des blocs) passe uniquement par la revue avec Claude, qui part des états déjà saisis. Aucun bouton « déplacer un bloc » dans la page en V1.
 
 ### 3.5 Flow « Ajouter un chapitre »
 
@@ -144,8 +154,8 @@ Séries de Fourier : coefficients, Parseval.
 | `cours` | sigle, ex. `MAT-1900` | oui |
 | `obj` | ids d'objectifs visés (blocs d'étude) | non |
 | `examen` | id d'examen préparé, ex. `MAT-1900/partiel2` | non |
-| `statut` | `planifie`, `fait`, `partiel`, `manque`, `reporte` | blocs seulement |
-| `reel` | durée réelle en minutes, ex. `reel=75` | non |
+| `statut` | `planifie`, `complet`, `partiel`, `depasse`, `manque` | blocs seulement |
+| `fin` | heure de fin réelle, ex. `fin=19:30` (partiel, dépassé) | non |
 
 Règles :
 
@@ -187,7 +197,8 @@ Heuristique proposée **[HYPOTHÈSE, à ajuster]** :
 
 | Situation | Action |
 |---|---|
-| Bloc fini tôt | `statut=fait`, `reel=…`, temps libéré disponible pour un objectif en retard |
+| Bloc fini tôt | `statut=complet`, `fin=…`, temps libéré disponible pour un objectif en retard |
+| Bloc dépassé | `statut=depasse`, `fin=…` ; Claude ajuste l'estimation des poids de ce cours à la hausse |
 | Bloc incomplet ou coupé | `statut=partiel`, objectifs restants reportés dans un nouveau bloc |
 | Bloc manqué | `statut=manque`, charge remise dans le pool, replacée avant l'examen |
 | Indisponibilité annoncée | blocs du créneau déplacés (`DÉPLACE`) |
@@ -201,6 +212,7 @@ Claude **propose** toujours le diff avant de l'appliquer.
 |---|---|---|
 | Lire/écrire Google Agenda depuis la page | `mcp` avec `server: "Google Calendar"` | Possible. Outils disponibles : `list_calendars`, `list_events`, `get_event`, `create_event`, `update_event`, `delete_event`. Appels faits avec les identifiants du visiteur, après son consentement. |
 | Afficher la semaine | `mcp.watchTool("Google Calendar","list_events",{calendarId, startTime, endTime})` | Cache rejoué puis rafraîchi ; `list_events` filtre par agenda et par texte (`fullText`). |
+| Marquer l'état d'un bloc | `mcp.callTool("Google Calendar","update_event",{calendarId, eventId, description})` | Réécrit seulement la ligne `[sd]` de la description ; l'heure de fin planifiée ne change pas. |
 | Cours / objectifs | `db` (+ `user`) | Documents partagés, lus et écrits par Claude via `ArtifactData`. |
 | Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de chapitre (§3.5). |
 | Revue récurrente | tâche planifiée Claude | Hors artifact : conversation planifiée chaque jour ou aux deux jours. |
