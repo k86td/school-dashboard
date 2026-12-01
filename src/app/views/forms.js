@@ -175,7 +175,8 @@ async function saveEcheance(ctx, edit) {
   }
   ctx.saving = true; ctx.rerender();
   // 1. Agenda
-  let eventId = edit?.eventId || null;
+  // f.eventId : événement déjà dans l'agenda (créé depuis la semaine) à rattacher à cette échéance.
+  let eventId = edit?.eventId || f.eventId || null;
   try {
     if (!ctx.agenda?.calendarId) throw { code: ctx.agenda ? "no_calendar" : "no_mcp", message: "Agenda indisponible" };
     const { timed, debut, fin } = plage(f);
