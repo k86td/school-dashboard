@@ -278,7 +278,7 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .claude-note { font-size: 14px; line-height: 1.6; }
 .spark { color: var(--accent); margin-right: 6px; }
 .ksec { border: 1px solid var(--border-soft); border-radius: 12px; overflow: hidden; background: var(--surface); }
-.dbody > * { flex-shrink: 0; }
+.dbody > *, .content > *, .pbody > * { flex-shrink: 0; }
 .ksec > header { display: flex; align-items: center; gap: 8px 14px; padding: 10px 14px; background: var(--surface-2); flex-wrap: wrap; }
 .ktitle { flex: 1 1 260px; min-width: 0; font-size: 16px; }
 .knew { display: flex; align-items: center; gap: 6px; }
