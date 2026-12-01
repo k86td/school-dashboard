@@ -175,7 +175,8 @@ export function renderPopover(ctx) {
     } }, h("b", null, ic), label);
 
   const pop = h("div", { class: "pop", role: "dialog", "aria-label": "Comment ça s'est passé ?", id: "pop" },
-    h("h4", null, "Comment ça s'est passé ?"),
+    h("div", { class: "row between" }, h("h4", null, "Comment ça s'est passé ?"),
+      h("button", { class: "btn icon ghost", type: "button", title: "Modifier le bloc", "aria-label": "Modifier le bloc", onclick: () => ctx.openEventForm(ev.id) }, icon("crayon"))),
     h("div", { class: "muted small" }, `${ev.titre} · ${jourCourt(ev.start)} · ${heure(ev.start)} – ${heure(ev.end)}`),
     h("div", { class: "opts" }, opt("complet", "✓", "Complété"), opt("partiel", "½", "Partiel"), opt("depasse", "+", "Dépassé")),
     f.statut !== "complet"
@@ -190,7 +191,6 @@ export function renderPopover(ctx) {
       : null,
     h("div", { class: "pop-actions" },
       marque(ev) ? h("button", { class: "btn ghost", type: "button", onclick: () => enregistrer(ctx, ev, objs, { statut: "planifie" }) }, "Effacer l'état") : null,
-      h("button", { class: "btn ghost", type: "button", onclick: () => ctx.openEventForm(ev.id) }, icon("crayon"), "Modifier le bloc"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn", type: "button", onclick: () => ctx.closePopover() }, "Annuler"),
       h("button", { class: "btn primary", type: "button", disabled: ctx.saving, onclick: () => enregistrer(ctx, ev, objs, f) }, ctx.saving ? "Enregistrement…" : "Enregistrer"),
