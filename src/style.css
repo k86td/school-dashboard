@@ -250,7 +250,20 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .tbl th { text-align: left; font: 500 11.5px var(--sans); color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; padding: 10px 8px; }
 .tbl td { padding: 9px 8px; border-top: 1px solid var(--border-soft); vertical-align: top; }
 .tbl .w-box { width: 30px; }
-.tbl td:nth-child(3), .tbl td:nth-child(4), .tbl td:nth-child(5) { white-space: nowrap; }
+.tbl .w-act { width: 40px; }
+.tbl td:last-child .btn.icon { padding: 3px 6px; opacity: .6; }
+.tbl tr:hover td:last-child .btn.icon { opacity: 1; }
+.row-edit td { background: var(--surface-2); }
+.chap-tools { display: flex; gap: 18px; padding: 10px 20px 0; }
+.chap-tools .link { display: inline-flex; align-items: center; gap: 6px; }
+.chap-tools .ic { width: 14px; height: 14px; }
+.chap-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px 0; }
+.chap-edit .input.ktit { flex: 1 1 240px; }
+.btn.danger { background: var(--bad-bg); border-color: var(--c-exam); color: var(--bad); }
+.btn.danger-ghost { background: none; border-color: transparent; color: var(--bad); }
+.btn.danger-ghost:hover:not(:disabled) { background: var(--bad-bg); }
+.top .btn .ic, .panel .btn .ic { width: 15px; height: 15px; }
+.tbl tr:not(.row-edit) td:nth-child(3), .tbl tr:not(.row-edit) td:nth-child(4), .tbl tr:not(.row-edit) td:nth-child(5) { white-space: nowrap; }
 
 /* ---------- Échéances */
 .filters { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 12px 28px; border-bottom: 1px solid var(--border-soft); align-items: center; }

@@ -52,6 +52,10 @@ export class Store {
     return this.db.doc(path).set({ ...data, maj: new Date().toISOString() });
   }
 
+  delete(path) {
+    return this.db.doc(path).delete();
+  }
+
   update(path, data) {
     return this.db.doc(path).update({ ...data, maj: new Date().toISOString() });
   }

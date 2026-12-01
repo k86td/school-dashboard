@@ -78,6 +78,7 @@
       return {
         async set(d) { put(path, { ...d }); },
         async update(d) { put(path, { ...(docs.get(path) || {}), ...d }); },
+        async delete() { docs.delete(path); subs.forEach((s) => s.fire()); },
         async get() { return { exists: docs.has(path), data: () => docs.get(path) }; },
       };
     },

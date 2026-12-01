@@ -1,5 +1,5 @@
 // « Cours et objectifs » (aperçu de tous les cours) et page d'un cours.
-import { h, bar, box, STATUT_OBJ, toast } from "../ui.js";
+import { h, bar, box, icon, STATUT_OBJ, toast } from "../ui.js";
 import { depuis, dans, jourCourt, dateCourte, duree, heure, JOURS } from "../dates.js";
 import {
   objectifsDuCours, objectifsDuChapitre, maitrises, dernierePratique, oublie, aRevoir, prochainBloc,
@@ -100,7 +100,9 @@ export function renderCours(ctx, sigle) {
   const c = state.cours.find((x) => x.id === sigle);
   const top = h("header", { class: "top" },
     h("span", { class: "mono big" }, sigle), h("h1", null, c?.nom || ""),
-    h("span", { class: "spacer" }), ...(c ? boutons(ctx, sigle) : []));
+    h("span", { class: "spacer" }),
+    c ? h("button", { class: "btn ghost", type: "button", onclick: () => ctx.openCoursForm(sigle) }, icon("crayon"), "Modifier le cours") : null,
+    ...(c ? boutons(ctx, sigle) : []));
   if (!state.dbReady) return h("section", { class: "main" }, top, h("div", { class: "content" }, chargement(state)));
   if (!c) return h("section", { class: "main" }, top, h("div", { class: "content" }, h("p", { class: "muted" }, "Ce cours n'existe pas dans la base.")));
 
@@ -139,18 +141,25 @@ export function renderCours(ctx, sigle) {
         h("span", { class: `small ${oublie(dp, now) ? "warn-t" : "muted"}` }, dp ? `pratiqué ${depuis(dp, now)}` : "jamais pratiqué"),
         bar(maitrises(objs) / (objs.length || 1)),
         h("span", { class: "muted small num" }, `${maitrises(objs)} / ${objs.length}`)),
-      open ? h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" },
-        h("thead", null, h("tr", null, h("th", { class: "w-box" }), h("th", null, "Objectif"), h("th", null, "Statut"), h("th", null, "Dernière pratique"), h("th", null, "Prochain bloc"))),
+      open ? h("div", { class: "chap-body" },
+        ctx.ed?.type === "chap" && ctx.ed.id === ch.id ? editChapitre(ctx, ch, objs)
+          : h("div", { class: "chap-tools" },
+              h("button", { class: "link small", type: "button", onclick: () => { ctx.ed = { type: "chap", id: ch.id, num: ch.num ?? "", titre: ch.titre }; ctx.rerender(); } }, icon("crayon"), "Modifier le chapitre"),
+              h("button", { class: "link small", type: "button", onclick: () => { ctx.ed = { type: "obj", id: null, cours: sigle, chap: key, texte: "", poids: 1 }; ctx.rerender(); } }, "+ Objectif")),
+        h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" },
+        h("thead", null, h("tr", null, h("th", { class: "w-box" }), h("th", null, "Objectif"), h("th", null, "Statut"), h("th", null, "Dernière pratique"), h("th", null, "Prochain bloc"), h("th", { class: "w-act" }))),
         h("tbody", null, ...objs.map((o) => {
+          if (ctx.ed?.type === "obj" && ctx.ed.id === o.id) return editObjectif(ctx, o);
           const pb = prochainBloc(evs, o.id, now);
           return h("tr", null,
             h("td", null, h("button", { class: "boxbtn", type: "button", "aria-label": o.statut === "maitrise" ? "Marquer non maîtrisé" : "Marquer maîtrisé", onclick: () => setStatut(ctx, o, o.statut === "maitrise" ? "encours" : "maitrise") }, box(o.statut))),
-            h("td", null, o.texte, o.pages ? h("span", { class: "muted small" }, ` · p. ${o.pages}`) : null),
+            h("td", null, o.texte, o.pages ? h("span", { class: "muted small" }, ` · p. ${o.pages}`) : null, h("span", { class: "muted small mono" }, ` · poids ${o.poids || 1}`)),
             h("td", null, h("button", { class: `pill-st obj-${o.statut || "afaire"}`, type: "button", title: "Changer le statut", onclick: () => setStatut(ctx, o, suivant(o.statut)) }, STATUT_OBJ[o.statut || "afaire"])),
             h("td", { class: oublie(o.dernierePratique, now) ? "warn-t" : "muted" }, depuis(o.dernierePratique, now)),
-            h("td", { class: "muted" }, pb ? `${JOURS[pb.start.getDay()]} ${heure(pb.start)}` : "—"));
-        })),
-        objs.length ? null : h("tbody", null, h("tr", null, h("td", { colspan: 5, class: "muted" }, "Aucun objectif dans ce chapitre.")))))
+            h("td", { class: "muted" }, pb ? `${JOURS[pb.start.getDay()]} ${heure(pb.start)}` : "—"),
+            h("td", null, h("button", { class: "btn icon ghost", type: "button", "aria-label": "Modifier l'objectif", title: "Modifier", onclick: () => { ctx.ed = { type: "obj", id: o.id, texte: o.texte, poids: o.poids || 1 }; ctx.rerender(); } }, icon("crayon"))));
+        }), ctx.ed?.type === "obj" && !ctx.ed.id && ctx.ed.cours === sigle && ctx.ed.chap === key ? editObjectif(ctx, null) : null),
+        objs.length || (ctx.ed?.type === "obj" && !ctx.ed.id) ? null : h("tbody", null, h("tr", null, h("td", { colspan: 6, class: "muted" }, "Aucun objectif dans ce chapitre."))))))
         : null,
     );
   });
@@ -160,6 +169,77 @@ export function renderCours(ctx, sigle) {
       cartes.length ? h("div", { class: "ecards" }, ...cartes) : h("div", { class: "banner muted" }, "Aucune échéance pour ce cours. Ajoute un examen ou une remise avec « + Échéance »."),
       chaps.length ? blocsChap : h("div", { class: "empty" }, h("p", { class: "muted" }, "Pas encore de chapitres. Importe des notes, diapos ou un énoncé avec « + Connaissances » : Claude en tire les chapitres et les objectifs.")),
     ));
+}
+
+/* ------------------------------------------------------------ modification en ligne */
+
+function supprimerEnDeux(ctx, label, action) {
+  const e = ctx.ed;
+  if (!e.confirm) return h("button", { class: "btn danger-ghost", type: "button", onclick: () => { e.confirm = true; ctx.rerender(); } }, label);
+  return [h("span", { class: "small bad-t" }, "Pour de bon ?"), h("button", { class: "btn danger", type: "button", disabled: e.busy, onclick: action }, "Confirmer")];
+}
+const annuler = (ctx) => h("button", { class: "btn", type: "button", onclick: () => { ctx.ed = null; ctx.rerender(); } }, "Annuler");
+
+function editChapitre(ctx, ch, objs) {
+  const e = ctx.ed;
+  return h("form", { class: "chap-edit", onsubmit: (ev) => { ev.preventDefault(); saveChapitre(ctx, ch); } },
+    h("span", { class: "serif" }, "Ch."),
+    h("input", { class: "input knum", id: "ed-ch-num", type: "number", min: "0", "aria-label": "Numéro", value: e.num, oninput: (x) => (e.num = x.target.value) }),
+    h("input", { class: "input ktit", id: "ed-ch-titre", required: true, "aria-label": "Titre du chapitre", value: e.titre, oninput: (x) => (e.titre = x.target.value) }),
+    supprimerEnDeux(ctx, `Supprimer (${objs.length} objectif${objs.length > 1 ? "s" : ""})`, () => supprimerChapitre(ctx, ch, objs)),
+    annuler(ctx),
+    h("button", { class: "btn primary", type: "submit", disabled: e.busy }, "Enregistrer"));
+}
+
+function editObjectif(ctx, o) {
+  const e = ctx.ed;
+  return h("tr", { class: "row-edit" },
+    h("td"),
+    h("td", { colspan: 3 }, h("input", { class: "input", id: `ed-obj-${o?.id || "new"}`, "aria-label": "Texte de l'objectif", placeholder: "Calculer…", value: e.texte, oninput: (x) => (e.texte = x.target.value),
+      onkeydown: (x) => { if (x.key === "Enter") { x.preventDefault(); saveObjectif(ctx, o); } } })),
+    h("td", null, h("select", { class: "input mini mono", id: `ed-poids-${o?.id || "new"}`, "aria-label": "Poids", onchange: (x) => (e.poids = Number(x.target.value)) },
+      ...[1, 2, 3, 4].map((p) => h("option", { value: p, selected: Number(e.poids) === p }, `poids ${p}`)))),
+    h("td", null, h("div", { class: "row nowrap" },
+      o ? supprimerEnDeux(ctx, "Supprimer", () => supprimerObjectif(ctx, o)) : null,
+      annuler(ctx),
+      h("button", { class: "btn primary", type: "button", disabled: e.busy, onclick: () => saveObjectif(ctx, o) }, "Enregistrer"))));
+}
+
+async function enCours(ctx, fn) {
+  ctx.ed.busy = true; ctx.rerender();
+  try { await fn(); ctx.ed = null; }
+  catch (err) { ctx.ed.busy = false; toast(`Impossible d'enregistrer : ${err.message || err.code}`, "bad"); }
+  ctx.rerender();
+}
+
+function saveChapitre(ctx, ch) {
+  const e = ctx.ed;
+  if (!e.titre.trim()) return toast("Le chapitre a besoin d'un titre.", "bad");
+  const num = e.num === "" ? null : Number(e.num);
+  return enCours(ctx, () => ctx.store.update(`chapitres/${ch.id}`, { titre: e.titre.trim(), num, ordre: num ?? ch.ordre ?? 0 }));
+}
+
+function supprimerChapitre(ctx, ch, objs) {
+  return enCours(ctx, async () => {
+    for (const o of objs) await ctx.store.delete(`objectifs/${o.id}`);
+    await ctx.store.delete(`chapitres/${ch.id}`);
+    toast("Chapitre supprimé.");
+  });
+}
+
+function saveObjectif(ctx, o) {
+  const e = ctx.ed;
+  const texte = e.texte.trim();
+  if (!texte) return toast("Écris le texte de l'objectif.", "bad");
+  const poids = Math.max(1, Math.min(4, Number(e.poids) || 1));
+  if (o) return enCours(ctx, () => ctx.store.update(`objectifs/${o.id}`, { texte, poids }));
+  const deja = ctx.state.objectifs.filter((x) => x.cours === e.cours && x.chapitre === e.chap).map((x) => Number(x.id.split("__o")[1]) || 0);
+  const id = `${e.cours}__${e.chap}__o${Math.max(0, ...deja) + 1}`;
+  return enCours(ctx, () => ctx.store.set(`objectifs/${id}`, { cours: e.cours, chapitre: e.chap, texte, poids, statut: "afaire", dernierePratique: null, source: null, pages: null }));
+}
+
+function supprimerObjectif(ctx, o) {
+  return enCours(ctx, async () => { await ctx.store.delete(`objectifs/${o.id}`); toast("Objectif supprimé."); });
 }
 
 const suivant = (s) => (s === "maitrise" ? "afaire" : s === "encours" ? "maitrise" : "encours");

@@ -64,10 +64,10 @@ const ctx = {
   closePopover() { this.popover = null; this.popForm = null; schedule(); },
   setPanelTab(t) { this.panelTab = t; schedule(); },
   refreshAgenda() { if (this.agenda) { state.agendaRevalidating = true; this.agenda.rafraichir(); schedule(); } else boot(); },
-  openCoursForm() { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "cours"; this.form = null; schedule(); },
-  openEcheanceForm(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.form = null; schedule(); },
+  openCoursForm(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "cours"; this.editId = sigle || null; this.form = null; this.confirm = false; schedule(); },
+  openEcheanceForm(sigle, echId) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.editId = echId || null; this.form = null; this.confirm = false; schedule(); },
   openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
-  closeDrawer() { this.drawer = null; this.form = null; this.flow = null; this.saving = false; schedule(); },
+  closeDrawer() { this.drawer = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
 };
 
 /* ------------------------------------------------------------ routes (#semaine, #cours, #c-MAT-1900, #echeances) */

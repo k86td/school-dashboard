@@ -114,7 +114,8 @@ function detail(ctx, e) {
         : h("div", { class: "muted small" }, "Aucun bloc prévu. Claude en placera à la prochaine revue.")),
     h("div", { class: "row" },
       h("button", { class: "btn", type: "button", onclick: () => ctx.go("semaine", { semaine: d }) }, "Voir la semaine"),
-      h("a", { class: "btn", href: `#c-${e.cours}` }, "Ouvrir le cours")),
+      h("a", { class: "btn", href: `#c-${e.cours}` }, "Ouvrir le cours"),
+      h("button", { class: "btn", type: "button", onclick: () => ctx.openEcheanceForm(e.cours, e.id) }, "Modifier")),
   ];
 }
 
