@@ -9,6 +9,7 @@ import { renderEcheances, renderEcheancePanel } from "./views/echeances.js";
 import { renderCoursForm, renderEcheanceForm } from "./views/forms.js";
 import { renderConnaissances, nouveauFlow } from "./views/connaissances.js";
 import { renderEvenementForm } from "./views/evenement.js";
+import { messageErreur } from "./agenda.js";
 
 const root = document.getElementById("app");
 document.documentElement.lang ||= "fr"; // césure française des titres de blocs
@@ -68,9 +69,28 @@ const ctx = {
   refreshAgenda() { if (this.agenda) { state.agendaRevalidating = true; this.agenda.rafraichir(); schedule(); } else boot(); },
   openCoursForm(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "cours"; this.editId = sigle || null; this.form = null; this.confirm = false; schedule(); },
   openEcheanceForm(sigle, echId) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.editId = echId || null; this.form = null; this.confirm = false; schedule(); },
-  openEventForm(id) { if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad"); this.popover = null; this.popForm = null; this.drawer = "evenement"; this.editId = id; this.form = null; this.confirm = false; schedule(); },
+  openEventForm(id) { if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad"); this.popover = null; this.popForm = null; this.drawer = "evenement"; this.editId = id; this.nouveau = null; this.form = null; this.confirm = false; schedule(); },
+  openNewEventForm(debut, fin) {
+    if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad");
+    this.popover = null; this.popForm = null; this.drawer = "evenement"; this.editId = null; this.nouveau = { debut, fin }; this.form = null; this.confirm = false; schedule();
+  },
+  /** Déplacement ou nouvelle durée par glisser : affichage immédiat, puis écriture dans l'agenda. */
+  async deplacerEvenement(ev, debut, fin) {
+    if (!debut || (+debut === +ev.start && +fin === +ev.end)) return schedule();
+    const avant = { start: ev.start, end: ev.end };
+    ev.start = debut; ev.end = fin;
+    schedule();
+    try {
+      await this.agenda.majEvenement(ev, { debut, fin, allDay: false });
+      await this.agenda.rafraichir();
+    } catch (e) {
+      Object.assign(ev, avant);
+      schedule();
+      toast(messageErreur(e), "bad");
+    }
+  },
   openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
-  closeDrawer() { this.drawer = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
+  closeDrawer() { this.drawer = null; this.nouveau = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
 };
 
 /* ------------------------------------------------------------ routes (#semaine, #cours, #c-MAT-1900, #echeances) */
@@ -93,7 +113,12 @@ let pending = false;
 function schedule() {
   if (pending) return;
   pending = true;
-  requestAnimationFrame(() => { pending = false; render(); });
+  requestAnimationFrame(() => {
+    pending = false;
+    // Pendant un glissement, le DOM de la grille est manipulé à la main : on rend après.
+    if (ctx.dragging) return setTimeout(schedule, 120);
+    render();
+  });
 }
 
 function sidebar() {

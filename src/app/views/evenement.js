@@ -26,12 +26,18 @@ function trouver(ctx) {
 
 export function renderEvenementForm(ctx) {
   const { state } = ctx;
-  const ev = trouver(ctx);
+  const nouveau = ctx.nouveau;
+  // Création (glisser sur la grille) : un événement vide avec une balise à remplir.
+  const ev = nouveau ? { tag: {}, cours: "", titre: "", type: "etude", allDay: false, start: nouveau.debut, end: nouveau.fin, lieu: "", note: "", echeance: "", objIds: [] } : trouver(ctx);
+  if (nouveau && !state.cours.length) {
+    return drawer(ctx, "Nouvel événement", h("div", { class: "col gap" }, h("p", { class: "muted" }, "Ajoute d'abord un cours."),
+      h("button", { class: "btn primary", type: "button", onclick: () => ctx.openCoursForm() }, "+ Cours")));
+  }
   if (!ev || !evenementModifiable(ev)) {
     return drawer(ctx, "Modifier l'événement", h("p", { class: "muted" }, "Cet événement n'est plus dans l'agenda, ou il n'a pas été créé par le dashboard."));
   }
   const f = (ctx.form ||= {
-    titre: ev.titre, type: ev.type, cours: ev.cours, allDay: ev.allDay,
+    titre: ev.titre, type: ev.type, cours: ev.cours || state.cours.find((c) => c.id === ctx.dernierCours)?.id || [...state.cours].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0))[0]?.id || "", allDay: ev.allDay,
     date: ymd(ev.start), debut: ev.allDay ? "09:00" : hhmm(ev.start), fin: ev.allDay ? "10:00" : hhmm(ev.end),
     lieu: ev.lieu, note: ev.note, echeance: ev.echeance || "", obj: new Set(ev.objIds),
   });
@@ -58,7 +64,7 @@ export function renderEvenementForm(ctx) {
   const body = h("form", { class: "col gap", id: "form-ev", onsubmit: (e) => { e.preventDefault(); enregistrer(ctx, ev); } },
     h("div", { class: "field" }, h("span", { class: "flabel" }, "Type"),
       h("div", { class: "seg" }, ...TYPES.map(([v, l]) => h("button", { type: "button", class: f.type === v ? "on" : "", "aria-pressed": f.type === v ? "true" : "false", onclick: () => { f.type = v; ctx.rerender(); } }, l)))),
-    field("Titre", "fv-titre", h("input", { class: "input", id: "fv-titre", required: true, value: f.titre, oninput: (e) => (f.titre = e.target.value) })),
+    field("Titre", "fv-titre", h("input", { class: "input", id: "fv-titre", required: true, autofocus: !!nouveau, placeholder: "Ch. 5 Séries de Fourier", value: f.titre, oninput: (e) => (f.titre = e.target.value) })),
     h("div", { class: "grid2" },
       field("Cours", "fv-cours", h("select", { class: "input", id: "fv-cours", onchange: (e) => { f.cours = e.target.value; f.obj.clear(); f.echeance = ""; f.ouverts = null; ctx.rerender(); } },
         ...coursOpts.map((c) => h("option", { value: c.id, selected: c.id === f.cours }, `${c.id} · ${c.nom}`)))),
@@ -91,10 +97,10 @@ export function renderEvenementForm(ctx) {
       : null,
     field("Notes", "fv-note", h("textarea", { class: "input area", id: "fv-note", rows: 4, style: { minHeight: "90px" }, oninput: (e) => (f.note = e.target.value) }, f.note)),
   );
-  const foot = [boutonSupprimer(ctx, "Supprimer", () => supprimer(ctx, ev)), h("span", { class: "spacer" }),
+  const foot = [nouveau ? h("span", { class: "muted small" }, "Écrit dans l'agenda SchoolDashboard.") : boutonSupprimer(ctx, "Supprimer", () => supprimer(ctx, ev)), h("span", { class: "spacer" }),
     h("button", { class: "btn", type: "button", onclick: () => ctx.closeDrawer() }, "Annuler"),
-    h("button", { class: "btn primary", type: "submit", form: "form-ev", disabled: ctx.saving }, ctx.saving ? "Enregistrement…" : "Enregistrer")];
-  return drawer(ctx, "Modifier l'événement", body, foot);
+    h("button", { class: "btn primary", type: "submit", form: "form-ev", disabled: ctx.saving }, ctx.saving ? "Enregistrement…" : nouveau ? "Créer" : "Enregistrer")];
+  return drawer(ctx, nouveau ? "Nouvel événement" : "Modifier l'événement", body, foot);
 }
 
 /** Nouvelle balise à partir du formulaire, en gardant les autres clés (statut, fin réelle…). */
@@ -129,6 +135,18 @@ async function enregistrer(ctx, ev) {
   const tag = tagFormulaire(ev, f);
   const note = f.note.trim();
   ctx.saving = true; ctx.rerender();
+  ctx.dernierCours = f.cours;
+  if (ctx.nouveau) {
+    try {
+      const res = await ctx.agenda.creer({ titre, tag, note, debut, fin, allDay: f.allDay, lieu: f.lieu.trim() });
+      if (res.id || res.event?.id) ctx.selection = res.id || res.event.id;
+    } catch (e) {
+      ctx.saving = false; ctx.rerender();
+      return toast(messageErreur(e), "bad");
+    }
+    toast(`« ${titre} » ajouté à l'agenda.`);
+    return ctx.closeDrawer();
+  }
   try {
     await ctx.agenda.majEvenement(ev, {
       titre, debut, fin, allDay: f.allDay, lieu: f.lieu.trim(),
