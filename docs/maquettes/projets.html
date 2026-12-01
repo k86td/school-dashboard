@@ -1,0 +1,76 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Projets</title><link rel="stylesheet" href="style.css">
+<style>
+.filters{display:flex;gap:8px;padding:12px 24px;border-bottom:1px solid var(--border-soft);align-items:center}
+.f{white-space:nowrap;border:1px solid var(--border);border-radius:8px;padding:4px 10px;font-size:12.5px;color:var(--text-2)}
+.f.on{background:var(--surface-2);color:var(--text);border-color:var(--text-3)}
+.list{flex:1;overflow:auto;padding:8px 24px 24px}
+.wk{font:600 11.5px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pc{background:var(--surface);border:1px solid var(--border-soft);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:11px}
+.pc h4{font:500 17px var(--serif)}
+.pc .meta{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text-2)}
+.pc .row{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--text-2)}
+.pc .next{font-size:12.5px;color:var(--text-2);display:flex;gap:6px;align-items:center}
+.av{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font:600 10.5px var(--sans);color:#1a1918;margin-left:-5px;border:2px solid var(--surface)}
+.av.me{background:#e8a33d}.av.ju{background:#7fb3d5}.av.ma{background:#b39ddb}.av.sa{background:#80cbc4}.av.le{background:#f48fb1}
+.wait{font-size:11.5px;color:var(--text-3);border:1px dashed var(--border);border-radius:6px;padding:1px 7px}
+.new{border:1.5px dashed var(--border);border-radius:14px;display:grid;place-items:center;color:var(--text-3);font-size:13.5px;min-height:170px}
+.done{display:flex;align-items:center;gap:10px;color:var(--text-3);font-size:13px;margin-top:22px}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand"><span class="logo">S</span>Études</div>
+  <nav class="nav">
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg>Cours et objectifs</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>Échéances</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l2 2 3-3M7 15h3M14 9h4M14 15h4"/></svg>Projets</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6"/></svg>Estimations</a>
+  </nav>
+  <h6>Session A2026</h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span><b>GEL-2001</b> Circuits II</div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span><b>MAT-1900</b> Maths ingé.</div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span><b>IFT-1004</b> Programmation</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+
+<main class="main">
+  <div class="top"><h1>Projets</h1><span class="sub">5 actifs</span><div class="spacer"></div><span class="btn primary">+ Projet</span></div>
+  <div class="filters"><span class="f on">Tous</span><span class="f">Cours</span><span class="f">Perso</span><span class="f" style="border-style:dashed;color:var(--text-3)">+ Tag</span><div class="spacer"></div><span class="f">Terminés</span></div>
+  <div class="list">
+    <div class="wk">Cours</div>
+    <div class="grid">
+      <div class="pc"><div class="meta"><span class="chip"><span class="dot" style="background:#9ccc65"></span>IFT-1004</span><span>Remise dim. 6 déc.</span></div>
+        <h4>TP2 — Parseur JSON</h4>
+        <div><div class="bar"><i style="width:42%;background:var(--c-tp)"></i></div></div>
+        <div class="row"><span>3 / 7 tâches · 8 h 30 restant</span><span class="wait">3 en attente</span></div>
+        <div class="row"><span class="next"><span class="dot" style="background:var(--c-tp)"></span>Prochain : Lexer · mer. 19 h</span><span><span class="av me">T</span><span class="av ju">J</span><span class="av ma">M</span></span></div></div>
+      <div class="pc"><div class="meta"><span class="chip"><span class="dot" style="background:#6fa8dc"></span>GEL-2001</span><span>Remise ven. 11 déc.</span></div>
+        <h4>Projet — Amplificateur audio</h4>
+        <div><div class="bar"><i style="width:40%;background:var(--c-tp)"></i></div></div>
+        <div class="row"><span>5 / 12 tâches · 14 h restant</span><span class="wait">1 en attente</span></div>
+        <div class="row"><span class="next"><span class="dot" style="background:var(--c-tp)"></span>Prochain : Montage · jeu. 13 h 30</span><span><span class="av me">T</span><span class="av sa">S</span></span></div></div>
+      <div class="pc"><div class="meta"><span class="chip"><span class="dot" style="background:#c586c0"></span>MAT-1900</span><span>Remise ven. 11 déc.</span></div>
+        <h4>Mini-projet — Filtrage</h4>
+        <div><div class="bar"><i style="width:20%;background:var(--c-tp)"></i></div></div>
+        <div class="row"><span>1 / 5 tâches · 6 h restant</span><span></span></div>
+        <div class="row"><span class="next muted">Rien de planifié</span><span><span class="av me">T</span></span></div></div>
+    </div>
+    <div class="wk">Perso</div>
+    <div class="grid">
+      <div class="pc"><div class="meta"><span class="chip">Perso</span><span>Avant le 31 déc.</span></div>
+        <h4>Déménagement</h4>
+        <div><div class="bar"><i style="width:22%;background:var(--c-tp)"></i></div></div>
+        <div class="row"><span>2 / 9 tâches · 11 h restant</span><span class="wait">2 en attente</span></div>
+        <div class="row"><span class="next"><span class="dot" style="background:var(--c-tp)"></span>Prochain : Boîtes · sam. 13 h</span><span><span class="av me">T</span><span class="av le">L</span></span></div></div>
+      <div class="pc"><div class="meta"><span class="chip">Perso</span><span class="muted">Sans échéance</span></div>
+        <h4>Portfolio web</h4>
+        <div><div class="bar"><i style="width:40%;background:var(--c-tp)"></i></div></div>
+        <div class="row"><span>4 / 10 tâches · 9 h restant</span><span></span></div>
+        <div class="row"><span class="next muted">Rien de planifié</span><span><span class="av me">T</span></span></div></div>
+      <div class="new">+ Nouveau projet</div>
+    </div>
+    <div class="done">› 2 projets terminés</div>
+  </div>
+</main>
+</div></body></html>

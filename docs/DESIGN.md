@@ -1,6 +1,6 @@
 # Dashboard scolaire — document de conception
 
-> Statut : v1 (1er décembre 2026), méthode de révision ajoutée (§5.3). Conception validée par Tristan ; la V1 est construite dans `src/`.
+> Statut : v1 (1er décembre 2026), méthode de révision ajoutée (§5.3), projets et tâches en conception (§10). Conception validée par Tristan ; la V1 est construite dans `src/`.
 > Les points marqués **[HYPOTHÈSE]** sont des choix par défaut qui n'ont pas été confirmés.
 
 ## 1. But
@@ -361,3 +361,68 @@ Pas d'étape de build : `src/` est publié tel quel (page + fichiers `style.css`
 - Revue chaque jour ou aux deux jours, et à quelle heure ?
 - Les séances de cours magistral doivent-elles apparaître dans la vue semaine (actuellement non) ?
 - Les cours, sigles et événements des maquettes sont des **exemples** : quelle est la vraie liste de cours de la session ?
+
+## 10. Projets et tâches (conception, pas encore construit)
+
+Maquettes validées par Tristan le 1er décembre 2026 : [`projets`](maquettes/projets.html), [`projet`](maquettes/projet.html), [`planifier`](maquettes/planifier.html), [`estimations`](maquettes/estimations.html) (captures dans [`captures/projets/`](captures/projets/)).
+Principe : simple et convivial ; tout se fait à la main, Claude a les mêmes outils.
+
+### 10.1 Projets
+
+![Liste des projets](captures/projets/liste-projets.png)
+
+- Un projet est **soit lié à un cours** (il est alors scolaire et prend la couleur du cours), **soit classé par un tag libre** créé par l'utilisateur (Perso, Maison…). Rien n'est codé en dur.
+- La page « Projets » groupe les cartes par cours / tag ; les filtres se construisent à partir des tags existants (« + Tag » en ajoute un).
+- Une carte montre : cours ou tag, échéance (optionnelle), progression, temps restant, puce grise « N en attente », prochain bloc, membres. Les projets terminés sont repliés en bas.
+
+### 10.2 Page d'un projet et tâches
+
+![Page d'un projet](captures/projets/projet.png)
+
+- En-tête : échéance, barre de progression, tâches faites / total, réel et restant, membres.
+- Liste des tâches : état, nom, responsable, estimé, réel, prochain bloc. Les sous-tâches (cases à cocher) s'affichent sous la tâche.
+- **Responsable** : moi par défaut, ou un simple nom libre (Julie, Marc). C'est Tristan qui coche l'avancement des autres. Une tâche d'une autre personne affiche « pas à toi » dans la colonne Planifié.
+- **Dépendances** : une tâche reste en attente tant qu'une dépendance n'est pas terminée. Affichage **discret** : cercle pointillé gris et ligne grise « ↳ Lexer · toi » (tâche attendue · personne). Pas d'encadré « ce qui bloque », pas de cadenas.
+- Panneau droit (titre simple, sans look de bouton quand il n'y a qu'un onglet) : responsable, catégorie, durée estimée / réelle avec la durée corrigée par l'écart (§10.4), sous-tâches, dépendances (attend / débloque), blocs (fait / planifié ; une tâche peut avoir plusieurs blocs).
+- « Marquer terminée » ferme la tâche au complet (sous-tâches comprises) et libère celles qui l'attendaient.
+
+### 10.3 Planifier un bloc de tâche
+
+![Planifier un bloc](captures/projets/planifier-bloc.png)
+
+- « Planifier un bloc » ouvre la semaine en mode placement : une bande en haut rappelle la tâche et la durée, avec « Annuler » (Échap).
+- Un **bloc fantôme** pointillé violet, avec une ombre (il « flotte »), suit la souris ; il est dimensionné au temps restant corrigé par l'écart. Un clic le pose, puis on l'étire ou le déplace comme les autres blocs (glisser existe déjà).
+- Panneau « Nouveau bloc » : durée (− / +), sous-tâches visées (optionnel), blocs déjà planifiés.
+- Le bloc reste lié à la tâche ; une fois fait, on indique la fin réelle et son temps s'ajoute au réel de la tâche.
+- Le sélecteur Semaine / Jour / Liste n'est pas prévu : s'il est voulu un jour, ce sera une feature à part, avec sa maquette.
+
+### 10.4 Estimations : écart prévu / réel
+
+![Estimations](captures/projets/estimations.png)
+
+- Un écart par **catégorie** = cours ou tag, calculé sur tous les blocs terminés (étude et tâches) : ratio réel / prévu.
+- Les blocs récents pèsent plus (moyenne pondérée exponentielle **[HYPOTHÈSE : demi-vie de 5 blocs, sur les 14 derniers]**), pour refléter l'amélioration.
+- Sous 4 blocs, pas d'écart (0 %), affiché « Pas encore assez de blocs ».
+- Page « Estimations » : écart par catégorie avec barre centrée (orange = plus long, vert = plus court) ; détail à droite : effet (« 2 h prévues → 2 h 30 planifiées »), derniers blocs, **ajustement manuel** qui remplace le calcul jusqu'au retour au calcul.
+- L'écart sert à proposer la durée d'un nouveau bloc (placement manuel ou par Claude).
+
+### 10.5 Données (proposées)
+
+Balise des blocs de tâche dans l'agenda : `[sd] type=tp projet=… tache=… statut=… fin=…` (`cours` seulement si le projet est lié à un cours, sinon `tag=…`).
+
+```
+projets/{id}          { titre, cours? | tag?, echeance?: "AAAA-MM-JJ", membres: [noms], statut: actif|termine, ordre }
+tags/{id}             { nom }
+taches/{projet__id}   { projet, titre, responsable: "moi" | nom, estimeMin, statut: afaire|encours|terminee,
+                        sousTaches: [{ texte, fait }], dependances: [ids de tâches], ordre }
+seances/{eventId}     (existant) + tache?, projet?, prevuMin — sert aussi au calcul de l'écart
+ecarts/{categorie}    { manuel?: nombre }  // seule la valeur manuelle est stockée ; le calcul se refait
+```
+
+- « En attente » se déduit des dépendances (pas stocké).
+- Réel d'une tâche = somme des minutes de ses séances.
+
+### 10.6 Questions ouvertes
+
+- Les tâches perso sans cours ni échéance doivent-elles apparaître dans la revue avec Claude ?
+- Demi-vie et seuil de l'écart (5 blocs, 4 minimum) : à confirmer à l'usage.
