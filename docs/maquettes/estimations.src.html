@@ -1,0 +1,62 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Estimations</title><link rel="stylesheet" href="style.css">
+<style>
+.intro{padding:14px 24px;border-bottom:1px solid var(--border-soft);font-size:13px;color:var(--text-2)}
+.list{flex:1;overflow:auto;padding:8px 24px 24px}
+.th,.r{display:grid;grid-template-columns:1fr 90px 260px 90px;gap:16px;align-items:center}
+.th{font:600 11px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;padding:14px 14px 8px}
+.r{padding:14px;border-radius:12px;border:1px solid transparent;font-size:14px}
+.r + .r{border-top-color:var(--border-soft)}
+.r.sel{background:var(--surface);border-color:var(--accent)}
+.r .nm{display:flex;gap:10px;align-items:center}
+.r .nm small{color:var(--text-3);font-size:12px}
+.fac{font:500 20px var(--serif)}
+.fac.over{color:#f0a98a}.fac.under{color:#a8d59a}.fac.none{color:var(--text-3);font-size:14px;font-family:var(--sans)}
+.div{position:relative;height:8px;border-radius:4px;background:var(--surface-2)}
+.div::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1.5px;background:var(--text-3)}
+.div i{position:absolute;top:0;bottom:0;border-radius:4px}
+.div i.o{left:50%;background:#d97757}.div i.u{right:50%;background:#7fb58a}
+.scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3);margin-top:4px}
+.n{font-size:12.5px;color:var(--text-3);text-align:right}
+.bl{display:grid;grid-template-columns:1fr 62px 62px 52px;gap:8px;font-size:12.5px;padding:6px 0;align-items:center}
+.bl + .bl{border-top:1px solid var(--border-soft)}
+.bl .e{font:12px var(--mono);color:var(--text-2);text-align:right}
+.bl .d{font:12px var(--mono);text-align:right}
+.big{font:500 30px var(--serif);color:#f0a98a}
+.ex{font-size:13px;color:var(--text-2);background:var(--bg-side);border-radius:10px;padding:10px 12px}
+</style></head>
+<body><div class="app">
+<!--SIDE:x-->
+<main class="main">
+  <div class="top"><h1>Estimations</h1><span class="sub">écart entre le temps prévu et le temps réel</span></div>
+  <div class="intro">Calculé automatiquement à partir de tes blocs terminés (étude et tâches), par cours ou par tag. Sert à prévoir la durée des prochains blocs.</div>
+  <div class="list">
+    <div class="th"><span>Catégorie</span><span>Écart</span><span>Plus court · · · plus long</span><span style="text-align:right">Basé sur</span></div>
+    <div class="r sel"><span class="nm"><span class="dot" style="background:#9ccc65"></span><span><b class="mono">IFT-1004</b> Programmation</span></span><span class="fac over">+25 %</span><span><div class="div"><i class="o" style="width:25%"></i></div></span><span class="n">14 blocs</span></div>
+    <div class="r"><span class="nm"><span class="dot" style="background:#c586c0"></span><span><b class="mono">MAT-1900</b> Maths ingé.</span></span><span class="fac over">+18 %</span><span><div class="div"><i class="o" style="width:18%"></i></div></span><span class="n">11 blocs</span></div>
+    <div class="r"><span class="nm"><span class="dot" style="background:#6fa8dc"></span><span><b class="mono">GEL-2001</b> Circuits II</span></span><span class="fac over">+5 %</span><span><div class="div"><i class="o" style="width:5%"></i></div></span><span class="n">9 blocs</span></div>
+    <div class="r"><span class="nm"><span class="chip">Perso</span></span><span class="fac under">−10 %</span><span><div class="div"><i class="u" style="width:10%"></i></div></span><span class="n">6 blocs</span></div>
+    <div class="r"><span class="nm"><span class="chip">Maison</span></span><span class="fac none">—</span><span class="muted" style="font-size:12.5px">Pas encore assez de blocs (2 sur 4)</span><span class="n">2 blocs</span></div>
+  </div>
+</main>
+<aside class="panel">
+  <div class="ptop"><span class="ptitle">Détails</span><div class="spacer"></div><span class="btn icon">✕</span></div>
+  <div class="pbody">
+    <div><span class="chip"><span class="dot" style="background:#9ccc65"></span>IFT-1004</span>
+      <h2 style="margin-top:10px">Programmation</h2></div>
+    <div class="card"><h3>Écart utilisé</h3>
+      <div class="big">+25 %</div>
+      <div class="muted" style="font-size:12px;margin:4px 0 10px">Moyenne de tes 14 derniers blocs, les plus récents comptent plus.</div>
+      <div class="ex">Tu prévois <b>2 h</b> → le dashboard planifie <b>2 h 30</b>.</div></div>
+    <div class="card"><h3>Derniers blocs</h3>
+      <div class="bl muted" style="font-size:11px"><span>Bloc</span><span style="text-align:right">Prévu</span><span style="text-align:right">Réel</span><span></span></div>
+      <div class="bl"><span>Lexer</span><span class="e">1 h</span><span class="e">1 h 15</span><span class="d" style="color:#f0a98a">+25 %</span></div>
+      <div class="bl"><span>Ch. 3 Récursivité</span><span class="e">1 h 30</span><span class="e">2 h</span><span class="d" style="color:#f0a98a">+33 %</span></div>
+      <div class="bl"><span>Labo 5 — prépa</span><span class="e">1 h</span><span class="e">1 h</span><span class="d muted">0 %</span></div>
+      <div class="bl"><span>TP1 — Débogage</span><span class="e">2 h</span><span class="e">2 h 45</span><span class="d" style="color:#f0a98a">+38 %</span></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">Voir les 14 blocs</div></div>
+    <div class="card"><h3>Ajuster à la main</h3>
+      <div style="display:flex;align-items:center;gap:10px"><span class="btn icon">−</span><span style="font:500 18px var(--serif)">+25 %</span><span class="btn icon">+</span><div class="spacer"></div><span class="muted" style="font-size:12px">calculé</span></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">Si tu changes la valeur, elle remplace le calcul jusqu'à ce que tu reviennes au calcul.</div></div>
+  </div>
+</aside>
+</div></body></html>
