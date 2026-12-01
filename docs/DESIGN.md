@@ -12,7 +12,7 @@ Claude planifie les blocs d'étude et les **replanifie** selon l'avancement rée
 Hors portée :
 
 - Les examens de pratique (restent dans LearnHarness). Ici, un examen n'est qu'une date et une liste de chapitres.
-- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d’inspiration (§3.5).
+- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d’inspiration (§3.5, généralisé à toute source).
 
 ## 2. Vue d'ensemble
 
@@ -91,7 +91,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 - Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
 - **Dernière pratique** : chaque objectif affiche depuis quand il n'a pas été travaillé (« hier », « il y a 5 j », « jamais »), et chaque chapitre affiche sa pratique la plus récente. Au-delà de 14 jours, la date passe en ambre pour signaler un sujet qui risque d'être oublié **[HYPOTHÈSE : seuil]**.
 - Source de la date : la fin du dernier bloc d'étude marqué complété, partiel ou dépassé dont la balise vise l'objectif. Une pratique faite ailleurs (ex. LearnHarness) compte seulement si Tristan la mentionne en revue **[HYPOTHÈSE]**.
-- Un seul bouton « + Chapitre » : le décorticage par Claude fait partie de l'ajout (§3.5), il n'y a plus de bouton séparé.
+- Un seul bouton « + Connaissances » : on y importe une source (PDF, site, livre, texte) et Claude en tire les objectifs (§3.5). Les chapitres sont créés au passage.
 - « + Échéance » ajoute une échéance de n'importe quel type : type, titre, date, puis chapitres couverts (examen) ou effort estimé (remise).
 
 ### 3.3 Revue avec Claude (dans Claude, pas dans l'artifact)
@@ -110,7 +110,7 @@ flowchart LR
   D -- « Voir le chapitre » --> C[Cours]
   N[Barre latérale] --> S & C & E[Échéances]
   N -- clic sur un sigle --> C
-  C -- « + Chapitre » --> A[Ajout de chapitre]
+  C -- « + Connaissances » --> A[Ajout de connaissances]
   C -- « + Échéance » --> X[Ajout d'échéance]
   E -- clic sur une échéance --> S
 ```
@@ -119,22 +119,34 @@ flowchart LR
 |---|---|---|
 | Semaine | Écran d'accueil, « quoi faire quand » | Naviguer entre les semaines, ouvrir un bloc |
 | Panneau détails | Contexte d'un bloc | Voir les objectifs visés, aller au chapitre |
-| Cours | Contenu d'un cours | Voir échéances et chapitres, cocher un objectif maîtrisé, ajouter un chapitre ou une échéance |
+| Cours | Contenu d'un cours | Voir échéances et chapitres, cocher un objectif maîtrisé, ajouter des connaissances ou une échéance |
 | Échéances | Liste chronologique de toutes les échéances, tous cours confondus | Ajouter une échéance, sauter à la semaine ou au cours concerné |
 | Revue (dans Claude) | Mise à jour et replanification | Raconter l'avancement, valider le diff |
 
 Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, état d'un bloc d'étude) ; la **planification** (placer, déplacer, retirer des blocs) passe uniquement par la revue avec Claude, qui part des états déjà saisis. Aucun bouton « déplacer un bloc » dans la page en V1.
 
-### 3.5 Flow « Ajouter un chapitre »
+### 3.5 Flow « Ajouter des connaissances »
 
-![Ajout de chapitre](captures/chapitre.png)
+![Ajout de connaissances](captures/connaissances.png)
 
-1. **Source** : titre du chapitre et texte collé (plan de cours, table des matières, notes).
-2. **Objectifs** : Claude décortique le chapitre en objectifs pondérés (1 ≈ 30 min). Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
-3. **Échéances** : choisir les échéances (examens) qui couvrent ce chapitre (pré-coché selon la date).
-4. Enregistrement dans la base. Les blocs d'étude pour ces objectifs seront placés à la prochaine revue.
+Un seul point d'entrée pour toute matière à étudier, quelle que soit sa forme.
 
-L'appel à Claude se fait depuis la page via la capacité `sample` (sans mémoire, donc la page envoie le titre, la source et la consigne à chaque appel).
+1. **Source** : PDF (notes, diapos, énoncé), site web, livre (titre + chapitres ou pages), ou texte collé.
+2. **Rattacher** : Claude propose de rattacher le contenu à un chapitre existant ou d'en créer un nouveau ; Tristan peut changer.
+3. **Objectifs** : Claude en tire des objectifs pondérés (1 ≈ 30 min), en signalant les doublons avec les objectifs déjà présents. Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
+4. **Échéances** : choisir les échéances qui couvrent ces objectifs (pré-coché selon la date).
+5. Enregistrement : objectifs dans la base, avec un lien vers leur source. Les blocs d'étude seront placés à la prochaine revue.
+
+Où chaque type de source est traité **[HYPOTHÈSE à valider au prototype]** :
+
+| Source | Traitement | Raison |
+|---|---|---|
+| Texte collé | Dans la page, via `sample` | Rien à extraire |
+| PDF | Dans la page : texte extrait avec pdf.js, puis `sample` ; fichier gardé avec `assets` | `sample` accepte du texte (et des images), pas un PDF brut |
+| Site web | Dans une conversation avec Claude, qui lit la page et écrit les objectifs dans la base (`ArtifactData`) | La page ne peut pas lire un site arbitraire (l'accès navigateur n'existe que dans l'app de bureau) |
+| Livre | Dans une conversation avec Claude, à partir de la table des matières fournie | Pas de contenu à lire directement |
+
+Pour le site web et le livre, le bouton ouvre une consigne à copier dans Claude, et les objectifs apparaissent dans la page une fois écrits.
 
 ## 4. Modèle de données
 
@@ -173,7 +185,8 @@ cours/{sigle}                 { nom, couleur, session }
 cours/{sigle}/echeances/{id}  { type: examen|tp|projet|labo, titre, date,
                                 chapitres?: ["c4","c5"], effortHeures? }
 cours/{sigle}/chapitres/{c}   { titre, ordre }
-objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, maj }
+objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, maj }
+sources/{id}                  { cours, type: pdf|web|livre|texte, titre, url?, assetId?, pages? }
 revues/{date}                 { resume, diff: [...], appliquee: bool }
 ```
 
@@ -219,7 +232,7 @@ Claude **propose** toujours le diff avant de l'appliquer.
 | Afficher la semaine | `mcp.watchTool("Google Calendar","list_events",{calendarId, startTime, endTime})` | Cache rejoué puis rafraîchi ; `list_events` filtre par agenda et par texte (`fullText`). |
 | Marquer l'état d'un bloc | `mcp.callTool("Google Calendar","update_event",{calendarId, eventId, description})` | Réécrit seulement la ligne `[sd]` de la description ; l'heure de fin planifiée ne change pas. |
 | Cours / objectifs | `db` (+ `user`) | Documents partagés, lus et écrits par Claude via `ArtifactData`. |
-| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de chapitre (§3.5). |
+| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de connaissances (§3.5). |
 | Revue récurrente | tâche planifiée Claude | Hors artifact : conversation planifiée chaque jour ou aux deux jours. |
 
 Contraintes à retenir :

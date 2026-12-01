@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Ajouter un chapitre</title><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Ajouter des connaissances</title><link rel="stylesheet" href="style.css">
 <style>
 .wrap{padding:26px 36px;overflow:auto;display:flex;flex-direction:column;gap:18px;max-width:980px}
 .chap{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px}
@@ -15,9 +15,22 @@
 .exam b{font:500 15px var(--serif)}
 </style></head>
 <body><div class="app no-panel">
-<!--SIDE:c-->
+<aside class="side">
+  <div class="brand"><span class="logo">S</span>Études</div>
+  <nav class="nav">
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg>Cours et objectifs</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>Échéances</a>
+  </nav>
+  <h6>Session A2026</h6>
+  <div class="course"><span class="dot" style="background:#6fa8dc"></span><b>GEL-2001</b> Circuits II</div>
+  <div class="course"><span class="dot" style="background:#c586c0"></span><b>MAT-1900</b> Maths ingé.</div>
+  <div class="course"><span class="dot" style="background:#9ccc65"></span><b>IFT-1004</b> Programmation</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+
 <main class="main">
-  <div class="top"><h1><span class="mono" style="font-size:15px;color:var(--text-2)">MAT-1900</span> &nbsp;Mathématiques de l'ingénieur</h1><div class="spacer"></div><span class="btn">+ Échéance</span><span class="btn primary">+ Chapitre</span></div>
+  <div class="top"><h1><span class="mono" style="font-size:15px;color:var(--text-2)">MAT-1900</span> &nbsp;Mathématiques de l'ingénieur</h1><div class="spacer"></div><span class="btn">+ Échéance</span><span class="btn primary">+ Connaissances</span></div>
   <div class="wrap">
     <div class="exams">
       <div class="exam" style="border-left-color:var(--c-remise)"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Remise TP</span> · 27 nov.</div><b>Devoir 3 — Laplace</b><div class="muted" style="font-size:12px">Remis</div></div>
@@ -61,12 +74,12 @@
 </style>
 <div class="scrim"></div>
 <div class="sheet">
-  <div class="sh"><h2>Nouveau chapitre · MAT-1900</h2><span class="btn icon">✕</span></div>
+  <div class="sh"><h2>Ajouter des connaissances · MAT-1900</h2><span class="btn icon">✕</span></div>
   <div class="steps"><span class="ok"><b>✓</b>Source</span><span>›</span><span class="on"><b>2</b>Objectifs</span><span>›</span><span><b>3</b>Échéances</span></div>
   <div class="sb">
-    <div><div class="label">Titre</div><div class="field">Ch. 7 — Transformée de Fourier</div></div>
-    <div><div class="label">Source donnée à Claude</div><div class="field muted">Plan de cours, section 7 (texte collé) · notes de cours p. 112–138</div></div>
-    <div class="bubble-claude" style="font-size:13.5px;max-width:100%"><span style="color:var(--accent)">✻</span> J'ai décortiqué le chapitre en 7 objectifs. Le poids estime l'effort (1 ≈ 30 min). Modifie, retire ou ajoute avant d'enregistrer.</div>
+    <div><div class="label">Source</div><div style="display:flex;gap:6px;margin-bottom:8px"><span class="opt on" style="padding:5px 12px">PDF</span><span class="opt" style="padding:5px 12px">Site web</span><span class="opt" style="padding:5px 12px">Livre</span><span class="opt" style="padding:5px 12px">Texte collé</span></div><div class="field">📄 notes-MAT1900-ch7.pdf · pages 112 à 138</div></div>
+    <div><div class="label">Rattacher à</div><div class="field">Nouveau chapitre : <b>Ch. 7 — Transformée de Fourier</b> <span class="muted">(proposé par Claude)</span></div></div>
+    <div class="bubble-claude" style="font-size:13.5px;max-width:100%"><span style="color:var(--accent)">✻</span> J'ai lu les 27 pages et j'en ai tiré 7 objectifs, regroupés dans un nouveau chapitre. Le poids estime l'effort (1 ≈ 30 min). Modifie, retire ou ajoute avant d'enregistrer.</div>
     <div class="card" style="padding:4px 0">
       <div class="prop"><span class="box ok"></span>Définir la transformée de Fourier et son inverse<span class="w">poids 1</span><span class="x">✕</span></div>
       <div class="prop"><span class="box ok"></span>Calculer la transformée de fonctions usuelles (porte, exponentielle)<span class="w">poids 2</span><span class="x">✕</span></div>
