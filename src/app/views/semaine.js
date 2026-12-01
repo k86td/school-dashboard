@@ -6,6 +6,7 @@ import { messageErreur } from "../agenda.js";
 import { renderDemande } from "./demande.js";
 import { NOTES, libelleNote } from "../revision.js";
 import { echeanceLiee, evenementModifiable } from "./evenement.js";
+import { demarrer } from "../glisser.js";
 
 const HOUR_PX = 46;
 const TYPE_LABEL = { examen: "Examen", remise: "Remise", labo: "Labo", etude: "Étude", tp: "TP / projet", autre: "Autre" };
@@ -82,7 +83,14 @@ export function renderSemaine(ctx) {
   const cols = jours.map((d) => {
     const dayEvs = evs.filter((ev) => !ev.allDay && sameDay(ev.start, d));
     const lay = lanes(dayEvs);
-    const col = h("div", { class: `day ${sameDay(d, now) ? "today" : ""}`, style: { height: `${heures.length * HOUR_PX}px` } });
+    const col = h("div", { class: `day ${sameDay(d, now) ? "today" : ""}`, style: { height: `${heures.length * HOUR_PX}px` }, "data-jour": ymd(d) });
+    if (ctx.agenda?.calendarId) {
+      col.title = "Glisser pour créer un événement";
+      col.addEventListener("pointerdown", (e) => {
+        if (e.target !== col) return;
+        demarrer(e, "creer", { ctx, hMin, heurePx: HOUR_PX, col, fini: (r) => r && ctx.openNewEventForm(r.debut, r.fin) });
+      });
+    }
     for (const ev of dayEvs) col.appendChild(bloc(ctx, ev, lay.get(ev.id), hMin));
     if (sameDay(d, now)) {
       const m = (now.getHours() - hMin) * 60 + now.getMinutes();
@@ -128,7 +136,10 @@ function bloc(ctx, ev, lay, hMin) {
   if (estBloc(ev)) cls.push(`st-${ev.statut || "planifie"}`);
   if (ctx.selection === ev.id) cls.push("sel");
   const style = { top: `${top}px`, height: `${hauteur}px`, left: `calc(${(lay?.col || 0) * w}% + 3px)`, width: `calc(${w}% - 6px)` };
-  const attrs = { class: cls.join(" "), type: "button", style, "data-ev": ev.id, onclick: () => ctx.select(ev.id, estBloc(ev)) };
+  const attrs = { class: cls.join(" "), type: "button", style, "data-ev": ev.id, onclick: () => { if (!ctx.ignorerClic) ctx.select(ev.id, estBloc(ev)); } };
+  const mobile = ctx.agenda?.calendarId && evenementModifiable(ev) && !echeanceLiee(ctx.state, ev) && sameDay(ev.start, new Date(ev.end - 1));
+  if (mobile) cls.push("draggable");
+  attrs.class = cls.join(" ");
   if (ev.type === "etude" && ev.statut === "partiel") attrs["--p"] = `${(proportion(ev) * 100).toFixed(0)}%`;
 
   const meta = [];
@@ -151,6 +162,13 @@ function bloc(ctx, ev, lay, hMin) {
   if (ev.statut === "depasse" && ev.fin > ev.end) {
     const over = ((ev.fin - ev.end) / 3600000) * HOUR_PX;
     el.appendChild(h("span", { class: "over", style: { height: `${over}px` } }, `+${duree((ev.fin - ev.end) / 60000)}`));
+  }
+  if (mobile) {
+    const geste = (e, mode) => demarrer(e, mode, { ctx, ev, hMin, heurePx: HOUR_PX, col: () => el.parentElement, el, fini: (r) => ctx.deplacerEvenement(ev, r.debut, r.fin) });
+    el.addEventListener("pointerdown", (e) => { if (!e.target.closest(".rz")) geste(e, "deplacer"); });
+    const rz = h("span", { class: "rz", title: "Étirer pour changer la durée", "aria-hidden": "true" });
+    rz.addEventListener("pointerdown", (e) => geste(e, "etirer"));
+    el.appendChild(rz);
   }
   el.setAttribute("aria-label", `${TYPE_LABEL[ev.type]} ${ev.titre}, ${jourCourt(ev.start)} ${meta.join(", ")}${estBloc(ev) ? `, ${STATUT_LABEL[ev.statut] || ""}` : ""}`);
   return el;
