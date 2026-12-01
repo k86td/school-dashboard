@@ -86,12 +86,13 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 ![Cours et objectifs](captures/cours.png)
 
-- Une page par cours : examens (date + chapitres couverts + progression), puis chapitres dépliables.
+- Une page par cours : ses échéances (date, type, progression), puis chapitres dépliables.
+- **Échéance** = tout jalon daté d'un cours : examen, remise de TP, de projet ou de labo. Un examen couvre des chapitres (progression = objectifs maîtrisés) ; une remise a un effort estimé (progression = heures de TP/projet faites).
 - Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
 - **Dernière pratique** : chaque objectif affiche depuis quand il n'a pas été travaillé (« hier », « il y a 5 j », « jamais »), et chaque chapitre affiche sa pratique la plus récente. Au-delà de 14 jours, la date passe en ambre pour signaler un sujet qui risque d'être oublié **[HYPOTHÈSE : seuil]**.
 - Source de la date : la fin du dernier bloc d'étude marqué complété, partiel ou dépassé dont la balise vise l'objectif. Une pratique faite ailleurs (ex. LearnHarness) compte seulement si Tristan la mentionne en revue **[HYPOTHÈSE]**.
 - Un seul bouton « + Chapitre » : le décorticage par Claude fait partie de l'ajout (§3.5), il n'y a plus de bouton séparé.
-- « + Examen » ajoute une date d'examen et ses chapitres couverts.
+- « + Échéance » ajoute une échéance de n'importe quel type : type, titre, date, puis chapitres couverts (examen) ou effort estimé (remise).
 
 ### 3.3 Revue avec Claude (dans Claude, pas dans l'artifact)
 
@@ -110,7 +111,7 @@ flowchart LR
   N[Barre latérale] --> S & C & E[Échéances]
   N -- clic sur un sigle --> C
   C -- « + Chapitre » --> A[Ajout de chapitre]
-  C -- « + Examen » --> X[Ajout d'examen]
+  C -- « + Échéance » --> X[Ajout d'échéance]
   E -- clic sur une échéance --> S
 ```
 
@@ -118,8 +119,8 @@ flowchart LR
 |---|---|---|
 | Semaine | Écran d'accueil, « quoi faire quand » | Naviguer entre les semaines, ouvrir un bloc |
 | Panneau détails | Contexte d'un bloc | Voir les objectifs visés, aller au chapitre |
-| Cours | Contenu d'un cours | Voir examens et chapitres, cocher un objectif maîtrisé, ajouter un chapitre ou un examen |
-| Échéances | Liste chronologique des remises et examens à venir | Ajouter une remise ou un labo, sauter à la semaine concernée |
+| Cours | Contenu d'un cours | Voir échéances et chapitres, cocher un objectif maîtrisé, ajouter un chapitre ou une échéance |
+| Échéances | Liste chronologique de toutes les échéances, tous cours confondus | Ajouter une échéance, sauter à la semaine ou au cours concerné |
 | Revue (dans Claude) | Mise à jour et replanification | Raconter l'avancement, valider le diff |
 
 Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, état d'un bloc d'étude) ; la **planification** (placer, déplacer, retirer des blocs) passe uniquement par la revue avec Claude, qui part des états déjà saisis. Aucun bouton « déplacer un bloc » dans la page en V1.
@@ -130,7 +131,7 @@ Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consult
 
 1. **Source** : titre du chapitre et texte collé (plan de cours, table des matières, notes).
 2. **Objectifs** : Claude décortique le chapitre en objectifs pondérés (1 ≈ 30 min). Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
-3. **Examens** : choisir les examens qui couvrent ce chapitre (pré-coché selon la date).
+3. **Échéances** : choisir les échéances (examens) qui couvrent ce chapitre (pré-coché selon la date).
 4. Enregistrement dans la base. Les blocs d'étude pour ces objectifs seront placés à la prochaine revue.
 
 L'appel à Claude se fait depuis la page via la capacité `sample` (sans mémoire, donc la page envoie le titre, la source et la consigne à chaque appel).
@@ -155,7 +156,7 @@ Séries de Fourier : coefficients, Parseval.
 | `type` | `examen`, `remise`, `labo`, `etude`, `tp` | oui |
 | `cours` | sigle, ex. `MAT-1900` | oui |
 | `obj` | ids d'objectifs visés (blocs d'étude) | non |
-| `examen` | id d'examen préparé, ex. `MAT-1900/partiel2` | non |
+| `echeance` | id de l'échéance préparée, ex. `MAT-1900/partiel2` | non |
 | `statut` | `planifie`, `complet`, `partiel`, `depasse`, `manque` | blocs seulement |
 | `fin` | heure de fin réelle, ex. `fin=19:30` (partiel, dépassé) | non |
 
@@ -169,7 +170,8 @@ Règles :
 
 ```
 cours/{sigle}                 { nom, couleur, session }
-cours/{sigle}/examens/{id}    { titre, date, chapitres: ["c4","c5","c6"] }
+cours/{sigle}/echeances/{id}  { type: examen|tp|projet|labo, titre, date,
+                                chapitres?: ["c4","c5"], effortHeures? }
 cours/{sigle}/chapitres/{c}   { titre, ordre }
 objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, maj }
 revues/{date}                 { resume, diff: [...], appliquee: bool }
@@ -184,13 +186,13 @@ revues/{date}                 { resume, diff: [...], appliquee: bool }
 
 ### 5.1 Placement initial
 
-Entrées : examens à venir, objectifs non maîtrisés des chapitres couverts, créneaux libres de l'agenda principal
+Entrées : échéances à venir, objectifs non maîtrisés des chapitres couverts, créneaux libres de l'agenda principal
 et de l'agenda dédié, préférences (heures d'étude, durée max d'un bloc).
 
 Heuristique proposée **[HYPOTHÈSE, à ajuster]** :
 
-1. Pour chaque examen, estimer la charge restante = Σ poids des objectifs non maîtrisés (1 poids ≈ 30 min).
-2. Répartir la charge à rebours depuis la veille de l'examen, en gardant la veille pour une révision globale.
+1. Pour chaque échéance, estimer la charge restante : pour un examen, Σ poids des objectifs non maîtrisés (1 poids ≈ 30 min) ; pour une remise, effort estimé moins les heures de TP/projet déjà faites.
+2. Répartir la charge à rebours depuis l'échéance (blocs d'étude pour un examen, blocs TP/projet pour une remise), en gardant la veille d'un examen pour une révision globale.
 3. Blocs de 60 à 120 min, au plus 2 blocs d'étude par jour, pas d'étude par-dessus un labo ou un TP.
 4. Intercaler les cours pour éviter 3 blocs du même cours d'affilée.
 
@@ -203,9 +205,9 @@ Heuristique proposée **[HYPOTHÈSE, à ajuster]** :
 | Bloc fini tôt | `statut=complet`, `fin=…`, temps libéré disponible pour un objectif en retard |
 | Bloc dépassé | `statut=depasse`, `fin=…` ; Claude ajuste l'estimation des poids de ce cours à la hausse |
 | Bloc incomplet ou coupé | `statut=partiel`, objectifs restants reportés dans un nouveau bloc |
-| Bloc manqué | `statut=manque`, charge remise dans le pool, replacée avant l'examen |
+| Bloc manqué | `statut=manque`, charge remise dans le pool, replacée avant l'échéance |
 | Indisponibilité annoncée | blocs du créneau déplacés (`DÉPLACE`) |
-| Examen trop proche pour la charge | Claude le signale et propose de prioriser par poids |
+| Échéance trop proche pour la charge | Claude le signale et propose de prioriser par poids |
 
 Claude **propose** toujours le diff avant de l'appliquer.
 

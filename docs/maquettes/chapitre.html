@@ -10,7 +10,7 @@
 .row:last-child{border:0}
 .st{font-size:11.5px;border-radius:6px;padding:2px 8px;justify-self:start}
 .st.ok{background:#2c3a2a;color:#a8d59a}.st.wip{background:var(--accent-soft);color:#f0a98a}.st.todo{background:var(--surface-2);color:var(--text-2)}
-.exams{display:flex;gap:12px}
+.exams{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .exam{flex:1;background:var(--surface);border:1px solid var(--border-soft);border-left:3px solid var(--c-exam);border-radius:10px;padding:12px 14px}
 .exam b{font:500 15px var(--serif)}
 </style></head>
@@ -30,12 +30,13 @@
 </aside>
 
 <main class="main">
-  <div class="top"><h1><span class="mono" style="font-size:15px;color:var(--text-2)">MAT-1900</span> &nbsp;Mathématiques de l'ingénieur</h1><div class="spacer"></div><span class="btn">+ Examen</span><span class="btn primary">+ Chapitre</span></div>
+  <div class="top"><h1><span class="mono" style="font-size:15px;color:var(--text-2)">MAT-1900</span> &nbsp;Mathématiques de l'ingénieur</h1><div class="spacer"></div><span class="btn">+ Échéance</span><span class="btn primary">+ Chapitre</span></div>
   <div class="wrap">
     <div class="exams">
-      <div class="exam"><div class="muted" style="font-size:12px">Examen partiel 1 · 15 oct.</div><b>Ch. 1 à 3</b><div class="muted" style="font-size:12px">Passé</div></div>
-      <div class="exam"><div class="muted" style="font-size:12px">Examen partiel 2 · ven. 4 déc. · dans 3 jours</div><b>Ch. 4 à 6</b><div style="margin-top:8px"><div class="bar"><i style="width:61%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">19 objectifs sur 31 · 4 h 30 d'étude planifiées</div></div></div>
-      <div class="exam"><div class="muted" style="font-size:12px">Examen final · 16 déc.</div><b>Tout le cours</b><div class="muted" style="font-size:12px">Blocs à placer après le partiel 2</div></div>
+      <div class="exam" style="border-left-color:var(--c-remise)"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Remise TP</span> · 27 nov.</div><b>Devoir 3 — Laplace</b><div class="muted" style="font-size:12px">Remis</div></div>
+      <div class="exam"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Examen</span> · ven. 4 déc. · dans 3 jours</div><b>Partiel 2 · Ch. 4 à 6</b><div style="margin-top:8px"><div class="bar"><i style="width:61%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">19 objectifs sur 31 · 4 h 30 d'étude planifiées</div></div></div>
+      <div class="exam" style="border-left-color:var(--c-tp)"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Remise projet</span> · 11 déc.</div><b>Mini-projet — Filtrage</b><div style="margin-top:8px"><div class="bar"><i style="width:25%;background:var(--c-tp)"></i></div><div class="muted" style="font-size:12px;margin-top:5px">2 h sur 8 h estimées · 3 blocs TP planifiés</div></div></div>
+      <div class="exam"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Examen</span> · 16 déc.</div><b>Final · tout le cours</b><div class="muted" style="font-size:12px">Blocs à placer après le partiel 2</div></div>
     </div>
     <div class="chap"><div class="h"><span class="n">Ch. 4 — Transformée de Laplace</span><div class="bar"><i style="width:90%"></i></div><span class="muted" style="font-size:12px">9 / 10</span></div></div>
     <div class="chap">
@@ -74,7 +75,7 @@
 <div class="scrim"></div>
 <div class="sheet">
   <div class="sh"><h2>Nouveau chapitre · MAT-1900</h2><span class="btn icon">✕</span></div>
-  <div class="steps"><span class="ok"><b>✓</b>Source</span><span>›</span><span class="on"><b>2</b>Objectifs</span><span>›</span><span><b>3</b>Examens</span></div>
+  <div class="steps"><span class="ok"><b>✓</b>Source</span><span>›</span><span class="on"><b>2</b>Objectifs</span><span>›</span><span><b>3</b>Échéances</span></div>
   <div class="sb">
     <div><div class="label">Titre</div><div class="field">Ch. 7 — Transformée de Fourier</div></div>
     <div><div class="label">Source donnée à Claude</div><div class="field muted">Plan de cours, section 7 (texte collé) · notes de cours p. 112–138</div></div>
