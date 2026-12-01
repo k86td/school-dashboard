@@ -1,0 +1,150 @@
+// Simulation locale de window.claude (db, mcp Google Calendar, sample, user) pour développer
+// et faire des captures hors de claude.ai. Données d'EXEMPLE seulement : jamais publiées.
+(function () {
+  const pad = (n) => String(n).padStart(2, "0");
+  const D = (day, hm) => `2026-${day}T${hm}:00-05:00`;
+  const tag = (s) => `[sd] ${s}`;
+  let events = [
+    { id: "e1", summary: "Ch. 5 Réponse en fréquence", start: D("11-30", "09:00"), end: D("11-30", "10:30"), d: tag("type=etude cours=GEL-2001 obj=GEL-2001/c5/o1 statut=depasse fin=11:00") },
+    { id: "e2", summary: "Labo 4 — Filtres actifs", start: D("11-30", "13:30"), end: D("11-30", "16:20"), loc: "PLT-1120", d: tag("type=labo cours=GEL-2001") },
+    { id: "e3", summary: "Ch. 4 Laplace", start: D("11-30", "19:00"), end: D("11-30", "20:30"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c4/o9 echeance=MAT-1900/partiel-2 statut=partiel fin=20:00") },
+    { id: "e4", summary: "TP2 — Parseur JSON", start: D("12-01", "13:00"), end: D("12-01", "15:00"), d: tag("type=tp cours=IFT-1004 echeance=IFT-1004/tp2") },
+    { id: "e5", summary: "Ch. 5 Séries de Fourier", start: D("12-01", "18:30"), end: D("12-01", "20:00"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c5/o3,o4 echeance=MAT-1900/partiel-2 statut=planifie") + "\n----\nSéries de Fourier : coefficients, Parseval." },
+    { id: "e6", summary: "Ch. 6 Équations aux dérivées partielles", start: D("12-02", "10:00"), end: D("12-02", "12:00"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c6/o1 echeance=MAT-1900/partiel-2") },
+    { id: "e7", summary: "Labo 5 — Listes chaînées", start: D("12-02", "14:00"), end: D("12-02", "16:00"), d: tag("type=labo cours=IFT-1004") },
+    { id: "e8", summary: "Rapport labo 3", allDay: "2026-12-02", d: tag("type=remise cours=GEL-2001 echeance=GEL-2001/rapport-labo-3") },
+    { id: "e9", summary: "Révision partiel — exercices types", start: D("12-03", "09:00"), end: D("12-03", "11:00"), d: tag("type=etude cours=MAT-1900 echeance=MAT-1900/partiel-2") },
+    { id: "e10", summary: "Projet — Amplificateur audio", start: D("12-03", "13:30"), end: D("12-03", "16:00"), d: tag("type=tp cours=GEL-2001") },
+    { id: "e11", summary: "Examen partiel 2", start: D("12-04", "09:00"), end: D("12-04", "11:50"), loc: "VCH-2830", d: tag("type=examen cours=MAT-1900 echeance=MAT-1900/partiel-2") },
+    { id: "e12", summary: "TP2 — Tests unitaires", start: D("12-04", "14:00"), end: D("12-04", "16:00"), d: tag("type=tp cours=IFT-1004 echeance=IFT-1004/tp2") },
+    { id: "e13", summary: "Ch. 6 Diagrammes de Bode", start: D("12-05", "10:00"), end: D("12-05", "12:00"), d: tag("type=etude cours=GEL-2001 obj=GEL-2001/c6/o1") },
+    { id: "e14", summary: "TP2", allDay: "2026-12-06", d: tag("type=remise cours=IFT-1004 echeance=IFT-1004/tp2") },
+    { id: "e15", summary: "Ch. 3 Récursivité", start: D("12-06", "14:00"), end: D("12-06", "15:30"), d: tag("type=etude cours=IFT-1004 obj=IFT-1004/c3/o1") },
+    { id: "e16", summary: "TP2 — Lecture", start: D("11-28", "13:00"), end: D("11-28", "15:15"), d: tag("type=tp cours=IFT-1004 echeance=IFT-1004/tp2 statut=complet") },
+    { id: "e17", summary: "Rendez-vous dentiste", start: D("12-05", "15:00"), end: D("12-05", "16:00"), d: "" },
+  ];
+  const toG = (e) => ({
+    id: e.id, summary: e.summary, description: e.d, location: e.loc, status: "confirmed",
+    start: e.allDay ? { date: e.allDay } : { dateTime: e.start }, end: e.allDay ? { date: nextDay(e.allDay) } : { dateTime: e.end },
+  });
+  function nextDay(s) { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+
+  const watchers = new Set();
+  function list(input) {
+    const a = new Date(input.startTime), b = new Date(input.endTime);
+    return { events: events.map(toG).filter((g) => { const s = new Date(g.start.dateTime || g.start.date + "T00:00:00"); return s >= a && s < b; }) };
+  }
+  const deliver = () => watchers.forEach((w) => setTimeout(() => w.handler({ type: "data", result: { payload: list(w.input) } }), 30));
+  const mcp = {
+    async callTool(server, tool, input) {
+      if (tool === "list_calendars") return { payload: { calendars: [{ id: "sd@group.calendar.google.com", summary: "SchoolDashboard" }] } };
+      if (tool === "list_events") return { payload: list(input) };
+      if (tool === "update_event" && !input.startTime) { const e = events.find((x) => x.id === input.eventId); if (input.description !== undefined) e.d = input.description; if (input.summary) e.summary = input.summary; return { payload: toG(e) }; }
+      if (tool === "delete_event") { events = events.filter((x) => x.id !== input.eventId); return { payload: {} }; }
+      if (tool === "update_event" && input.startTime) { const e = events.find((x) => x.id === input.eventId); e.start = input.startTime + "-05:00"; e.end = input.endTime + "-05:00"; return { payload: toG(e) }; }
+      if (tool === "create_event") {
+        const id = "n" + Math.random().toString(36).slice(2, 8);
+        const e = input.allDay ? { id, summary: input.summary, allDay: input.startTime.slice(0, 10), d: input.description } : { id, summary: input.summary, start: input.startTime + "-05:00", end: input.endTime + "-05:00", loc: input.location, d: input.description };
+        events.push(e);
+        return { payload: toG(e) };
+      }
+      throw { code: "tool_error", message: "outil inconnu" };
+    },
+    watchTool(server, tool, input, handler) {
+      const w = { input, handler };
+      watchers.add(w);
+      setTimeout(() => handler({ type: "data", result: { payload: list(input) } }), 50);
+      return () => watchers.delete(w);
+    },
+    async invalidate() { deliver(); },
+  };
+
+  /* ---------------- db */
+  const docs = new Map();
+  const subs = new Set();
+  const put = (path, data) => { docs.set(path, data); subs.forEach((s) => s.fire()); };
+  function coll(name) {
+    return {
+      onSnapshot(next) {
+        const s = { fire: () => setTimeout(() => next({ docs: [...docs].filter(([p]) => p.split("/")[0] === name && p.split("/").length === 2).map(([p, d]) => ({ id: p.split("/")[1], data: () => d })) }), 10) };
+        subs.add(s); s.fire();
+        return () => subs.delete(s);
+      },
+    };
+  }
+  const db = {
+    collection: coll,
+    doc(path) {
+      return {
+        async set(d) { put(path, { ...d }); },
+        async update(d) { put(path, { ...(docs.get(path) || {}), ...d }); },
+        async delete() { docs.delete(path); subs.forEach((s) => s.fire()); },
+        async get() { return { exists: docs.has(path), data: () => docs.get(path) }; },
+      };
+    },
+  };
+  const seed = {
+    "cours/GEL-2001": { nom: "Circuits II", couleur: "#6fa8dc", session: "A2026", debutSession: "2026-09-02", ordre: 1 },
+    "cours/MAT-1900": { nom: "Mathématiques de l'ingénieur", couleur: "#c586c0", session: "A2026", debutSession: "2026-09-02", ordre: 0 },
+    "cours/IFT-1004": { nom: "Programmation", couleur: "#9ccc65", session: "A2026", debutSession: "2026-09-02", ordre: 2 },
+    "chapitres/MAT-1900__c4": { cours: "MAT-1900", num: 4, titre: "Transformée de Laplace", ordre: 4 },
+    "chapitres/MAT-1900__c5": { cours: "MAT-1900", num: 5, titre: "Séries de Fourier", ordre: 5 },
+    "chapitres/MAT-1900__c6": { cours: "MAT-1900", num: 6, titre: "Équations aux dérivées partielles", ordre: 6 },
+    "chapitres/GEL-2001__c4": { cours: "GEL-2001", num: 4, titre: "Filtres actifs", ordre: 4 },
+    "chapitres/GEL-2001__c5": { cours: "GEL-2001", num: 5, titre: "Réponse en fréquence", ordre: 5 },
+    "chapitres/GEL-2001__c6": { cours: "GEL-2001", num: 6, titre: "Diagrammes de Bode", ordre: 6 },
+    "chapitres/IFT-1004__c2": { cours: "IFT-1004", num: 2, titre: "Listes chaînées", ordre: 2 },
+    "chapitres/IFT-1004__c3": { cours: "IFT-1004", num: 3, titre: "Récursivité", ordre: 3 },
+    "echeances/MAT-1900__partiel-2": { cours: "MAT-1900", type: "examen", titre: "Partiel 2", date: "2026-12-04", heure: "09:00", chapitres: ["c4", "c5", "c6"], eventId: "e11" },
+    "echeances/MAT-1900__mini-projet": { cours: "MAT-1900", type: "projet", titre: "Mini-projet — Filtrage", date: "2026-12-11", effortHeures: 8 },
+    "echeances/MAT-1900__final": { cours: "MAT-1900", type: "examen", titre: "Examen final", date: "2026-12-16", heure: "09:00", chapitres: [] },
+    "echeances/GEL-2001__rapport-labo-3": { cours: "GEL-2001", type: "labo", titre: "Rapport labo 3", date: "2026-12-02", effortHeures: 3 },
+    "echeances/GEL-2001__final": { cours: "GEL-2001", type: "examen", titre: "Examen final", date: "2026-12-14", heure: "13:30", chapitres: [] },
+    "echeances/IFT-1004__tp2": { cours: "IFT-1004", type: "tp", titre: "TP2 — Parseur JSON", date: "2026-12-06", effortHeures: 6 },
+    "echeances/IFT-1004__final": { cours: "IFT-1004", type: "examen", titre: "Examen final", date: "2026-12-18", heure: "09:00", chapitres: [] },
+  };
+  const obj = (cours, c, n, texte, statut, jours, poids = 2) => {
+    seed[`objectifs/${cours}__${c}__o${n}`] = { cours, chapitre: c, texte, statut, poids, dernierePratique: jours === null ? null : new Date(Date.parse("2026-12-01T01:00:00-05:00") - jours * 86400000).toISOString() };
+  };
+  obj("MAT-1900", "c4", 9, "Théorème de la valeur finale", "encours", 0);
+  obj("MAT-1900", "c4", 1, "Calculer une transformée de Laplace usuelle", "maitrise", 18);
+  obj("MAT-1900", "c4", 2, "Inverser par fractions partielles", "maitrise", 18);
+  obj("MAT-1900", "c5", 1, "Reconnaître une fonction périodique et sa période", "maitrise", 16, 1);
+  obj("MAT-1900", "c5", 2, "Exploiter la parité pour simplifier les coefficients", "maitrise", 5);
+  obj("MAT-1900", "c5", 3, "Calculer les coefficients d'une série de Fourier", "encours", 1, 3);
+  obj("MAT-1900", "c5", 4, "Appliquer le théorème de Parseval", "afaire", null);
+  obj("MAT-1900", "c5", 5, "Forme complexe de la série", "afaire", null);
+  obj("MAT-1900", "c6", 1, "Séparer les variables pour l'équation de la chaleur", "encours", 3, 3);
+  obj("MAT-1900", "c6", 2, "Classer une EDP linéaire d'ordre 2", "afaire", null, 1);
+  obj("GEL-2001", "c4", 1, "Théorème de Thévenin en régime AC", "encours", 25);
+  obj("GEL-2001", "c4", 2, "Ampli-op inverseur, gain", "maitrise", 6);
+  obj("GEL-2001", "c5", 1, "Tracer le module d'une fonction de transfert", "encours", 1);
+  obj("GEL-2001", "c6", 1, "Tracer un diagramme de Bode", "afaire", null);
+  obj("IFT-1004", "c2", 1, "Insérer et retirer dans une liste chaînée", "maitrise", 4);
+  obj("IFT-1004", "c3", 1, "Complexité d'un algorithme récursif", "encours", 12);
+  obj("IFT-1004", "c3", 2, "Pile d'appels et récursion terminale", "afaire", 12);
+  for (const [p, d] of Object.entries(seed)) docs.set(p, d);
+
+  /* ---------------- sample (réponses fixes) */
+  async function sample() { return { text: "" }; }
+  sample.json = async (prompt) => {
+    await new Promise((r) => setTimeout(r, 400));
+    if (prompt.includes("Tu modifies l'agenda")) return { message: "Je déplace le bloc Ch. 6 à jeudi 13 h et j'ajoute une révision de Parseval vendredi soir.", operations: [{ op: "deplacer", id: "e6", debut: "2026-12-03T17:00", fin: "2026-12-03T19:00" }, { op: "ajouter", titre: "Parseval et forme complexe", type: "etude", cours: "MAT-1900", debut: "2026-12-04T19:00", fin: "2026-12-04T20:30", obj: ["MAT-1900/c5/o4", "MAT-1900/c5/o5"], echeance: "MAT-1900/final" }, { op: "retirer", id: "e17" }] };
+    if (prompt.includes("début de chaque page")) return { resume: "J'ai trouvé 2 chapitres dans ce PDF : la suite du Ch. 6 (déjà existant) et un nouveau Ch. 7. Change le rattachement d'une section si besoin.", sections: [{ cle: "c6", num: 6, titre: "Équations aux dérivées partielles", pageDebut: 1, pageFin: 1 }, { cle: null, num: 7, titre: "Transformée de Fourier", pageDebut: 1, pageFin: 1 }] };
+    if (prompt.includes("Chapitre : Ch. 7") || prompt.includes("Transformée de Fourier\nObjectifs")) return { objectifs: [{ texte: "Définir la transformée de Fourier et son inverse", poids: 1 }, { texte: "Calculer la transformée de fonctions usuelles", poids: 2 }, { texte: "Appliquer le théorème de convolution", poids: 3 }, { texte: "Résoudre une EDO par transformée de Fourier", poids: 3 }, ...Array.from({ length: 12 }, (_, i) => ({ texte: `Objectif supplémentaire numéro ${i + 1} sur la transformée de Fourier, formulé un peu plus longuement`, poids: 1 + (i % 3) }))] };
+    return { objectifs: [{ texte: "Séparation des variables pour l'équation de la chaleur", poids: 3 }, { texte: "Conditions aux limites de Dirichlet et de Neumann", poids: 2 }, { texte: "Classer une EDP linéaire d'ordre 2", poids: 1, doublon: true }], sections: [{ cle: "c6", num: 6, titre: "Équations aux dérivées partielles", objectifs: [{ texte: "Conditions aux limites de Dirichlet et de Neumann", poids: 2 }] }] };
+  };
+
+  const user = { async me() { return { name: "Tristan" }; }, async isOwner() { return true; } };
+  const caps = { mcp, db, sample, user, assets: null };
+  window.claude = { use: async (n) => caps[n] ?? null };
+
+  // Horloge figée au mardi 1er décembre 2026, 16 h 10, pour des captures stables.
+  const FIXE = Date.parse("2026-12-01T16:10:00-05:00");
+  const RealDate = Date;
+  const offset = FIXE - RealDate.now();
+  window.Date = class extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + offset); }
+    static now() { return RealDate.now() + offset; }
+  };
+})();
