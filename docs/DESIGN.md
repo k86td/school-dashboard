@@ -25,7 +25,7 @@ Hors portée :
             ▼                                           ▼
 ┌──────────────────────────┐              ┌──────────────────────────────┐
 │ Google Agenda dédié       │◄── mcp ─────│ Artifact « Études »           │
-│ « Études — Dashboard »    │   (lecture, │ • vue semaine (principale)    │
+│ « SchoolDashboard »    │   (lecture, │ • vue semaine (principale)    │
 │ événements datés + balise │   écriture  │ • cours / chapitres / objectifs│
 └──────────────────────────┘   légère)   │ • base db : cours, objectifs  │
                                           └──────────────▲───────────────┘
@@ -172,8 +172,8 @@ Claude **propose** toujours le diff avant de l'appliquer.
 
 Contraintes à retenir :
 
-- **Pas de création d'agenda par le connecteur** : aucun outil `create_calendar`. Tristan crée l'agenda « Études — Dashboard » une fois dans Google Agenda, puis le masque ; l'artifact le retrouve par son nom via `list_calendars`.
-- **Agenda masqué** : on suppose qu'un agenda masqué dans l'interface Google reste listé par `list_calendars` (le masquage est un réglage d'affichage) **[HYPOTHÈSE à vérifier au premier essai]**.
+- **Pas de création d'agenda par le connecteur** : aucun outil `create_calendar`. Tristan crée l'agenda « SchoolDashboard » une fois dans Google Agenda, puis le masque ; l'artifact le retrouve par son nom via `list_calendars`.
+- **Agenda masqué** : vérifié le 1er décembre 2026, l'agenda `SchoolDashboard` (fuseau America/Toronto) est bien retourné par `list_calendars`. L'artifact le retrouve par son nom, puis utilise son id.
 - **Fuseau horaire** : les outils prennent des heures locales sans décalage ; le serveur résout le fuseau de l'utilisateur.
 - **Consentement** : le premier appel au connecteur depuis la page affiche une demande d'autorisation ; la page doit s'afficher (vide, avec un message) si elle est refusée.
 - **Valeurs externes** : titres et descriptions d'événements sont insérés via `textContent`, jamais comme HTML.
