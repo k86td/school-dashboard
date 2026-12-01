@@ -1,0 +1,89 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Ajouter des connaissances</title><link rel="stylesheet" href="style.css">
+<style>
+.wrap{padding:26px 36px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+.chap{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px}
+.chap .h{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.chap .h .n{font:500 16px var(--serif);flex:1}
+.chap .h .bar{width:140px}
+.chap .body{border-top:1px solid var(--border-soft);padding:8px 16px 12px 16px}
+.row{display:grid;grid-template-columns:22px 1fr 120px 120px;gap:12px;align-items:center;padding:7px 0;font-size:13.5px;border-bottom:1px solid var(--border-soft)}
+.row:last-child{border:0}
+.st{font-size:11.5px;border-radius:6px;padding:2px 8px;justify-self:start}
+.st.ok{background:#2c3a2a;color:#a8d59a}.st.wip{background:var(--accent-soft);color:#f0a98a}.st.todo{background:var(--surface-2);color:var(--text-2)}
+.exams{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.exam{flex:1;background:var(--surface);border:1px solid var(--border-soft);border-left:3px solid var(--c-exam);border-radius:10px;padding:12px 14px}
+.exam b{font:500 15px var(--serif)}
+</style></head>
+<body><div class="app no-panel">
+<!--SIDE:m-->
+<main class="main">
+  <div class="top"><h1><span class="mono" style="font-size:15px;color:var(--text-2)">MAT-1900</span> &nbsp;Mathématiques de l'ingénieur</h1><div class="spacer"></div><span class="btn">+ Échéance</span><span class="btn primary">+ Connaissances</span></div>
+  <div class="wrap">
+    <div class="exams">
+      <div class="exam" style="border-left-color:var(--c-remise)"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Remise TP</span> · 27 nov.</div><b>Devoir 3 — Laplace</b><div class="muted" style="font-size:12px">Remis</div></div>
+      <div class="exam"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Examen</span> · ven. 4 déc. · dans 3 jours</div><b>Partiel 2 · Ch. 4 à 6</b><div style="margin-top:8px"><div class="bar"><i style="width:61%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">19 objectifs sur 31 · 4 h 30 d'étude planifiées</div></div></div>
+      <div class="exam" style="border-left-color:var(--c-tp)"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Remise projet</span> · 11 déc.</div><b>Mini-projet — Filtrage</b><div style="margin-top:8px"><div class="bar"><i style="width:25%;background:var(--c-tp)"></i></div><div class="muted" style="font-size:12px;margin-top:5px">2 h sur 8 h estimées · 3 blocs TP planifiés</div></div></div>
+      <div class="exam"><div class="muted" style="font-size:12px"><span class="chip" style="padding:0 6px;font-size:10.5px">Examen</span> · 16 déc.</div><b>Final · tout le cours</b><div class="muted" style="font-size:12px">Blocs à placer après le partiel 2</div></div>
+    </div>
+    <div class="chap"><div class="h"><span class="n">Ch. 4 — Transformée de Laplace</span><div class="bar"><i style="width:90%"></i></div><span class="muted" style="font-size:12px">9 / 10</span></div></div>
+    <div class="chap">
+      <div class="h"><span class="n">Ch. 5 — Séries de Fourier</span><div class="bar"><i style="width:58%"></i></div><span class="muted" style="font-size:12px">7 / 12</span></div>
+      <div class="body">
+        <div class="row"><span class="box ok"></span>Reconnaître une fonction périodique et sa période<span class="st ok">Maîtrisé</span><span class="muted">—</span></div>
+        <div class="row"><span class="box ok"></span>Exploiter la parité pour simplifier les coefficients<span class="st ok">Maîtrisé</span><span class="muted">—</span></div>
+        <div class="row"><span class="box half"></span>Calculer les coefficients d'une série de Fourier<span class="st wip">En cours</span><span class="muted">mar. 18 h 30</span></div>
+        <div class="row"><span class="box"></span>Appliquer le théorème de Parseval<span class="st todo">À faire</span><span class="muted">mar. 18 h 30</span></div>
+        <div class="row"><span class="box"></span>Forme complexe de la série<span class="st todo">À faire</span><span class="muted">mer. 10 h</span></div>
+      </div>
+    </div>
+    <div class="chap"><div class="h"><span class="n">Ch. 6 — Équations aux dérivées partielles</span><div class="bar"><i style="width:33%"></i></div><span class="muted" style="font-size:12px">3 / 9</span></div></div>
+  </div>
+</main>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(10,10,9,.62)}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:620px;background:var(--bg);border-left:1px solid var(--border);display:flex;flex-direction:column}
+.sheet .sh{padding:18px 22px;border-bottom:1px solid var(--border-soft);display:flex;align-items:center;gap:10px}
+.sheet .sh h2{font:500 20px var(--serif);flex:1}
+.steps{display:flex;gap:8px;padding:14px 22px;border-bottom:1px solid var(--border-soft);font-size:12.5px;color:var(--text-3)}
+.steps span{display:flex;align-items:center;gap:6px}
+.steps b{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-size:11px;color:var(--text-2)}
+.steps .on{color:var(--text)} .steps .on b{background:var(--accent);color:#1a1918}
+.steps .ok b{background:#2c3a2a;color:#a8d59a}
+.sb{padding:20px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px;flex:1}
+.field{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px}
+.label{font-size:12px;color:var(--text-3);margin-bottom:5px}
+.prop{display:grid;grid-template-columns:18px 1fr 70px 18px;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--border-soft);font-size:13.5px}
+.prop:last-child{border:0}
+.w{white-space:nowrap;font:11px var(--mono);color:var(--text-2);background:var(--surface-2);border-radius:5px;padding:2px 6px;text-align:center}
+.x{color:var(--text-3);text-align:center}
+.grp{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--border-soft);background:var(--surface-2);border-radius:12px 12px 0 0}
+.grp-t{font:500 14.5px var(--serif);flex:1}.btn.sel{padding:3px 9px;font-size:12px}
+.sf{padding:14px 22px;border-top:1px solid var(--border-soft);display:flex;gap:8px;align-items:center}
+</style>
+<div class="scrim"></div>
+<div class="sheet">
+  <div class="sh"><h2>Ajouter des connaissances · MAT-1900</h2><span class="btn icon">✕</span></div>
+  <div class="steps"><span class="ok"><b>✓</b>Source</span><span>›</span><span class="on"><b>2</b>Objectifs</span><span>›</span><span><b>3</b>Échéances</span></div>
+  <div class="sb">
+    <div><div class="label">Source</div><div style="display:flex;gap:6px;margin-bottom:8px"><span class="opt on" style="padding:5px 12px">PDF</span><span class="opt" style="padding:5px 12px">Texte collé</span></div><div class="field">📄 notes-MAT1900-partie3.pdf · 58 pages</div></div>
+    <div class="bubble-claude" style="font-size:13.5px;max-width:100%"><span style="color:var(--accent)">✻</span> J'ai trouvé 2 chapitres dans ce PDF : la suite du Ch. 6 (déjà existant) et un nouveau Ch. 7. Change le rattachement d'une section si besoin.</div>
+    <div class="card" style="padding:0">
+      <div class="grp"><span class="grp-t">Ch. 6 — Équations aux dérivées partielles</span><span class="chip">existant</span><span class="muted" style="font-size:12px">p. 81 à 111</span><span class="btn sel">Changer ▾</span></div>
+      <div class="prop"><span class="box ok"></span>Séparation des variables pour l'équation de la chaleur<span class="w">poids 3</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box ok"></span>Conditions aux limites de Dirichlet et de Neumann<span class="w">poids 2</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box"></span><span class="muted">Classer une EDP linéaire d'ordre 2 · déjà présent</span><span class="w">doublon</span><span class="x">✕</span></div>
+    </div>
+    <div class="card" style="padding:0">
+      <div class="grp"><span class="grp-t">Ch. 7 — Transformée de Fourier</span><span class="chip" style="background:var(--accent-soft);color:#f0a98a">nouveau</span><span class="muted" style="font-size:12px">p. 112 à 138</span><span class="btn sel">Changer ▾</span></div>
+      <div class="prop"><span class="box ok"></span>Définir la transformée de Fourier et son inverse<span class="w">poids 1</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box ok"></span>Calculer la transformée de fonctions usuelles<span class="w">poids 2</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box ok"></span>Appliquer le théorème de convolution<span class="w">poids 3</span><span class="x">✕</span></div>
+      <div class="prop"><span class="box ok"></span>Résoudre une EDO par transformée de Fourier<span class="w">poids 3</span><span class="x">✕</span></div>
+      <div class="prop" style="color:var(--text-3)"><span></span>+ 2 autres objectifs</div>
+    </div>
+    <div class="composer" style="padding:10px 14px;border-radius:12px;font-size:13.5px">Demander un ajustement à Claude…<span class="spacer"></span><span class="mono">↵</span></div>
+  </div>
+  <div class="sf"><span class="btn">‹ Retour</span><span class="spacer"></span><span class="muted" style="font-size:12.5px">2 chapitres · 8 objectifs · ≈ 8 h</span><span class="btn primary">Continuer</span></div>
+</div>
+</div></body></html>

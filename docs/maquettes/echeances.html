@@ -1,0 +1,73 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Échéances</title><link rel="stylesheet" href="style.css">
+<style>
+.filters{display:flex;gap:8px;padding:12px 24px;border-bottom:1px solid var(--border-soft);align-items:center}
+.f{white-space:nowrap;border:1px solid var(--border);border-radius:8px;padding:4px 10px;font-size:12.5px;color:var(--text-2)}
+.f.on{background:var(--surface-2);color:var(--text);border-color:var(--text-3)}
+.list{flex:1;overflow:auto;padding:8px 24px 24px}
+.wk{font:600 11.5px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 8px}
+.it{display:grid;grid-template-columns:64px 4px 1fr 200px 120px;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:12px 16px;margin-bottom:8px}
+.it.sel{border-color:var(--accent)}
+.d{text-align:center;line-height:1.1}.d b{display:block;font:500 22px var(--serif)}.d span{font-size:11px;color:var(--text-3);text-transform:uppercase}
+.strip{align-self:stretch;border-radius:3px}
+.ti{font-size:14.5px;font-weight:500}.ti .muted{font-weight:400;font-size:12.5px}
+.rd .muted{font-size:11.5px;margin-top:4px}
+.risk{font-size:12px;border-radius:6px;padding:3px 8px;justify-self:end}
+.risk.ok{background:#2c3a2a;color:#a8d59a}.risk.warn{background:#3a3020;color:#e8c27a}.risk.bad{background:#3a2423;color:#f0948d}.risk.done{background:var(--surface-2);color:var(--text-3)}
+.it.past{opacity:.55}
+</style></head>
+<body><div class="app">
+<aside class="side">
+  <div class="brand"><span class="logo">S</span>Études</div>
+  <nav class="nav">
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg>Cours et objectifs</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>Échéances</a>
+  </nav>
+  <h6>Session A2026</h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span><b>GEL-2001</b> Circuits II</div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span><b>MAT-1900</b> Maths ingé.</div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span><b>IFT-1004</b> Programmation</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+
+<main class="main">
+  <div class="top"><h1>Échéances</h1><span class="sub">tous les cours · 7 à venir</span><div class="spacer"></div><span class="btn primary">+ Échéance</span></div>
+  <div class="filters">
+    <span class="f on">Tous types</span><span class="f">Examens</span><span class="f">Remises TP</span><span class="f">Projets</span><span class="f">Labos</span>
+    <span style="width:14px"></span>
+    <span class="f on">Tous cours</span><span class="f"><span class="dot" style="background:#6fa8dc;display:inline-block;margin-right:5px"></span>GEL-2001</span><span class="f"><span class="dot" style="background:#c586c0;display:inline-block;margin-right:5px"></span>MAT-1900</span><span class="f"><span class="dot" style="background:#9ccc65;display:inline-block;margin-right:5px"></span>IFT-1004</span>
+    <div class="spacer"></div><span class="f">Passées</span>
+  </div>
+  <div class="list">
+    <div class="wk">Cette semaine</div>
+    <div class="it"><div class="d"><span>mer.</span><b>2</b></div><div class="strip" style="background:var(--c-labo)"></div><div class="ti">Rapport labo 3 <span class="muted">· GEL-2001 · Remise labo · 23 h 59</span></div><div class="rd"><div class="bar"><i style="width:80%;background:var(--c-labo)"></i></div><div class="muted">2 h 30 sur 3 h estimées</div></div><span class="risk ok">En bonne voie</span></div>
+    <div class="it sel"><div class="d"><span>ven.</span><b>4</b></div><div class="strip" style="background:var(--c-exam)"></div><div class="ti">Partiel 2 <span class="muted">· MAT-1900 · Examen · Ch. 4 à 6</span></div><div class="rd"><div class="bar"><i style="width:61%"></i></div><div class="muted">19 / 31 objectifs · 4 h 30 planifiées</div></div><span class="risk warn">Serré</span></div>
+    <div class="it"><div class="d"><span>dim.</span><b>6</b></div><div class="strip" style="background:var(--c-remise)"></div><div class="ti">TP2 — Parseur JSON <span class="muted">· IFT-1004 · Remise TP</span></div><div class="rd"><div class="bar"><i style="width:38%;background:var(--c-remise)"></i></div><div class="muted">2 h 15 sur 6 h estimées</div></div><span class="risk bad">À risque</span></div>
+    <div class="wk">Semaine prochaine</div>
+    <div class="it"><div class="d"><span>ven.</span><b>11</b></div><div class="strip" style="background:var(--c-tp)"></div><div class="ti">Mini-projet — Filtrage <span class="muted">· MAT-1900 · Projet</span></div><div class="rd"><div class="bar"><i style="width:25%;background:var(--c-tp)"></i></div><div class="muted">2 h sur 8 h estimées</div></div><span class="risk ok">En bonne voie</span></div>
+    <div class="wk">Fin de session</div>
+    <div class="it"><div class="d"><span>lun.</span><b>14</b></div><div class="strip" style="background:var(--c-exam)"></div><div class="ti">Examen final <span class="muted">· GEL-2001 · tout le cours</span></div><div class="rd"><div class="bar"><i style="width:48%"></i></div><div class="muted">22 / 46 objectifs · rien de planifié</div></div><span class="risk warn">À planifier</span></div>
+    <div class="it"><div class="d"><span>mer.</span><b>16</b></div><div class="strip" style="background:var(--c-exam)"></div><div class="ti">Examen final <span class="muted">· MAT-1900 · tout le cours</span></div><div class="rd"><div class="bar"><i style="width:62%"></i></div><div class="muted">36 / 58 objectifs · rien de planifié</div></div><span class="risk warn">À planifier</span></div>
+    <div class="it"><div class="d"><span>ven.</span><b>18</b></div><div class="strip" style="background:var(--c-exam)"></div><div class="ti">Examen final <span class="muted">· IFT-1004</span></div><div class="rd"><div class="bar"><i style="width:71%"></i></div><div class="muted">27 / 38 objectifs · rien de planifié</div></div><span class="risk warn">À planifier</span></div>
+  </div>
+</main>
+<aside class="panel">
+  <div class="ptop"><span class="tab on">Détails</span></div>
+  <div class="pbody">
+    <div><span class="chip"><span class="dot" style="background:var(--c-exam)"></span>Examen</span>
+      <h2 style="margin-top:10px">Partiel 2 — MAT-1900</h2><div class="muted" style="font-size:13px">Vendredi 4 décembre · 9 h – 11 h 50 · VCH-2830</div></div>
+    <div class="card"><h3>Préparation</h3>
+      <div class="bar"><i style="width:61%"></i></div><div class="muted" style="font-size:12px;margin:6px 0 10px">19 objectifs sur 31 · reste ≈ 6 h de travail</div>
+      <dl class="kv"><dt>Planifié</dt><dd>4 h 30 en 3 blocs</dd><dt>Écart</dt><dd style="color:#e8c27a">≈ 1 h 30 non couverte</dd></dl></div>
+    <div class="card"><h3>Chapitres couverts</h3>
+      <div class="ch2 obj"><span style="flex:1">Ch. 4 Laplace</span><span class="muted">9 / 10</span></div>
+      <div class="ch2 obj"><span style="flex:1">Ch. 5 Séries de Fourier</span><span class="muted">7 / 12</span></div>
+      <div class="ch2 obj"><span style="flex:1">Ch. 6 EDP</span><span class="muted">3 / 9</span></div></div>
+    <div class="card"><h3>Blocs prévus</h3>
+      <div class="obj"><span class="dot" style="background:var(--c-etude);margin-top:6px"></span>mer. 8 h – 9 h · Parseval + forme complexe</div>
+      <div class="obj"><span class="dot" style="background:var(--c-etude);margin-top:6px"></span>mer. 10 h – 12 h · Ch. 6 EDP</div>
+      <div class="obj"><span class="dot" style="background:var(--c-etude);margin-top:6px"></span>jeu. 9 h – 11 h · Révision, exercices types</div></div>
+    <div style="display:flex;gap:8px"><span class="btn">Voir la semaine</span><span class="btn">Ouvrir le cours</span></div>
+  </div>
+</aside>
+</div></body></html>

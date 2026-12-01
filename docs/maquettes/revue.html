@@ -1,0 +1,66 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Revue</title><link rel="stylesheet" href="style.css">
+<style>
+.conv{flex:1;overflow:auto;padding:26px 0;display:flex;justify-content:center}
+.col{width:760px;display:flex;flex-direction:column;gap:22px}
+.diff{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;overflow:hidden}
+.diff .r{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border-soft);font-size:13.5px}
+.diff .r:last-child{border:0}
+.op{font:600 11px var(--mono);border-radius:5px;padding:2px 6px;text-align:center}
+.op.add{background:#2c3a2a;color:#a8d59a}.op.mv{background:#2a2840;color:#b8b2f5}.op.del{background:#3a2423;color:#f0948d}.op.upd{background:var(--accent-soft);color:#f0a98a}
+.foot{padding:12px 0 20px;display:flex;justify-content:center}
+.md p{margin:0 0 10px}.md ul{margin:0 0 10px 20px}.md li{margin:3px 0}
+.md table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:4px}
+.md th,.md td{border:1px solid var(--border);padding:7px 10px;text-align:left}
+.md th{font-weight:600;background:var(--surface)}
+.md code{background:var(--surface-2);border-radius:4px;padding:1px 5px}
+.decision{border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.decision .q{font-weight:600}
+.decision .o{border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.decision .o.rec{border-color:var(--accent)}
+.decision .o .muted{font-size:12.5px}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand" style="font-weight:500">Claude</div>
+  <nav class="nav">
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>Search</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3h8"/></svg>Projects</a>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="2"/><rect x="10" y="10" width="10" height="10" rx="2"/></svg>Artifacts</a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Scheduled</a>
+  </nav>
+  <h6>Pinned</h6>
+  <div class="course" style="color:var(--text)">Claude-School-Dashboard</div>
+  <div class="course" style="padding-left:24px">Revue d'étude quotidienne</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+<main class="main">
+  <div class="top"><h1>Revue d'étude · mardi 1 décembre</h1><span class="sub">tâche planifiée dans Claude · 21 h, chaque jour</span></div>
+  <div class="conv"><div class="col">
+    <div class="bubble-claude md">
+      <p>Bonsoir Tristan. Déjà marqué dans le dashboard aujourd'hui :</p>
+      <ul><li><b>Ch. 5 Réponse en fréquence</b> (GEL-2001) : complet, fini 11 h (+30 min)</li>
+      <li><b>Ch. 5 Séries de Fourier</b> (MAT-1900) : partiel, arrêté 19 h 30, Parseval non atteint</li></ul>
+      <p>Il reste un bloc non marqué : <b>TP2 — Parseur JSON</b> (13 h – 15 h). Comment ça s'est passé ? Et as-tu des indisponibilités cette semaine ?</p>
+    </div>
+    <div class="bubble-user">TP2 fini à 14 h 15. Jeudi soir je suis pas dispo.</div>
+    <div class="bubble-claude md">
+      <p>Noté. Avant le <b>partiel 2 de MAT-1900 vendredi</b>, il reste 12 objectifs. Le chapitre 7 ajouté depuis ton PDF est couvert par le final, je le place après le partiel. Côté « À revoir », Thévenin en régime AC (GEL-2001) date de 25 jours.</p>
+      <p>Changements proposés :</p>
+      <table>
+        <tr><th>Action</th><th>Quand</th><th>Quoi</th><th>Cours</th></tr>
+        <tr><td>Mettre à jour</td><td>mar. 13 h</td><td>TP2 complet, fin 14 h 15 (2 h 15 / 6 h)</td><td><code>IFT-1004</code></td></tr>
+        <tr><td>Ajouter</td><td>mer. 8 h – 9 h</td><td>Parseval + forme complexe</td><td><code>MAT-1900</code></td></tr>
+        <tr><td>Déplacer</td><td>jeu. 19 h → sam. 13 h</td><td>Ch. 6 Diagrammes de Bode</td><td><code>GEL-2001</code></td></tr>
+        <tr><td>Ajouter</td><td>sam. 14 h – 14 h 30</td><td>Rappel : Thévenin en régime AC</td><td><code>GEL-2001</code></td></tr>
+        <tr><td>Ajouter</td><td>lun. 7 déc. 19 h</td><td>Ch. 7 Transformée de Fourier</td><td><code>MAT-1900</code></td></tr>
+      </table>
+    </div>
+    <div class="decision">
+      <div class="q">Appliquer ces 5 changements au calendrier SchoolDashboard ?</div>
+      <div class="o rec"><b>Appliquer</b> <span class="chip" style="font-size:10.5px">Recommandé</span><div class="muted">Claude met à jour l'agenda et la base du dashboard.</div></div>
+      <div class="o"><b>Modifier d'abord</b><div class="muted">Tu réponds avec les changements voulus.</div></div>
+    </div>
+  </div></div>
+  <div class="foot"><div class="composer" style="width:760px">Répondre à Claude…<span class="spacer"></span><span class="mono">↵</span></div></div>
+</main>
+</div></body></html>

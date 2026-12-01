@@ -1,0 +1,314 @@
+# Dashboard scolaire — document de conception
+
+> Statut : brouillon v0.1 (1er décembre 2026), à valider par Tristan.
+> Les points marqués **[HYPOTHÈSE]** sont des choix par défaut qui n'ont pas été confirmés.
+
+## 1. But
+
+Un dashboard personnel, publié comme **artifact Claude**, pour organiser la session :
+cours, dates d'examen, plan d'étude, time-blocks d'étude et de TP/projet, remises.
+Claude planifie les blocs d'étude et les **replanifie** selon l'avancement réel.
+
+Hors portée :
+
+- Les examens de pratique (restent dans LearnHarness). Ici, un examen n'est qu'une date et une liste de chapitres.
+- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d’inspiration (§3.6, généralisé à toute source).
+
+## 2. Vue d'ensemble
+
+```
+┌──────────────────────── Claude (conversations) ────────────────────────┐
+│  Revue quotidienne planifiée (tâche récurrente)                        │
+│  • lit l'agenda + la base de l'artifact • propose un diff • l'applique │
+└───────────┬───────────────────────────────────────────┬────────────────┘
+            │ connecteur Google Calendar                │ ArtifactData (read/write)
+            ▼                                           ▼
+┌──────────────────────────┐              ┌──────────────────────────────┐
+│ Google Agenda dédié       │◄── mcp ─────│ Artifact « Études »           │
+│ « SchoolDashboard »    │   (lecture, │ • vue semaine (principale)    │
+│ événements datés + balise │   écriture  │ • cours / chapitres / objectifs│
+└──────────────────────────┘   légère)   │ • base db : cours, objectifs  │
+                                          └──────────────▲───────────────┘
+                                                         │ publication manuelle après merge
+                                          ┌──────────────┴───────────────┐
+                                          │ GitHub k86td/school-dashboard │
+                                          │ (source de vérité du code)    │
+                                          └──────────────────────────────┘
+```
+
+Deux magasins, chacun avec un rôle clair :
+
+| Donnée | Où | Pourquoi |
+|---|---|---|
+| Événements datés : examens, remises, labos, blocs d'étude, blocs TP/projet | Google Agenda dédié | Visible sur le téléphone, rappels natifs, Claude le lit et l'écrit via le connecteur |
+| Cours, chapitres, objectifs, statut de maîtrise, journal des revues | Base `db` de l'artifact | Données structurées, pas de sens dans un agenda |
+
+Le lien entre les deux passe par des identifiants (`cours=MAT-1900`, `obj=MAT-1900/c5/o3`) écrits dans la balise de l'événement.
+
+## 3. Interface
+
+Le style reproduit l'interface sombre de Claude : fond `#1f1e1d`, barre latérale plus foncée,
+cartes `#262624`, accent terre cuite `#d97757`, titres en serif, corps en sans-serif, identifiants en mono.
+Les maquettes sont des pages HTML statiques dans [`docs/maquettes/`](maquettes/)
+(`python3 docs/maquettes/build.py` régénère les pages à partir des `*.src.html`).
+
+Mise en page : toutes les pages occupent toute la largeur disponible (pas de colonne centrée à largeur fixe), sauf la conversation de revue qui suit la mise en page de Claude.
+
+Couleur par **type** d'événement (le cours est une étiquette mono) :
+
+| Type | Couleur |
+|---|---|
+| Examen | rouge `#e06c63` |
+| Remise | ambre `#e3a645` |
+| Labo | vert `#4fb39c` |
+| Étude | terre cuite `#d97757` (accent Claude) |
+| TP / projet | violet `#8b84e6` |
+
+### 3.1 Vue semaine (principale)
+
+![Vue semaine](captures/semaine.png)
+
+- Grille lundi → dimanche, 8 h → 22 h, ligne « maintenant » sur la journée en cours.
+- Rangée « journée » en haut pour les remises (échéance à 23 h 59).
+- Bloc sélectionné : contour accent.
+- **États d'un bloc d'étude** (les autres types restent pleins) :
+
+  | État | Rendu |
+  |---|---|
+  | Planifié | « vide » : fond transparent, contour pointillé |
+  | Complété | rempli, bordure gauche pleine, ✓ |
+  | Partiel | rempli jusqu'à la proportion faite (ex. 67 %), le reste reste pointillé |
+  | Dépassé | rempli, et le bloc s'allonge jusqu'à l'heure de fin réelle avec une zone hachurée « +30 min » |
+
+- **Clic sur un bloc d'étude** : un popover « Comment ça s'est passé ? » avec trois choix (Complété, Partiel, Dépassé), l'heure de fin réelle (pour Partiel et Dépassé) et les objectifs atteints. « Enregistrer » met à jour l'événement (balise `statut` et `fin`) et les objectifs dans la base. C'est optionnel : si rien n'est saisi, la revue avec Claude le demande.
+- Panneau de droite (comme le panneau « Threads » de Claude) : détails du bloc, objectifs visés et progression du chapitre. La balise technique de l'événement n'est jamais affichée.
+- Onglets Semaine / Jour / Liste : seule la semaine est prévue en V1 **[HYPOTHÈSE]**.
+
+### 3.2 Cours et objectifs
+
+#### Aperçu de tous les cours
+
+![Aperçu des cours](captures/apercu.png)
+
+- Entrée « Cours et objectifs » de la barre latérale : une colonne par cours de la session, en pleine largeur.
+- Pour chaque cours : progression globale, prochaines échéances (en rouge si moins de 3 jours), heures planifiées et faites cette semaine, chapitres avec leur dernière pratique, et « À revoir » : les objectifs les moins récemment pratiqués ou jamais pratiqués.
+- « Ouvrir le cours » (ou clic sur un sigle dans la barre latérale) mène à la page du cours.
+
+#### Page d'un cours
+
+![Page d'un cours](captures/cours.png)
+
+- Une page par cours : ses échéances (date, type, progression), puis chapitres dépliables.
+- **Échéance** = tout jalon daté d'un cours : examen, remise de TP, de projet ou de labo. Un examen couvre des chapitres (progression = objectifs maîtrisés) ; une remise a un effort estimé (progression = heures de TP/projet faites).
+- Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
+- **Dernière pratique** : chaque objectif affiche depuis quand il n'a pas été travaillé (« hier », « il y a 5 j », « jamais »), et chaque chapitre affiche sa pratique la plus récente. Au-delà de 14 jours, la date passe en ambre pour signaler un sujet qui risque d'être oublié **[HYPOTHÈSE : seuil]**.
+- Source de la date : la fin du dernier bloc d'étude marqué complété, partiel ou dépassé dont la balise vise l'objectif. Une pratique faite ailleurs (ex. LearnHarness) compte seulement si Tristan la mentionne en revue **[HYPOTHÈSE]**.
+- Un seul bouton « + Connaissances » : on y importe un PDF ou du texte, Claude le découpe en chapitres et en tire les objectifs (§3.6).
+- « + Échéance » ajoute une échéance de n'importe quel type : type, titre, date, puis chapitres couverts (examen) ou effort estimé (remise).
+
+### 3.3 Revue avec Claude (dans Claude, pas dans l'artifact)
+
+![Revue quotidienne](captures/revue.png)
+
+La mise à jour se fait dans une **conversation récurrente** avec Claude, chaque jour ou aux deux jours
+(pas de check-in après chaque session). Déroulement :
+
+1. Claude résume les blocs **déjà marqués** dans le dashboard (complet, partiel, dépassé) sans les redemander.
+2. Il pose la question seulement pour les blocs non marqués, et demande les indisponibilités à venir.
+3. Il fait le point sur ce qui pèse : échéance la plus proche, objectifs restants, connaissances ajoutées depuis la dernière revue, sujets « À revoir ».
+4. Il propose un **diff** (MAJ / AJOUT / DÉPLACE / RETIRE) : blocs d'étude pour les examens, blocs TP/projet pour les remises, courts rappels pour les sujets « À revoir ».
+5. Il l'applique à l'agenda `SchoolDashboard` et à la base après accord.
+
+Fonctionnement technique :
+
+- C'est une **tâche planifiée** (déclencheur récurrent) qui ouvre chaque soir un thread Claude normal dans ce projet. Ce n'est pas un composant : aucun style ni code personnalisé.
+- Claude lit l'agenda avec le connecteur Google Calendar et la base du dashboard avec `ArtifactData`, puis écrit avec les mêmes outils.
+- Le rendu est du Markdown standard (texte, listes, tableau du diff) et l'accord se donne par une carte de décision du thread ou par une réponse écrite. La maquette montre ce rendu réel.
+- Heure et fréquence de la tâche : à choisir (voir §9).
+
+### 3.4 Échéances
+
+![Échéances](captures/echeances.png)
+
+- Toutes les échéances de tous les cours, en ordre chronologique, groupées par période (cette semaine, semaine prochaine, fin de session). Les passées sont masquées par défaut.
+- Filtres par type (examen, remise TP, projet, labo) et par cours.
+- Chaque ligne : date, type (couleur), titre, cours, préparation (objectifs maîtrisés pour un examen, heures faites sur l'effort estimé pour une remise) et un indicateur calculé :
+
+  | Indicateur | Règle **[HYPOTHÈSE : seuils]** |
+  |---|---|
+  | En bonne voie | travail planifié ≥ travail restant |
+  | Serré | planifié couvre 75 à 100 % du restant |
+  | À risque | planifié < 75 % du restant, à moins de 7 jours |
+  | À planifier | aucun bloc planifié encore |
+
+- Clic sur une ligne : panneau de droite avec la préparation détaillée, les chapitres couverts, les blocs prévus, et les liens « Voir la semaine » et « Ouvrir le cours ».
+- « + Échéance » : type, cours, titre, date et heure, puis chapitres couverts (examen) ou effort estimé (remise). L'échéance est écrite dans l'agenda et dans la base.
+
+### 3.5 Navigation
+
+```mermaid
+flowchart LR
+  S[Semaine] -- clic sur un bloc --> D[Panneau détails]
+  D -- « Voir le chapitre » --> C[Page d'un cours]
+  N[Barre latérale] --> S & O[Cours et objectifs] & E[Échéances]
+  O -- « Ouvrir le cours » --> C
+  N -- clic sur un sigle --> C
+  O -- « + Connaissances » --> A
+  C -- « + Connaissances » --> A[Ajout de connaissances]
+  C -- « + Échéance » --> X[Ajout d'échéance]
+  E -- clic sur une échéance --> S
+```
+
+| Écran | Rôle | Ce qu'on y fait |
+|---|---|---|
+| Semaine | Écran d'accueil, « quoi faire quand » | Naviguer entre les semaines, ouvrir un bloc |
+| Panneau détails | Contexte d'un bloc | Voir les objectifs visés, aller au chapitre |
+| Cours et objectifs | Aperçu de tous les cours | Repérer l'échéance la plus proche et les sujets à revoir, ouvrir un cours |
+| Page d'un cours | Contenu d'un cours | Voir échéances et chapitres, cocher un objectif maîtrisé, ajouter des connaissances ou une échéance |
+| Échéances | Liste chronologique de toutes les échéances, tous cours confondus | Ajouter une échéance, sauter à la semaine ou au cours concerné |
+| Revue (dans Claude) | Mise à jour et replanification | Raconter l'avancement, valider le diff |
+
+Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, état d'un bloc d'étude) ; la **planification** (placer, déplacer, retirer des blocs) passe uniquement par la revue avec Claude, qui part des états déjà saisis. Aucun bouton « déplacer un bloc » dans la page en V1.
+
+### 3.6 Flow « Ajouter des connaissances »
+
+![Ajout de connaissances](captures/connaissances.png)
+
+Un seul point d'entrée pour ajouter de la matière à étudier. **V1 : PDF et texte collé seulement.** Site web et livre viendront plus tard (ils passeraient par une conversation avec Claude, car la page ne peut pas lire un site).
+
+1. **Source** : un PDF (notes, diapos, énoncé) ou du texte collé.
+2. **Découpage** : Claude repère les chapitres couverts par la source, avec leurs pages. Un PDF peut donc alimenter **plusieurs chapitres**, existants ou nouveaux. Chaque section a un bouton « Changer » pour la rattacher ailleurs.
+3. **Objectifs** : pour chaque chapitre, Claude propose des objectifs pondérés (1 ≈ 30 min) et marque les doublons d'objectifs déjà présents (décochés). Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
+4. **Échéances** : choisir les échéances qui couvrent ces chapitres (pré-coché selon la date).
+5. Enregistrement : chapitres et objectifs dans la base, chaque objectif lié à sa source et à ses pages. Les blocs d'étude seront placés à la prochaine revue.
+
+Traitement technique :
+
+| Source | Traitement |
+|---|---|
+| Texte collé | Envoyé tel quel à Claude via `sample` |
+| PDF | Texte extrait dans la page avec pdf.js (cdnjs), page par page. Un premier appel `sample` reçoit la table des matières ou les titres pour proposer le découpage ; puis un appel par chapitre pour les objectifs, afin de rester dans les limites d'un appel. Le fichier est gardé avec `assets` pour pouvoir le rouvrir. |
+
+PDF scanné (sans texte) : non pris en charge en V1 **[HYPOTHÈSE]** ; la page le signale et propose le texte collé.
+
+## 4. Modèle de données
+
+### 4.1 Événement Google Agenda
+
+Le titre reste lisible pour un humain ; la **première ligne de la description** porte une balise machine,
+séparée du texte libre par `----` :
+
+```
+Titre       : Ch. 5 Séries de Fourier
+Description :
+[sd] type=etude cours=MAT-1900 obj=MAT-1900/c5/o3,o4 statut=planifie
+----
+Séries de Fourier : coefficients, Parseval.
+```
+
+| Clé | Valeurs | Requis |
+|---|---|---|
+| `type` | `examen`, `remise`, `labo`, `etude`, `tp` | oui |
+| `cours` | sigle, ex. `MAT-1900` | oui |
+| `obj` | ids d'objectifs visés (blocs d'étude) | non |
+| `echeance` | id de l'échéance préparée, ex. `MAT-1900/partiel2` | non |
+| `statut` | `planifie`, `complet`, `partiel`, `depasse`, `manque` | blocs seulement |
+| `fin` | heure de fin réelle, ex. `fin=19:30` (partiel, dépassé) | non |
+
+Règles :
+
+- Un événement **sans** balise `[sd]` est affiché en gris « autre » et n'est jamais modifié par Claude.
+- La balise est en texte brut (la description accepte du HTML, mais on l'évite pour que l'analyse reste simple).
+- `colorId` de Google est réglé selon le type, pour que l'agenda reste lisible hors du dashboard **[HYPOTHÈSE]**.
+
+### 4.2 Base de l'artifact (`db`)
+
+```
+cours/{sigle}                 { nom, couleur, session }
+cours/{sigle}/echeances/{id}  { type: examen|tp|projet|labo, titre, date,
+                                chapitres?: ["c4","c5"], effortHeures? }
+cours/{sigle}/chapitres/{c}   { titre, ordre }
+objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, pages?, maj }
+sources/{id}                  { cours, type: pdf|texte, titre, assetId?, pages? }
+revues/{date}                 { resume, diff: [...], appliquee: bool }
+```
+
+- `dernierePratique` est mise à jour quand un bloc est marqué (popover ou revue), pour éviter de relire tout l'historique de l'agenda.
+- Les documents sont écrits par Claude (via `ArtifactData`) et par la page (changement de statut d'un objectif).
+- Accès : seul Tristan utilise l'artifact ; règles par défaut (`write: owner`) **[HYPOTHÈSE]**.
+- Pas de données de seed codées dans la page : la base est remplie après publication.
+
+## 5. Planification
+
+### 5.1 Placement initial
+
+Entrées : échéances à venir, objectifs non maîtrisés des chapitres couverts, créneaux libres de l'agenda principal
+et de l'agenda dédié, préférences (heures d'étude, durée max d'un bloc).
+
+Heuristique proposée **[HYPOTHÈSE, à ajuster]** :
+
+1. Pour chaque échéance, estimer la charge restante : pour un examen, Σ poids des objectifs non maîtrisés (1 poids ≈ 30 min) ; pour une remise, effort estimé moins les heures de TP/projet déjà faites.
+2. Répartir la charge à rebours depuis l'échéance (blocs d'étude pour un examen, blocs TP/projet pour une remise), en gardant la veille d'un examen pour une révision globale.
+3. Blocs de 60 à 120 min, au plus 2 blocs d'étude par jour, pas d'étude par-dessus un labo ou un TP.
+4. Intercaler les cours pour éviter 3 blocs du même cours d'affilée.
+
+### 5.2 Replanification dynamique
+
+À chaque revue, Claude compare le plan à ce que Tristan raconte :
+
+| Situation | Action |
+|---|---|
+| Bloc fini tôt | `statut=complet`, `fin=…`, temps libéré disponible pour un objectif en retard |
+| Bloc dépassé | `statut=depasse`, `fin=…` ; Claude ajuste l'estimation des poids de ce cours à la hausse |
+| Bloc incomplet ou coupé | `statut=partiel`, objectifs restants reportés dans un nouveau bloc |
+| Bloc manqué | `statut=manque`, charge remise dans le pool, replacée avant l'échéance |
+| Indisponibilité annoncée | blocs du créneau déplacés (`DÉPLACE`) |
+| Échéance trop proche pour la charge | Claude le signale et propose de prioriser par poids |
+
+Claude **propose** toujours le diff avant de l'appliquer.
+
+## 6. Capacités réelles vérifiées (contrat d'artifact 0.2.99)
+
+| Besoin | Capacité | Constat |
+|---|---|---|
+| Lire/écrire Google Agenda depuis la page | `mcp` avec `server: "Google Calendar"` | Possible. Outils disponibles : `list_calendars`, `list_events`, `get_event`, `create_event`, `update_event`, `delete_event`. Appels faits avec les identifiants du visiteur, après son consentement. |
+| Afficher la semaine | `mcp.watchTool("Google Calendar","list_events",{calendarId, startTime, endTime})` | Cache rejoué puis rafraîchi ; `list_events` filtre par agenda et par texte (`fullText`). |
+| Marquer l'état d'un bloc | `mcp.callTool("Google Calendar","update_event",{calendarId, eventId, description})` | Réécrit seulement la ligne `[sd]` de la description ; l'heure de fin planifiée ne change pas. |
+| Cours / objectifs | `db` (+ `user`) | Documents partagés, lus et écrits par Claude via `ArtifactData`. |
+| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de connaissances (§3.6). |
+| Revue récurrente | tâche planifiée Claude | Hors artifact : conversation planifiée chaque jour ou aux deux jours. |
+
+Contraintes à retenir :
+
+- **Pas de création d'agenda par le connecteur** : aucun outil `create_calendar`. Tristan crée l'agenda « SchoolDashboard » une fois dans Google Agenda, puis le masque ; l'artifact le retrouve par son nom via `list_calendars`.
+- **Agenda masqué** : vérifié le 1er décembre 2026, l'agenda `SchoolDashboard` (fuseau America/Toronto) est bien retourné par `list_calendars`. L'artifact le retrouve par son nom, puis utilise son id.
+- **Fuseau horaire** : les outils prennent des heures locales sans décalage ; le serveur résout le fuseau de l'utilisateur.
+- **Consentement** : le premier appel au connecteur depuis la page affiche une demande d'autorisation ; la page doit s'afficher (vide, avec un message) si elle est refusée.
+- **Valeurs externes** : titres et descriptions d'événements sont insérés via `textContent`, jamais comme HTML.
+- **Pas de synchro GitHub → artifact** : après un merge, Claude publie les fichiers du dépôt comme nouvelle version du **même** artifact (même URL), en conservant les capacités déclarées.
+
+## 7. Structure du dépôt (proposée)
+
+```
+docs/            DESIGN.md, maquettes/, captures/
+src/index.html   page de l'artifact (HTML + CSS + JS, sans build)
+src/app/*.js     calendrier, parseur de balise, accès db/mcp
+tests/           tests du parseur de balise et de l'heuristique de placement
+```
+
+Pas d'étape de build en V1 **[HYPOTHÈSE]** : un seul `index.html` plus des fichiers JS publiés tels quels.
+
+## 8. Étapes proposées
+
+1. Valider ce document (et les hypothèses).
+2. Tristan crée l'agenda dédié et le masque.
+3. V1 : vue semaine en lecture seule depuis l'agenda + panneau de détails.
+4. Base `db` : cours, chapitres, objectifs ; page Cours.
+5. Première revue planifiée : placement initial des blocs, puis replanification.
+
+## 9. Questions ouvertes
+
+- Heures d'étude préférées et durée max d'un bloc ?
+- Revue chaque jour ou aux deux jours, et à quelle heure ?
+- Les séances de cours magistral doivent-elles apparaître dans la vue semaine (actuellement non) ?
+- Les cours, sigles et événements des maquettes sont des **exemples** : quelle est la vraie liste de cours de la session ?

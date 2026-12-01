@@ -1,0 +1,111 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Semaine</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="app">
+<aside class="side">
+  <div class="brand"><span class="logo">S</span>Études</div>
+  <nav class="nav">
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg>Cours et objectifs</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>Échéances</a>
+  </nav>
+  <h6>Session A2026</h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span><b>GEL-2001</b> Circuits II</div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span><b>MAT-1900</b> Maths ingé.</div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span><b>IFT-1004</b> Programmation</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+
+<main class="main">
+  <div class="top">
+    <h1>Semaine du 30 novembre</h1><span class="sub">2026 · semaine 13 de la session</span>
+    <div class="spacer"></div>
+    <span class="btn icon">‹</span><span class="btn">Aujourd'hui</span><span class="btn icon">›</span>
+    <div class="seg"><span class="on">Semaine</span><span>Jour</span><span>Liste</span></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--c-exam)"></i>Examen</span>
+    <span><i style="background:var(--c-remise)"></i>Remise</span>
+    <span><i style="background:var(--c-labo)"></i>Labo</span>
+    <span><i style="background:var(--c-etude)"></i>Étude</span>
+    <span><i style="background:var(--c-tp)"></i>TP / projet</span>
+    <div class="spacer"></div><span class="muted">Blocs d'étude :</span><span><i class="sw" style="border:1.5px dashed var(--c-etude);background:none"></i>planifié</span><span><i class="sw" style="background:var(--accent-soft);border-left:3px solid var(--c-etude)"></i>complété</span><span><i class="sw" style="border:1.5px dashed var(--c-etude);background:linear-gradient(to right,var(--accent-soft) 60%,transparent 60%)"></i>partiel</span><span><i class="sw" style="background:repeating-linear-gradient(135deg,rgba(217,119,87,.5) 0 3px,transparent 3px 6px)"></i>dépassé</span>
+  </div>
+  <div class="cal">
+    <div class="head"></div>
+    <div class="head">LUN<b>30</b></div><div class="head today">MAR<b>1</b></div><div class="head">MER<b>2</b></div><div class="head">JEU<b>3</b></div><div class="head">VEN<b>4</b></div><div class="head">SAM<b>5</b></div><div class="head">DIM<b>6</b></div>
+    <div class="allday">
+      <div class="lbl">journée</div><div></div><div></div>
+      <div><span class="pill remise">Remise · Rapport labo 3</span></div>
+      <div></div><div></div><div></div>
+      <div><span class="pill remise">Remise · TP2</span></div>
+    </div>
+    <div class="hours"><div>8 h</div><div>9 h</div><div>10 h</div><div>11 h</div><div>12 h</div><div>13 h</div><div>14 h</div><div>15 h</div><div>16 h</div><div>17 h</div><div>18 h</div><div>19 h</div><div>20 h</div><div>21 h</div></div>
+    <!-- LUN -->
+    <div class="day">
+      <div class="ev labo" style="top:253px;height:131px"><div class="t">Labo 4 — Filtres actifs</div><div class="m">13 h 30 – 16 h 20 · PLT-1120</div><span class="tag">GEL-2001</span></div>
+      <div class="ev etude partiel" style="top:506px;height:69px;--p:67%"><span class="st-ic">67%</span><div class="t">Ch. 4 Laplace</div><div class="m">19 h – 20 h 30 · arrêté 20 h</div><span class="tag">MAT-1900</span></div>
+    </div>
+    <!-- MAR (aujourd'hui) -->
+    <div class="day today">
+      <div class="ev etude depasse" style="top:46px;height:92px"><span class="st-ic">✓</span><div class="t">Ch. 5 Réponse en fréquence</div><div class="m">9 h – 10 h 30 · fini 11 h</div><span class="tag">GEL-2001</span><div class="over" style="height:23px">+30 min</div></div>
+      <div class="ev tp" style="top:230px;height:92px"><div class="t">TP2 — Parseur JSON</div><div class="m">13 h – 15 h</div><span class="tag">IFT-1004</span></div>
+      <div class="now" style="top:375px"></div>
+      <div class="ev etude sel" style="top:483px;height:69px"><div class="t">Ch. 5 Séries de Fourier</div><div class="m">18 h 30 – 20 h · 2 obj.</div><span class="tag">MAT-1900</span></div>
+      <div class="pop" style="top:300px;left:calc(100% + 8px)">
+        <h4>Comment ça s'est passé ?</h4>
+        <div class="opts"><div class="opt"><b>✓</b>Complété</div><div class="opt on"><b>½</b>Partiel</div><div class="opt"><b>+</b>Dépassé</div></div>
+        <div class="kv" style="grid-template-columns:110px 1fr"><dt>Arrêté à</dt><dd><span class="btn" style="padding:3px 10px">19 h 30</span></dd></div>
+        <div><div class="muted" style="font-size:12px;margin-bottom:4px">Objectifs atteints</div>
+          <div class="obj" style="padding:3px 0"><span class="box ok"></span>Coefficients d'une série de Fourier</div>
+          <div class="obj" style="padding:3px 0"><span class="box"></span>Théorème de Parseval</div></div>
+        <div style="display:flex;gap:6px;justify-content:flex-end"><span class="btn">Annuler</span><span class="btn primary">Enregistrer</span></div>
+      </div>
+    </div>
+    <!-- MER -->
+    <div class="day">
+      <div class="ev etude" style="top:92px;height:92px"><div class="t">Ch. 6 Équations aux dérivées partielles</div><div class="m">10 h – 12 h</div><span class="tag">MAT-1900</span></div>
+      <div class="ev labo" style="top:276px;height:131px"><div class="t">Labo 5 — Listes chaînées</div><div class="m">14 h – 16 h 50</div><span class="tag">IFT-1004</span></div>
+    </div>
+    <!-- JEU -->
+    <div class="day">
+      <div class="ev etude" style="top:46px;height:92px"><div class="t">Révision partiel — exercices types</div><div class="m">9 h – 11 h</div><span class="tag">MAT-1900</span></div>
+      <div class="ev tp" style="top:253px;height:115px"><div class="t">Projet — Amplificateur audio</div><div class="m">13 h 30 – 16 h</div><span class="tag">GEL-2001</span></div>
+      <div class="ev etude" style="top:506px;height:46px"><div class="t">Ch. 6 Bode (suite)</div><div class="m">19 h – 20 h · GEL-2001</div></div>
+    </div>
+    <!-- VEN -->
+    <div class="day">
+      <div class="ev exam" style="top:46px;height:131px"><div class="t">Examen partiel 2</div><div class="m">9 h – 11 h 50 · VCH-2830</div><span class="tag">MAT-1900</span></div>
+      <div class="ev tp" style="top:276px;height:92px"><div class="t">TP2 — Tests unitaires</div><div class="m">14 h – 16 h</div><span class="tag">IFT-1004</span></div>
+    </div>
+    <!-- SAM -->
+    <div class="day">
+      <div class="ev etude" style="top:92px;height:92px"><div class="t">Ch. 6 Diagrammes de Bode</div><div class="m">10 h – 12 h</div><span class="tag">GEL-2001</span></div>
+    </div>
+    <!-- DIM -->
+    <div class="day">
+      <div class="ev etude" style="top:276px;height:69px"><div class="t">Ch. 3 Récursivité</div><div class="m">14 h – 15 h 30</div><span class="tag">IFT-1004</span></div>
+    </div>
+  </div>
+</main>
+<aside class="panel">
+  <div class="ptop"><span class="tab on">Détails</span><span class="tab">Cette semaine</span></div>
+  <div class="pbody">
+    <div>
+      <span class="chip"><span class="dot" style="background:var(--c-etude)"></span>Time-block d'étude</span>
+      <h2 style="margin-top:10px">Ch. 5 — Séries de Fourier</h2>
+      <div class="muted" style="font-size:13px">Mardi 1 décembre · 18 h 30 – 20 h</div>
+    </div>
+    <dl class="kv">
+      <dt>Cours</dt><dd><span class="mono">MAT-1900</span> Maths ingénieur</dd>
+      <dt>Prépare</dt><dd>Examen partiel 2 · ven. 4 déc.</dd>
+      <dt>Statut</dt><dd><span class="chip">Planifié</span></dd>
+      <dt>Placé par</dt><dd>Claude · revue du 30 nov.</dd>
+    </dl>
+    <div class="card">
+      <h3>Objectifs visés</h3>
+      <div class="obj"><span class="box half"></span><div>Calculer les coefficients d'une série de Fourier<div class="muted" style="font-size:12px">entamé lundi</div></div></div>
+      <div class="obj"><span class="box"></span>Appliquer le théorème de Parseval</div>
+      <div style="margin-top:10px"><div class="bar"><i style="width:58%"></i></div><div class="muted" style="font-size:12px;margin-top:6px">Chapitre 5 : 7 objectifs sur 12 maîtrisés</div></div>
+    </div>
+  </div>
+</aside>
+</div></body></html>
