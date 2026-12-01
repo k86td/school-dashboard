@@ -119,6 +119,13 @@ La mise à jour se fait dans une **conversation récurrente** avec Claude, chaqu
 4. Il propose un **diff** (MAJ / AJOUT / DÉPLACE / RETIRE) : blocs d'étude pour les examens, blocs TP/projet pour les remises, courts rappels pour les sujets « À revoir ».
 5. Il l'applique à l'agenda `SchoolDashboard` et à la base après accord.
 
+Fonctionnement technique :
+
+- C'est une **tâche planifiée** (déclencheur récurrent) qui ouvre chaque soir un thread Claude normal dans ce projet. Ce n'est pas un composant : aucun style ni code personnalisé.
+- Claude lit l'agenda avec le connecteur Google Calendar et la base du dashboard avec `ArtifactData`, puis écrit avec les mêmes outils.
+- Le rendu est du Markdown standard (texte, listes, tableau du diff) et l'accord se donne par une carte de décision du thread ou par une réponse écrite. La maquette montre ce rendu réel.
+- Heure et fréquence de la tâche : à choisir (voir §9).
+
 ### 3.4 Navigation
 
 ```mermaid
