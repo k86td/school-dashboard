@@ -1,0 +1,110 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Projet</title><link rel="stylesheet" href="style.css">
+<style>
+.phead{padding:18px 24px 14px;border-bottom:1px solid var(--border-soft);display:flex;flex-direction:column;gap:12px}
+.crumb{font-size:12.5px;color:var(--text-3)}
+.prow{display:flex;gap:18px;align-items:center;font-size:13px;color:var(--text-2)}
+.prow .bar{width:220px}
+.blk{margin:16px 24px 0;border:1px solid #5a4526;background:#2b241a;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:7px;font-size:13px}
+.blk h3{font:600 12px var(--sans);color:#e8c27a;text-transform:uppercase;letter-spacing:.04em}
+.blk .r{display:flex;gap:10px;align-items:center}
+.who{display:inline-flex;align-items:center;gap:6px}
+.av{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font:600 10.5px var(--sans);color:#1a1918;flex:none}
+.av.me{background:#e8a33d}.av.ju{background:#7fb3d5}.av.ma{background:#b39ddb}
+.tasks{flex:1;overflow:auto;padding:8px 24px 24px}
+.th,.tr{display:grid;grid-template-columns:26px 1fr 120px 70px 70px 150px;gap:12px;align-items:center}
+.th{font:600 11px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;padding:14px 12px 8px}
+.tr{padding:10px 12px;border-radius:10px;font-size:13.5px;border:1px solid transparent}
+.tr + .tr{border-top-color:var(--border-soft)}
+.tr.sel{background:var(--surface);border-color:var(--accent)}
+.tr.sub{padding:5px 12px 5px 50px;font-size:12.5px;color:var(--text-2);grid-template-columns:20px 1fr;border:0}
+.tr.done .nm{color:var(--text-3);text-decoration:line-through}
+.tr.locked .nm{color:var(--text-2)}
+.st{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--text-3);display:grid;place-items:center;font-size:10px}
+.st.ok{background:var(--accent);border-color:var(--accent);color:#1a1918}
+.st.half{border-color:var(--accent);background:conic-gradient(var(--accent) 0 60%,transparent 60%)}
+.st.lock{border:0;color:#e8c27a;font-size:13px}
+.why{font-size:11.5px;color:#e8c27a;margin-top:2px}
+.num{font:12px var(--mono);color:var(--text-2)}
+.num.over{color:#f0948d}
+.plan{font-size:12px;color:var(--text-2)}
+.plan .dot{display:inline-block;margin-right:5px;background:var(--c-tp)}
+.sbox{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--text-3)}
+.sbox.ok{background:var(--text-3)}
+.dep{display:flex;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.est{font-size:13px;display:flex;flex-direction:column;gap:6px}
+.est .big{font:500 22px var(--serif)}
+.hint{font-size:12px;color:var(--text-3)}
+</style></head>
+<body><div class="app">
+<aside class="side">
+  <div class="brand"><span class="logo">S</span>Études</div>
+  <nav class="nav">
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg>Cours et objectifs</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>Échéances</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l2 2 3-3M7 15h3M14 9h4M14 15h4"/></svg>Projets</a>
+  </nav>
+  <h6>Session A2026</h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span><b>GEL-2001</b> Circuits II</div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span><b>MAT-1900</b> Maths ingé.</div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span><b>IFT-1004</b> Programmation</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+
+<main class="main">
+  <div class="top"><span class="crumb">Projets ›</span><h1>TP2 — Parseur JSON</h1><span class="chip"><span class="dot" style="background:#9ccc65"></span>IFT-1004</span><div class="spacer"></div><span class="btn">Membres</span><span class="btn primary">+ Tâche</span></div>
+  <div class="phead">
+    <div class="prow">
+      <span>Remise <b style="color:var(--text)">dim. 6 déc. · 23 h 59</b></span>
+      <div class="bar"><i style="width:42%;background:var(--c-tp)"></i></div><span>3 / 7 tâches</span>
+      <span class="num">4 h 40 réel · 8 h 30 restant</span>
+      <div class="spacer"></div>
+      <span class="who"><span class="av me">T</span><span class="av ju">J</span><span class="av ma">M</span></span>
+    </div>
+  </div>
+  <div class="blk">
+    <h3>Ce qui bloque</h3>
+    <div class="r"><span class="av ma">M</span><span><b>Marc</b> · Cas de test fournis <span class="muted">(pas commencé)</span></span><span class="muted">→ bloque</span><span>Tests unitaires</span></div>
+    <div class="r"><span class="av me">T</span><span><b>Toi</b> · Lexer <span class="muted">(60 %)</span></span><span class="muted">→ bloque</span><span>Parseur récursif, puis Rapport (Julie)</span></div>
+  </div>
+  <div class="tasks">
+    <div class="th"><span></span><span>Tâche</span><span>Responsable</span><span>Estimé</span><span>Réel</span><span>Planifié</span></div>
+    <div class="tr done"><span class="st ok">✓</span><span class="nm">Lire l'énoncé et le barème</span><span class="who"><span class="av me">T</span>Moi</span><span class="num">30 min</span><span class="num">25 min</span><span class="plan muted">—</span></div>
+    <div class="tr done"><span class="st ok">✓</span><span class="nm">Grammaire JSON (BNF)</span><span class="who"><span class="av ju">J</span>Julie</span><span class="num">1 h</span><span class="num over">1 h 30</span><span class="plan muted">—</span></div>
+    <div class="tr sel"><span class="st half"></span><span class="nm"><b>Lexer</b></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">2 h</span><span class="num">1 h 15</span><span class="plan"><span class="dot"></span>jeu. 19 h – 20 h</span></div>
+    <div class="tr sub"><span class="sbox ok"></span><span style="text-decoration:line-through;color:var(--text-3)">Jetons de base</span></div>
+    <div class="tr sub"><span class="sbox ok"></span><span style="text-decoration:line-through;color:var(--text-3)">Chaînes et échappements</span></div>
+    <div class="tr sub"><span class="sbox"></span><span>Nombres (exposants, négatifs)</span></div>
+    <div class="tr"><span class="st"></span><span class="nm">Cas de test fournis</span><span class="who"><span class="av ma">M</span>Marc</span><span class="num">1 h</span><span class="num">—</span><span class="plan muted">pas à toi</span></div>
+    <div class="tr locked"><span class="st lock">🔒</span><span><span class="nm">Parseur récursif</span><div class="why">Attend : Lexer (toi)</div></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">2 h 30</span><span class="num">—</span><span class="plan"><span class="dot"></span>sam. 10 h – 12 h 30</span></div>
+    <div class="tr locked"><span class="st lock">🔒</span><span><span class="nm">Tests unitaires</span><div class="why">Attend : Cas de test fournis (Marc)</div></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">1 h 30</span><span class="num">—</span><span class="plan muted">non planifié</span></div>
+    <div class="tr locked"><span class="st lock">🔒</span><span><span class="nm">Rapport</span><div class="why">Attend : Parseur récursif, Tests unitaires (toi)</div></span><span class="who"><span class="av ju">J</span>Julie</span><span class="num">1 h</span><span class="num">—</span><span class="plan muted">pas à toi</span></div>
+    <div class="tr" style="color:var(--text-3);font-size:13px"><span>+</span><span>Ajouter une tâche…</span></div>
+  </div>
+</main>
+<aside class="panel">
+  <div class="ptop"><span class="tab on">Tâche</span><div class="spacer"></div><span class="btn icon">✕</span></div>
+  <div class="pbody">
+    <div><span class="chip"><span class="dot" style="background:var(--c-tp)"></span>TP2 — Parseur JSON</span>
+      <h2 style="margin-top:10px">Lexer</h2><div class="muted" style="font-size:13px">En cours · 2 sous-tâches sur 3</div></div>
+    <dl class="kv"><dt>Responsable</dt><dd class="who"><span class="av me">T</span>Moi <span class="muted">▾</span></dd><dt>Catégorie</dt><dd>IFT-1004 · programmation</dd></dl>
+    <div class="card est"><h3>Durée</h3>
+      <div style="display:flex;gap:24px"><div><div class="hint">Estimé</div><div class="big">2 h</div></div><div><div class="hint">Réel jusqu'ici</div><div class="big">1 h 15</div></div></div>
+      <div class="hint">Avec ton écart habituel en programmation (+25 %), prévoir <b style="color:var(--text)">2 h 30</b>. Il reste ≈ 1 h 15.</div></div>
+    <div class="card"><h3>Sous-tâches</h3>
+      <div class="obj"><span class="box ok"></span>Jetons de base</div>
+      <div class="obj"><span class="box ok"></span>Chaînes et échappements</div>
+      <div class="obj"><span class="box"></span>Nombres (exposants, négatifs)</div>
+      <div class="obj muted"><span style="width:16px;text-align:center">+</span>Ajouter</div></div>
+    <div class="card"><h3>Dépendances</h3>
+      <div class="hint">Attend</div>
+      <div class="dep"><span class="st ok" style="width:15px;height:15px">✓</span>Grammaire JSON <span class="muted">· Julie</span></div>
+      <div class="hint" style="margin-top:6px">Débloque</div>
+      <div class="dep"><span class="st lock" style="width:15px;height:15px">🔒</span>Parseur récursif <span class="muted">· toi</span></div></div>
+    <div class="card"><h3>Blocs</h3>
+      <div class="obj"><span class="dot" style="background:var(--c-tp);margin-top:6px"></span>lun. 30 · 19 h – 20 h 15 <span class="muted">· fait</span></div>
+      <div class="obj"><span class="dot" style="background:var(--c-tp);margin-top:6px;outline:1.5px dashed var(--c-tp);background:none"></span>jeu. 3 · 19 h – 20 h <span class="muted">· planifié</span></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn">Planifier un bloc</span><span class="btn">Marquer terminée</span></div>
+  </div>
+</aside>
+</div></body></html>
