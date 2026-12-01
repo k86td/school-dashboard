@@ -40,10 +40,17 @@ export function renderEvenementForm(ctx) {
 
   const echs = state.echeances.filter((e) => e.cours === f.cours).sort((a, b) => dateEcheance(a) - dateEcheance(b));
   const chaps = state.chapitres.filter((c) => c.cours === f.cours).sort((a, b) => (a.ordre ?? a.num ?? 0) - (b.ordre ?? b.num ?? 0));
+  // Objectifs du cours choisi seulement ; si l'échéance est un examen, ses chapitres seulement.
   const objs = state.objectifs.filter((o) => o.cours === f.cours);
-  const groupes = chaps.map((c) => ({ c, objs: objs.filter((o) => o.chapitre === c.id.split("__")[1]) })).filter((g) => g.objs.length);
+  const ech = state.echeances.find((e) => e.id === f.echeance);
+  const chapsEch = ech?.type === "examen" && ech.chapitres?.length ? ech.chapitres : null;
+  let groupes = chaps.map((c) => ({ k: c.id.split("__")[1], titre: `Ch. ${c.num ?? ""} ${c.titre}`, objs: objs.filter((o) => o.chapitre === c.id.split("__")[1]) }));
   const orphelins = objs.filter((o) => !chaps.some((c) => c.id === `${o.cours}__${o.chapitre}`));
-  if (orphelins.length) groupes.push({ c: null, objs: orphelins });
+  if (orphelins.length) groupes.push({ k: "_autres", titre: "Autres", objs: orphelins });
+  groupes = groupes.filter((g) => g.objs.length);
+  const tousGroupes = groupes.length;
+  if (chapsEch && !f.tousChapitres) groupes = groupes.filter((g) => chapsEch.includes(g.k) || g.objs.some((o) => f.obj.has(o.id)));
+  f.ouverts ||= new Set(groupes.filter((g) => g.objs.some((o) => f.obj.has(o.id))).map((g) => g.k));
   const objCheck = (o) => h("label", { class: "check" },
     h("input", { type: "checkbox", id: `fv-o-${o.id}`, checked: f.obj.has(o.id), onchange: (e) => { e.target.checked ? f.obj.add(o.id) : f.obj.delete(o.id); ctx.rerender(); } }),
     box(o.statut), h("span", null, o.texte));
@@ -53,7 +60,7 @@ export function renderEvenementForm(ctx) {
       h("div", { class: "seg" }, ...TYPES.map(([v, l]) => h("button", { type: "button", class: f.type === v ? "on" : "", "aria-pressed": f.type === v ? "true" : "false", onclick: () => { f.type = v; ctx.rerender(); } }, l)))),
     field("Titre", "fv-titre", h("input", { class: "input", id: "fv-titre", required: true, value: f.titre, oninput: (e) => (f.titre = e.target.value) })),
     h("div", { class: "grid2" },
-      field("Cours", "fv-cours", h("select", { class: "input", id: "fv-cours", onchange: (e) => { f.cours = e.target.value; f.obj.clear(); f.echeance = ""; ctx.rerender(); } },
+      field("Cours", "fv-cours", h("select", { class: "input", id: "fv-cours", onchange: (e) => { f.cours = e.target.value; f.obj.clear(); f.echeance = ""; f.ouverts = null; ctx.rerender(); } },
         ...coursOpts.map((c) => h("option", { value: c.id, selected: c.id === f.cours }, `${c.id} · ${c.nom}`)))),
       field("Date", "fv-date", h("input", { class: "input", id: "fv-date", type: "date", required: true, value: f.date, oninput: (e) => (f.date = e.target.value) }))),
     h("label", { class: "check" }, h("input", { type: "checkbox", id: "fv-allday", checked: f.allDay, onchange: (e) => { f.allDay = e.target.checked; ctx.rerender(); } }), h("span", null, "Toute la journée")),
@@ -62,16 +69,24 @@ export function renderEvenementForm(ctx) {
       f.allDay ? null : field("Fin", "fv-fin", h("input", { class: "input", id: "fv-fin", type: "time", step: 300, value: f.fin, oninput: (e) => (f.fin = e.target.value) })),
       field("Lieu", "fv-lieu", h("input", { class: "input", id: "fv-lieu", value: f.lieu, oninput: (e) => (f.lieu = e.target.value) }))),
     bloc
-      ? field("Prépare", "fv-ech", h("select", { class: "input", id: "fv-ech", onchange: (e) => (f.echeance = e.target.value) },
+      ? field("Prépare", "fv-ech", h("select", { class: "input", id: "fv-ech", onchange: (e) => { f.echeance = e.target.value; f.tousChapitres = false; ctx.rerender(); } },
           h("option", { value: "", selected: !f.echeance }, "Aucune échéance"),
           ...echs.map((e) => h("option", { value: e.id, selected: e.id === f.echeance }, `${e.titre} · ${e.date}`))))
       : null,
     bloc
       ? h("div", { class: "field" }, h("span", { class: "flabel" }, `Objectifs visés${f.obj.size ? ` (${f.obj.size})` : ""}`),
+          chapsEch && tousGroupes > groupes.length || f.tousChapitres
+            ? h("div", { class: "muted small row wrap" }, f.tousChapitres ? "Tous les chapitres du cours." : `Chapitres de « ${ech.titre} » seulement.`,
+                h("button", { class: "btn ghost mini", type: "button", onclick: () => { f.tousChapitres = !f.tousChapitres; ctx.rerender(); } }, f.tousChapitres ? "Chapitres de l'examen" : "Voir tout le cours"))
+            : null,
           groupes.length
-            ? h("div", { class: "col gap" }, ...groupes.map((g) => h("div", { class: "col" },
-                h("span", { class: "muted small" }, g.c ? `Ch. ${g.c.num ?? ""} ${g.c.titre}` : "Autres"),
-                ...g.objs.map(objCheck))))
+            ? h("div", { class: "col obj-groupes" }, ...groupes.map((g) => {
+                const n = g.objs.filter((o) => f.obj.has(o.id)).length;
+                const open = f.ouverts.has(g.k) || groupes.length === 1;
+                return h("details", { class: "obj-groupe", open, ontoggle: (e) => { e.target.open ? f.ouverts.add(g.k) : f.ouverts.delete(g.k); } },
+                  h("summary", null, h("span", null, g.titre), h("span", { class: "muted small" }, n ? `${n} sur ${g.objs.length} visés` : `${g.objs.length} objectifs`)),
+                  h("div", { class: "col" }, ...g.objs.map(objCheck)));
+              }))
             : h("div", { class: "muted small" }, "Ce cours n'a pas encore d'objectifs. Ajoute des connaissances pour en créer."))
       : null,
     field("Notes", "fv-note", h("textarea", { class: "input area", id: "fv-note", rows: 4, style: { minHeight: "90px" }, oninput: (e) => (f.note = e.target.value) }, f.note)),
