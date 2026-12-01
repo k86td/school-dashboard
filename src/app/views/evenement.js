@@ -9,6 +9,7 @@ import { drawer, boutonSupprimer } from "./forms.js";
 
 const TYPES = [["etude", "Étude"], ["tp", "TP / projet"], ["labo", "Labo"], ["examen", "Examen"], ["remise", "Remise"]];
 const estBlocType = (t) => t === "etude" || t === "tp";
+const echeanceType = (t) => t === "examen" || t === "remise";
 const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const field = (label, id, input, aide) => h("div", { class: "field" }, h("label", { for: id }, label), input, aide ? h("div", { class: "muted small" }, aide) : null);
 
@@ -95,11 +96,14 @@ export function renderEvenementForm(ctx) {
               }))
             : h("div", { class: "muted small" }, "Ce cours n'a pas encore d'objectifs. Ajoute des connaissances pour en créer."))
       : null,
+    echeanceType(f.type)
+      ? h("div", { class: "banner" }, "Les examens et les remises sont des échéances : elles apparaissent dans la page Échéances et servent au plan de révision. Continue dans le formulaire d'échéance pour choisir les chapitres couverts ou l'effort estimé.")
+      : null,
     field("Notes", "fv-note", h("textarea", { class: "input area", id: "fv-note", rows: 4, style: { minHeight: "90px" }, oninput: (e) => (f.note = e.target.value) }, f.note)),
   );
   const foot = [nouveau ? h("span", { class: "muted small" }, "Écrit dans l'agenda SchoolDashboard.") : boutonSupprimer(ctx, "Supprimer", () => supprimer(ctx, ev)), h("span", { class: "spacer" }),
     h("button", { class: "btn", type: "button", onclick: () => ctx.closeDrawer() }, "Annuler"),
-    h("button", { class: "btn primary", type: "submit", form: "form-ev", disabled: ctx.saving }, ctx.saving ? "Enregistrement…" : nouveau ? "Créer" : "Enregistrer")];
+    h("button", { class: "btn primary", type: "submit", form: "form-ev", disabled: ctx.saving }, ctx.saving ? "Enregistrement…" : echeanceType(f.type) ? "Continuer comme échéance →" : nouveau ? "Créer" : "Enregistrer")];
   return drawer(ctx, nouveau ? "Nouvel événement" : "Modifier l'événement", body, foot);
 }
 
@@ -132,6 +136,9 @@ async function enregistrer(ctx, ev) {
     if (!f.debut || !f.fin || f.fin <= f.debut) return toast("La fin doit suivre le début.", "bad");
     debut = new Date(`${f.date}T${f.debut}:00`); fin = new Date(`${f.date}T${f.fin}:00`);
   }
+  // Un examen ou une remise doit aussi exister dans la base (page Échéances) : on passe par son formulaire,
+  // qui crée l'événement ou rattache celui-ci.
+  if (echeanceType(f.type)) return versEcheance(ctx, ev, f, titre);
   const tag = tagFormulaire(ev, f);
   const note = f.note.trim();
   ctx.saving = true; ctx.rerender();
@@ -174,4 +181,19 @@ async function supprimer(ctx, ev) {
   if (ctx.selection === ev.id) ctx.selection = null;
   toast(`« ${ev.titre} » supprimé de l'agenda.`);
   ctx.closeDrawer();
+}
+
+/** Ouvre le formulaire d'échéance pré-rempli à partir de l'événement. */
+export function preRemplirEcheance(ev, f, titre, nouveau) {
+  return {
+    type: f.type === "examen" ? "examen" : "tp",
+    cours: f.cours, titre, date: f.date,
+    debut: f.allDay ? "09:00" : f.debut, fin: f.allDay ? "11:50" : f.fin,
+    lieu: f.lieu || "", chapitres: new Set(), effort: "",
+    eventId: nouveau ? null : ev.id,
+  };
+}
+
+function versEcheance(ctx, ev, f, titre) {
+  ctx.openEcheanceForm(f.cours, null, preRemplirEcheance(ev, f, titre, !!ctx.nouveau));
 }

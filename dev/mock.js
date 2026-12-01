@@ -21,6 +21,7 @@
     { id: "e14", summary: "TP2", allDay: "2026-12-06", d: tag("type=remise cours=IFT-1004 echeance=IFT-1004/tp2") },
     { id: "e15", summary: "Ch. 3 Récursivité", start: D("12-06", "14:00"), end: D("12-06", "15:30"), d: tag("type=etude cours=IFT-1004 obj=IFT-1004/c3/o1") },
     { id: "e16", summary: "TP2 — Lecture", start: D("11-28", "13:00"), end: D("11-28", "15:15"), d: tag("type=tp cours=IFT-1004 echeance=IFT-1004/tp2 statut=complet") },
+    { id: "e18", summary: "Examen bidon", start: D("12-03", "18:00"), end: D("12-03", "19:00"), d: tag("type=examen cours=IFT-1004") },
     { id: "e17", summary: "Rendez-vous dentiste", start: D("12-05", "15:00"), end: D("12-05", "16:00"), d: "" },
   ];
   const toG = (e) => ({

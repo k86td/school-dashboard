@@ -68,7 +68,7 @@ const ctx = {
   setPanelTab(t) { this.panelTab = t; schedule(); },
   refreshAgenda() { if (this.agenda) { state.agendaRevalidating = true; this.agenda.rafraichir(); schedule(); } else boot(); },
   openCoursForm(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "cours"; this.editId = sigle || null; this.form = null; this.confirm = false; schedule(); },
-  openEcheanceForm(sigle, echId) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.editId = echId || null; this.form = null; this.confirm = false; schedule(); },
+  openEcheanceForm(sigle, echId, prefill) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.editId = echId || null; this.nouveau = null; this.form = prefill || null; this.confirm = false; schedule(); },
   openEventForm(id) { if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad"); this.popover = null; this.popForm = null; this.drawer = "evenement"; this.editId = id; this.nouveau = null; this.form = null; this.confirm = false; schedule(); },
   openNewEventForm(debut, fin) {
     if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad");
