@@ -25,6 +25,7 @@
 .st.lock{border:0;color:#e8c27a;font-size:13px}
 .st.wait{border-style:dashed;border-color:var(--text-3)}
 .why{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.why .ar{margin-right:5px}
 .num{font:12px var(--mono);color:var(--text-2)}
 .num.over{color:#f0948d}
 .plan{font-size:12px;color:var(--text-2)}
@@ -73,9 +74,9 @@
     <div class="tr sub"><span class="sbox ok"></span><span style="text-decoration:line-through;color:var(--text-3)">Chaînes et échappements</span></div>
     <div class="tr sub"><span class="sbox"></span><span>Nombres (exposants, négatifs)</span></div>
     <div class="tr"><span class="st"></span><span class="nm">Cas de test fournis</span><span class="who"><span class="av ma">M</span>Marc</span><span class="num">1 h</span><span class="num">—</span><span class="plan muted">pas à toi</span></div>
-    <div class="tr locked"><span class="st wait"></span><span><span class="nm">Parseur récursif</span><div class="why">Après Lexer (toi)</div></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">2 h 30</span><span class="num">—</span><span class="plan"><span class="dot"></span>sam. 10 h – 12 h 30</span></div>
-    <div class="tr locked"><span class="st wait"></span><span><span class="nm">Tests unitaires</span><div class="why">Après Cas de test fournis (Marc)</div></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">1 h 30</span><span class="num">—</span><span class="plan muted">non planifié</span></div>
-    <div class="tr locked"><span class="st wait"></span><span><span class="nm">Rapport</span><div class="why">Après Parseur récursif, Tests unitaires (toi)</div></span><span class="who"><span class="av ju">J</span>Julie</span><span class="num">1 h</span><span class="num">—</span><span class="plan muted">pas à toi</span></div>
+    <div class="tr locked"><span class="st wait"></span><span><span class="nm">Parseur récursif</span><div class="why"><span class="ar">↳</span>Lexer · toi</div></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">2 h 30</span><span class="num">—</span><span class="plan"><span class="dot"></span>sam. 10 h – 12 h 30</span></div>
+    <div class="tr locked"><span class="st wait"></span><span><span class="nm">Tests unitaires</span><div class="why"><span class="ar">↳</span>Cas de test fournis · Marc</div></span><span class="who"><span class="av me">T</span>Moi</span><span class="num">1 h 30</span><span class="num">—</span><span class="plan muted">non planifié</span></div>
+    <div class="tr locked"><span class="st wait"></span><span><span class="nm">Rapport</span><div class="why"><span class="ar">↳</span>Parseur récursif · toi, Tests unitaires · toi</div></span><span class="who"><span class="av ju">J</span>Julie</span><span class="num">1 h</span><span class="num">—</span><span class="plan muted">pas à toi</span></div>
     <div class="tr" style="color:var(--text-3);font-size:13px"><span>+</span><span>Ajouter une tâche…</span></div>
   </div>
 </main>
