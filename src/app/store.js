@@ -4,8 +4,9 @@
 //   objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, pages, maj }
 //   echeances/{sigle__id}         { cours, type, titre, date, heure?, chapitres?, effortHeures?, eventId? }
 //   sources/{id}                  { cours, type, titre, assetId?, pages?, chapitres }
+//   seances/{eventId}             { cours, obj, echeance?, statut, date, minutes, note, commentaire?, titre }
 
-export const COLLECTIONS = ["cours", "chapitres", "objectifs", "echeances", "sources"];
+export const COLLECTIONS = ["cours", "chapitres", "objectifs", "echeances", "sources", "seances"];
 
 export class Store {
   constructor(db, onChange) {

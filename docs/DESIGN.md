@@ -1,6 +1,6 @@
 # Dashboard scolaire — document de conception
 
-> Statut : v1 (1er décembre 2026). Conception validée par Tristan ; la V1 est construite dans `src/`.
+> Statut : v1 (1er décembre 2026), méthode de révision ajoutée (§5.3). Conception validée par Tristan ; la V1 est construite dans `src/`.
 > Les points marqués **[HYPOTHÈSE]** sont des choix par défaut qui n'ont pas été confirmés.
 
 ## 1. But
@@ -80,7 +80,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
   | Partiel | rempli jusqu'à la proportion faite (ex. 67 %), le reste reste pointillé |
   | Dépassé | rempli, et le bloc s'allonge jusqu'à l'heure de fin réelle avec une zone hachurée « +30 min » |
 
-- **Clic sur un bloc d'étude** : un popover « Comment ça s'est passé ? » avec trois choix (Complété, Partiel, Dépassé), l'heure de fin réelle (pour Partiel et Dépassé) et les objectifs atteints. « Enregistrer » met à jour l'événement (balise `statut` et `fin`) et les objectifs dans la base. C'est optionnel : si rien n'est saisi, la revue avec Claude le demande.
+- **Clic sur un bloc d'étude** : un popover « Comment ça s'est passé ? » avec trois choix (Complété, Partiel, Dépassé), l'heure de fin réelle (pour Partiel et Dépassé), **une note pour toute la séance** (Raté, Difficile, Correct, Facile) et un commentaire libre facultatif. Les objectifs de la séance sont listés pour rappel, sans case à cocher : on ne note jamais un objectif seul (trop précis pour s'en souvenir après coup). « Enregistrer » met à jour l'événement (balise `statut`, `fin`, `note`), écrit la séance dans la base (`seances`) et la dernière pratique des objectifs visés. C'est optionnel : si rien n'est saisi, la revue avec Claude le demande. La méthode qui exploite ces notes est au §5.3.
 - Panneau de droite (comme le panneau « Threads » de Claude) : détails du bloc, objectifs visés et progression du chapitre. La balise technique de l'événement n'est jamais affichée.
 - Onglets Semaine / Jour / Liste : seule la semaine est prévue en V1 **[HYPOTHÈSE]**.
 
@@ -91,7 +91,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 ![Aperçu des cours](captures/apercu.png)
 
 - Entrée « Cours et objectifs » de la barre latérale : une colonne par cours de la session, en pleine largeur.
-- Pour chaque cours : progression globale, prochaines échéances (en rouge si moins de 3 jours), heures planifiées et faites cette semaine, chapitres avec leur dernière pratique, et « À revoir » : les objectifs les moins récemment pratiqués ou jamais pratiqués.
+- Pour chaque cours : progression globale, prochaines échéances (en rouge si moins de 3 jours), heures planifiées et faites cette semaine, chapitres avec leur dernière pratique, et « À revoir » : les objectifs au plus grand risque d'oubli × poids (§5.3).
 - « Ouvrir le cours » (ou clic sur un sigle dans la barre latérale) mène à la page du cours.
 
 #### Page d'un cours
@@ -216,6 +216,7 @@ Séries de Fourier : coefficients, Parseval.
 | `echeance` | id de l'échéance préparée, ex. `MAT-1900/partiel2` | non |
 | `statut` | `planifie`, `complet`, `partiel`, `depasse`, `manque` | blocs seulement |
 | `fin` | heure de fin réelle, ex. `fin=19:30` (partiel, dépassé) | non |
+| `note` | note de la séance : `rate`, `difficile`, `correct`, `facile` (blocs d'étude marqués) | non |
 
 Règles :
 
@@ -235,11 +236,14 @@ objectifs/{sigle__c5__o3}     { cours, chapitre: "c5", texte, statut: afaire|enc
 echeances/{sigle__id}         { cours, type: examen|tp|projet|labo, titre, date: "AAAA-MM-JJ",
                                 heure?, chapitres?: ["c4","c5"], effortHeures?, eventId? }
 sources/{id}                  { cours, type: pdf|texte, titre, assetId?, pages?, chapitres }
+seances/{eventId}             { cours, obj: [ids de document], echeance?, statut, date (fin réelle),
+                                minutes, note: rate|difficile|correct|facile|null, commentaire?, titre }
 revues/{date}                 { resume, diff: [...], appliquee: bool }
 ```
 
 - Les ids de balise s'écrivent avec `/` (`MAT-1900/c5/o3`), les ids de document avec `__` (`MAT-1900__c5__o3`), car `/` sépare les segments d'un chemin de la base.
 - Une échéance d'examen sans `chapitres` couvre tout le cours.
+- `seances` garde l'historique des blocs marqués avec leur note, pour estimer chaque objectif sans relire l'agenda (§5.3). Le document porte l'id de l'événement ; « Effacer l'état » le supprime.
 - `dernierePratique` est mise à jour quand un bloc est marqué (popover ou revue), pour éviter de relire tout l'historique de l'agenda.
 - Les documents sont écrits par Claude (via `ArtifactData`) et par la page (changement de statut d'un objectif).
 - Accès : seul Tristan utilise l'artifact ; règles par défaut (`write: owner`) **[HYPOTHÈSE]**.
@@ -273,6 +277,41 @@ Heuristique proposée **[HYPOTHÈSE, à ajuster]** :
 | Échéance trop proche pour la charge | Claude le signale et propose de prioriser par poids |
 
 Claude **propose** toujours le diff avant de l'appliquer.
+
+### 5.3 Méthode de révision : prioriser quand on ne peut pas tout revoir
+
+Décidée avec Tristan le 1er décembre 2026. Il n'y a jamais assez de temps pour tout repratiquer avant un examen ; la méthode choisit quoi revoir, dans l'esprit de la répétition espacée. Code : `src/app/revision.js`.
+
+**Signal : une note par séance.** Après un bloc d'étude, Tristan donne une note à la séance entière (Raté, Difficile, Correct, Facile = 0, ⅓, ⅔, 1) et, s'il veut, un commentaire. Pas de note par objectif, pas d'étiquette « le prof a insisté » : un besoin particulier se règle en modifiant le chapitre ou ses objectifs.
+
+**Maîtrise estimée d'un objectif** (0 à 1) : moyenne pondérée des notes des séances qui le couvrent.
+
+- Poids d'une note = récence × ciblage = 0,5^(âge en jours / 14) × 1 / (nombre d'objectifs de la séance).
+- Exemple : séance A (objectifs 1, 2, 3) notée Difficile, puis séance B (objectif 2 seul) notée Facile. Les trois objectifs partent « difficiles » ; l'objectif 2 remonte nettement, car B est plus récente et trois fois plus ciblée.
+- Le statut coché dans la page sert d'a priori léger (maîtrisé 0,8, en cours 0,4, poids 0,25).
+- Affichage : fragile (< 0,25), à consolider, correcte, solide (≥ 0,75), seulement s'il existe au moins une séance notée.
+
+**Risque d'oubli** = 1 − maîtrise × e^(−t / S), où t = jours depuis la dernière pratique et S (stabilité, jours) = 2 × (1 + 9 × maîtrise) × (1 + 0,3 × (séances − 1)). Jamais pratiqué : 1. Un objectif raté hier reste à risque élevé ; un objectif su il y a un mois remonte doucement.
+
+**Priorité** = poids de l'objectif × risque d'oubli, pour les objectifs des chapitres couverts par l'examen (tout le cours si aucun chapitre n'est indiqué).
+
+![Note de séance](captures/revision/note-seance.png)
+
+![Plan de révision](captures/revision/plan.png)
+
+**Plan d'un examen** (panneau d'une échéance, carte « Plan de révision ») :
+
+1. Temps disponible = durée des blocs d'étude planifiés du cours avant l'examen (qui préparent cet examen ou aucune échéance).
+2. Besoin d'un objectif = poids × 30 min, divisé par deux s'il est maîtrisé (coché ou estimé solide) : le revoir coûte moins que l'apprendre.
+3. Si le besoin dépasse le disponible, on coupe dans cet ordre, choisi par Tristan : **d'abord les objectifs maîtrisés** (le moins prioritaire en premier), **puis ceux des chapitres les plus anciens**. **[HYPOTHÈSE : « plus anciens » = chapitres les plus tôt dans le cours]**
+4. Le reste est listé par priorité décroissante ; les objectifs coupés restent visibles sous « Laissés de côté faute de temps », avec la raison.
+5. « Répartir dans les blocs » propose de remplir les blocs planifiés, du plus prioritaire vers le premier bloc ; rien n'est écrit dans l'agenda avant « Appliquer ».
+
+Usage par Claude : la zone « Demander à Claude » reçoit la priorité de chaque objectif et le drapeau « laissé de côté », et choisit les objectifs d'un bloc par priorité. La revue planifiée lit `seances` et applique la même méthode pour placer les blocs.
+
+Hors portée pour l'instant : un arbre de dépendances entre objectifs et concepts (but éventuel).
+
+**[HYPOTHÈSE : constantes]** demi-vie 14 j, seuil « solide » 0,75, stabilité de base 2 j : à ajuster à l'usage.
 
 ## 6. Capacités réelles vérifiées (contrat d'artifact 0.2.99)
 

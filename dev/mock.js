@@ -5,9 +5,9 @@
   const D = (day, hm) => `2026-${day}T${hm}:00-05:00`;
   const tag = (s) => `[sd] ${s}`;
   let events = [
-    { id: "e1", summary: "Ch. 5 Réponse en fréquence", start: D("11-30", "09:00"), end: D("11-30", "10:30"), d: tag("type=etude cours=GEL-2001 obj=GEL-2001/c5/o1 statut=depasse fin=11:00") },
+    { id: "e1", summary: "Ch. 5 Réponse en fréquence", start: D("11-30", "09:00"), end: D("11-30", "10:30"), d: tag("type=etude cours=GEL-2001 obj=GEL-2001/c5/o1 statut=depasse fin=11:00 note=difficile") },
     { id: "e2", summary: "Labo 4 — Filtres actifs", start: D("11-30", "13:30"), end: D("11-30", "16:20"), loc: "PLT-1120", d: tag("type=labo cours=GEL-2001") },
-    { id: "e3", summary: "Ch. 4 Laplace", start: D("11-30", "19:00"), end: D("11-30", "20:30"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c4/o9 echeance=MAT-1900/partiel-2 statut=partiel fin=20:00") },
+    { id: "e3", summary: "Ch. 4 Laplace", start: D("11-30", "19:00"), end: D("11-30", "20:30"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c4/o9 echeance=MAT-1900/partiel-2 statut=partiel fin=20:00 note=correct") },
     { id: "e4", summary: "TP2 — Parseur JSON", start: D("12-01", "13:00"), end: D("12-01", "15:00"), d: tag("type=tp cours=IFT-1004 echeance=IFT-1004/tp2") },
     { id: "e5", summary: "Ch. 5 Séries de Fourier", start: D("12-01", "18:30"), end: D("12-01", "20:00"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c5/o3,o4 echeance=MAT-1900/partiel-2 statut=planifie") + "\n----\nSéries de Fourier : coefficients, Parseval." },
     { id: "e6", summary: "Ch. 6 Équations aux dérivées partielles", start: D("12-02", "10:00"), end: D("12-02", "12:00"), d: tag("type=etude cours=MAT-1900 obj=MAT-1900/c6/o1 echeance=MAT-1900/partiel-2") },
@@ -132,6 +132,11 @@
   obj("IFT-1004", "c2", 1, "Insérer et retirer dans une liste chaînée", "maitrise", 4);
   obj("IFT-1004", "c3", 1, "Complexité d'un algorithme récursif", "encours", 12);
   obj("IFT-1004", "c3", 2, "Pile d'appels et récursion terminale", "afaire", 12);
+  // Séances notées : une note par bloc, jamais par objectif.
+  seed["seances/e1"] = { cours: "GEL-2001", obj: ["GEL-2001__c5__o1"], statut: "depasse", date: "2026-11-30T16:00:00.000Z", minutes: 120, note: "difficile", commentaire: "Le module en dB m'a pris du temps.", titre: "Ch. 5 Réponse en fréquence" };
+  seed["seances/e3"] = { cours: "MAT-1900", obj: ["MAT-1900__c4__o9"], echeance: "MAT-1900__partiel-2", statut: "partiel", date: "2026-12-01T01:00:00.000Z", minutes: 60, note: "correct", commentaire: null, titre: "Ch. 4 Laplace" };
+  seed["seances/old1"] = { cours: "MAT-1900", obj: ["MAT-1900__c4__o1", "MAT-1900__c4__o2", "MAT-1900__c5__o1"], statut: "complet", date: "2026-11-13T01:00:00.000Z", minutes: 90, note: "facile", titre: "Révision Laplace" };
+  seed["seances/old2"] = { cours: "MAT-1900", obj: ["MAT-1900__c5__o3"], statut: "complet", date: "2026-11-30T01:00:00.000Z", minutes: 60, note: "difficile", titre: "Coefficients de Fourier" };
   for (const [p, d] of Object.entries(seed)) docs.set(p, d);
 
   /* ---------------- sample (réponses fixes) */

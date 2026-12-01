@@ -1,8 +1,9 @@
 // « Cours et objectifs » (aperçu de tous les cours) et page d'un cours.
+import { estimation, risque, libelleMaitrise } from "../revision.js";
 import { h, bar, box, icon, STATUT_OBJ, toast } from "../ui.js";
 import { depuis, dans, jourCourt, dateCourte, duree, heure, JOURS } from "../dates.js";
 import {
-  objectifsDuCours, objectifsDuChapitre, maitrises, dernierePratique, oublie, aRevoir, prochainBloc,
+  objectifsDuCours, objectifsDuChapitre, maitrises, dernierePratique, oublie, prochainBloc,
   dateEcheance, preparation, LIBELLE_ECHEANCE, COULEUR_ECHEANCE, minutesPrevues, minutesFaites,
 } from "../model.js";
 
@@ -54,7 +55,7 @@ export function renderApercu(ctx) {
     const fait = mine.filter((e) => e.type === "etude").reduce((s, e) => s + minutesFaites(e), 0);
     const tp = mine.filter((e) => e.type === "tp").reduce((s, e) => s + minutesFaites(e), 0);
     const chaps = chapitresDe(state, c.id);
-    const revoir = aRevoir(objs, 3, now);
+    const revoir = aReviser(objs, state.seances || [], 3, now);
     return h("article", { class: "ccol" },
       h("div", { class: "sec" },
         h("div", { class: "row" }, h("span", { class: "dot", style: { background: c.couleur || "var(--text-3)" } }), h("span", { class: "mono" }, c.id)),
@@ -83,7 +84,7 @@ export function renderApercu(ctx) {
         }) : h("div", { class: "muted small" }, "Ajoute des connaissances pour créer les chapitres")),
       revoir.length ? h("div", { class: "sec" }, h("h3", null, "À revoir"),
         revoir.map((o) => h("div", { class: "row between" }, h("span", { class: "row" }, box(o.statut), h("span", null, o.texte)),
-          h("span", { class: `small nowrap ${oublie(o.dernierePratique, now) ? "warn-t" : "muted"}` }, depuis(o.dernierePratique, now))))) : null,
+          h("span", { class: `small nowrap ${oublie(o.dernierePratique, now) ? "warn-t" : "muted"}`, title: "Risque d'oubli" }, `${depuis(o.dernierePratique, now)} · ${Math.round(o.risque * 100)} %`)))) : null,
       h("div", { class: "sec foot" }, h("a", { class: "link accent", href: `#c-${c.id}` }, "Ouvrir le cours →")),
     );
   });
@@ -155,7 +156,11 @@ export function renderCours(ctx, sigle) {
             h("td", null, h("button", { class: "boxbtn", type: "button", "aria-label": o.statut === "maitrise" ? "Marquer non maîtrisé" : "Marquer maîtrisé", onclick: () => setStatut(ctx, o, o.statut === "maitrise" ? "encours" : "maitrise") }, box(o.statut))),
             h("td", null, o.texte, o.pages ? h("span", { class: "muted small" }, ` · p. ${o.pages}`) : null, h("span", { class: "muted small mono" }, ` · poids ${o.poids || 1}`)),
             h("td", null, h("button", { class: `pill-st obj-${o.statut || "afaire"}`, type: "button", title: "Changer le statut", onclick: () => setStatut(ctx, o, suivant(o.statut)) }, STATUT_OBJ[o.statut || "afaire"])),
-            h("td", { class: oublie(o.dernierePratique, now) ? "warn-t" : "muted" }, depuis(o.dernierePratique, now)),
+            h("td", { class: oublie(o.dernierePratique, now) ? "warn-t" : "muted" }, depuis(o.dernierePratique, now), (() => {
+              const est = estimation(o, state.seances || [], now);
+              const lib = libelleMaitrise(est.maitrise, est.notees);
+              return lib ? h("div", { class: "small muted", title: `Estimée d'après ${est.notees} séance${est.notees > 1 ? "s" : ""} notée${est.notees > 1 ? "s" : ""}` }, `maîtrise ${lib}`) : null;
+            })()),
             h("td", { class: "muted" }, pb ? `${JOURS[pb.start.getDay()]} ${heure(pb.start)}` : "—"),
             h("td", null, h("button", { class: "btn icon ghost", type: "button", "aria-label": "Modifier l'objectif", title: "Modifier", onclick: () => { ctx.ed = { type: "obj", id: o.id, texte: o.texte, poids: o.poids || 1 }; ctx.rerender(); } }, icon("crayon"))));
         }), ctx.ed?.type === "obj" && !ctx.ed.id && ctx.ed.cours === sigle && ctx.ed.chap === key ? editObjectif(ctx, null) : null),
@@ -257,4 +262,13 @@ export function chapitresTexte(state, e) {
   if (!nums.length) return "";
   const suite = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
   return nums.length === 1 ? `Ch. ${nums[0]}` : suite ? `Ch. ${nums[0]} à ${nums.at(-1)}` : `Ch. ${nums.join(", ")}`;
+}
+
+/** « À revoir » : objectifs au plus grand risque d'oubli × poids (§5.3). */
+function aReviser(objs, seances, n, now) {
+  return objs
+    .map((o) => ({ ...o, risque: risque(estimation(o, seances, now), now) }))
+    .filter((o) => o.risque > 0.3)
+    .sort((a, b) => b.risque * (Number(b.poids) || 1) - a.risque * (Number(a.poids) || 1))
+    .slice(0, n);
 }

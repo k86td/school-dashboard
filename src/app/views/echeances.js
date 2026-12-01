@@ -1,6 +1,9 @@
 // Échéances : toutes les échéances de tous les cours, en ordre chronologique.
-import { h, bar } from "../ui.js";
-import { JOURS, JOURS_LONGS, MOIS_LONGS, duree, heure, startOfWeek, jourCourt } from "../dates.js";
+import { h, bar, toast } from "../ui.js";
+import { planRevision, repartir, libelleMaitrise } from "../revision.js";
+import { messageErreur } from "../agenda.js";
+import { replaceTag, compactObj, objTagId } from "../tag.js";
+import { JOURS, JOURS_LONGS, MOIS_LONGS, duree, heure, startOfWeek, jourCourt, depuis } from "../dates.js";
 import { dateEcheance, preparation, grouperEcheances, INDICATEURS, LIBELLE_ECHEANCE, COULEUR_ECHEANCE, objectifsDuChapitre, maitrises } from "../model.js";
 import { chapitresTexte } from "./cours.js";
 
@@ -108,6 +111,7 @@ function detail(ctx, e) {
         const objs = objectifsDuChapitre(state.objectifs, e.cours, ch.id.split("__")[1]);
         return h("div", { class: "row between" }, h("span", null, `Ch. ${ch.num ?? ""} ${ch.titre}`), h("span", { class: "muted num" }, `${maitrises(objs)} / ${objs.length}`));
       })) : null,
+    e.type === "examen" ? planCard(ctx, e) : null,
     h("div", { class: "card" }, h("h3", null, "Blocs prévus"),
       p.prevus.length ? p.prevus.map((b) => h("div", { class: "row" }, h("span", { class: "dot", style: { background: `var(--c-${b.type === "tp" ? "tp" : "etude"})` } }),
         h("span", null, `${JOURS[b.start.getDay()]} ${heure(b.start)} – ${heure(b.end)} · ${b.titre}`)))
@@ -126,3 +130,69 @@ function chapitres(state, e) {
 }
 
 export { jourCourt };
+
+/* ------------------------------------------------------------ plan de révision (§5.3) */
+
+const RAISON = { maitrise: "maîtrisé", ancien: "chapitre ancien" };
+
+function planCard(ctx, e) {
+  const { state } = ctx;
+  const now = state.now;
+  const plan = planRevision(e, { objectifs: state.objectifs, chapitres: state.chapitres, seances: state.seances || [], events: state.horizonEvents || [], now });
+  if (!plan.retenus.length && !plan.coupes.length) return null;
+  const chap = (o) => state.chapitres.find((c) => c.id === `${o.cours}__${o.chapitre}`);
+  const ligne = (x, coupe) => h("div", { class: `plan-row ${coupe ? "coupe" : ""}` },
+    h("span", null, x.o.texte),
+    coupe ? h("span", { class: "small" }, RAISON[x.raison]) : h("span", { class: "prio", title: "Priorité = poids × risque d'oubli" }, x.priorite.toFixed(1)),
+    h("span", { class: "muted small" }, [
+      chap(x.o) ? `Ch. ${chap(x.o).num ?? ""}` : x.o.chapitre,
+      x.est.derniere ? `pratiqué ${depuis(x.est.derniere, now)}` : "jamais pratiqué",
+      libelleMaitrise(x.est.maitrise, x.est.notees) ? `maîtrise ${libelleMaitrise(x.est.maitrise, x.est.notees)}` : null,
+      `risque ${Math.round(x.risque * 100)} %`,
+      duree(x.heures * 60),
+    ].filter(Boolean).join(" · ")));
+
+  const r = (ctx.repartition?.echId === e.id) ? ctx.repartition : null;
+  const proposer = () => {
+    const ops = repartir(plan);
+    ctx.repartition = { echId: e.id, ops };
+    if (!ops.length) toast(plan.blocs.length ? "Les blocs visent déjà ces objectifs." : "Aucun bloc d'étude planifié avant l'examen.");
+    ctx.rerender();
+  };
+  const texte = (id) => state.objectifs.find((o) => o.id === id)?.texte || id;
+
+  return h("div", { class: "card" }, h("h3", null, "Plan de révision"),
+    h("div", { class: "plan-sum" },
+      h("span", null, `Besoin ≈ ${duree(plan.besoinH * 60)}`),
+      h("span", null, `Disponible ${duree(plan.dispoH * 60)} (${plan.blocs.length} bloc${plan.blocs.length > 1 ? "s" : ""} d'étude)`),
+      plan.coupes.length ? h("span", { class: "warn-t" }, `${plan.coupes.length} laissé${plan.coupes.length > 1 ? "s" : ""} de côté`) : h("span", { class: "good-t" }, "tout rentre")),
+    plan.retenus.length ? h("div", null, h("div", { class: "muted small" }, "À réviser, par priorité"), ...plan.retenus.map((x) => ligne(x, false))) : null,
+    plan.coupes.length ? h("details", null, h("summary", { class: "small" }, `Laissés de côté faute de temps (${plan.coupes.length})`),
+      ...plan.coupes.map((x) => ligne(x, true))) : null,
+    r && r.ops.length ? h("div", { class: "col gap-s" },
+      h("div", { class: "muted small" }, "Répartition proposée dans les blocs :"),
+      h("ul", { class: "ops" }, ...r.ops.map((op) => h("li", null, h("span", { class: "opv modifier" }, "MODIFIE"),
+        h("span", null, `${op.ev.titre} (${jourCourt(op.ev.start)} ${heure(op.ev.start)}) : ${op.obj.map(texte).join(", ")}`)))),
+      h("div", { class: "row" }, h("span", { class: "spacer" }),
+        h("button", { class: "btn", type: "button", disabled: ctx.saving, onclick: () => { ctx.repartition = null; ctx.rerender(); } }, "Annuler"),
+        h("button", { class: "btn primary", type: "button", disabled: ctx.saving, onclick: () => appliquerRepartition(ctx, e, r.ops) }, ctx.saving ? "Application…" : "Appliquer")))
+      : plan.blocs.length && plan.retenus.length ? h("div", { class: "row" },
+          h("button", { class: "btn", type: "button", onclick: proposer, title: "Remplit les blocs planifiés avant l'examen avec les objectifs retenus, du plus prioritaire au premier bloc" }, "Répartir dans les blocs"))
+      : null,
+  );
+}
+
+async function appliquerRepartition(ctx, ech, ops) {
+  if (!ctx.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad");
+  ctx.saving = true; ctx.rerender();
+  let faits = 0;
+  for (const op of ops) {
+    const tag = { ...op.ev.tag, obj: compactObj(op.obj.map(objTagId)), echeance: objTagId(ech.id) };
+    try { await ctx.agenda.majEvenement(op.ev, { description: replaceTag(op.ev.description, tag) }); faits++; }
+    catch (err) { toast(`${op.ev.titre} : ${messageErreur(err)}`, "bad"); }
+  }
+  await ctx.agenda.rafraichir();
+  ctx.saving = false; ctx.repartition = null;
+  toast(`${faits} bloc${faits > 1 ? "s" : ""} mis à jour.`);
+  ctx.rerender();
+}

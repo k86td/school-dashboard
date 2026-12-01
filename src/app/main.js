@@ -14,7 +14,7 @@ const root = document.getElementById("app");
 
 const state = {
   now: new Date(),
-  cours: [], chapitres: [], objectifs: [], echeances: [], sources: [],
+  cours: [], chapitres: [], objectifs: [], echeances: [], sources: [], seances: [],
   dbReady: false, dbError: null,
   weekEvents: [], horizonEvents: [], weekCurrentEvents: [],
   agendaLoading: true, agendaError: null, agendaStoredAt: null, agendaRevalidating: false,
@@ -254,7 +254,7 @@ async function boot() {
   if (user) user.me().then((m) => { ctx.userName = m?.name || ""; schedule(); }).catch(() => {});
   if (db) {
     ctx.store = new Store(db, () => {
-      for (const k of ["cours", "chapitres", "objectifs", "echeances", "sources"]) state[k] = ctx.store.data[k];
+      for (const k of ["cours", "chapitres", "objectifs", "echeances", "sources", "seances"]) state[k] = ctx.store.data[k];
       state.dbReady = ctx.store.ready;
       state.dbError = ctx.store.error;
       schedule();
