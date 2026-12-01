@@ -12,7 +12,7 @@ Claude planifie les blocs d'étude et les **replanifie** selon l'avancement rée
 Hors portée :
 
 - Les examens de pratique (restent dans LearnHarness). Ici, un examen n'est qu'une date et une liste de chapitres.
-- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d’inspiration (§3.5, généralisé à toute source).
+- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d’inspiration (§3.6, généralisé à toute source).
 
 ## 2. Vue d'ensemble
 
@@ -103,7 +103,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 - Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
 - **Dernière pratique** : chaque objectif affiche depuis quand il n'a pas été travaillé (« hier », « il y a 5 j », « jamais »), et chaque chapitre affiche sa pratique la plus récente. Au-delà de 14 jours, la date passe en ambre pour signaler un sujet qui risque d'être oublié **[HYPOTHÈSE : seuil]**.
 - Source de la date : la fin du dernier bloc d'étude marqué complété, partiel ou dépassé dont la balise vise l'objectif. Une pratique faite ailleurs (ex. LearnHarness) compte seulement si Tristan la mentionne en revue **[HYPOTHÈSE]**.
-- Un seul bouton « + Connaissances » : on y importe un PDF ou du texte, Claude le découpe en chapitres et en tire les objectifs (§3.5).
+- Un seul bouton « + Connaissances » : on y importe un PDF ou du texte, Claude le découpe en chapitres et en tire les objectifs (§3.6).
 - « + Échéance » ajoute une échéance de n'importe quel type : type, titre, date, puis chapitres couverts (examen) ou effort estimé (remise).
 
 ### 3.3 Revue avec Claude (dans Claude, pas dans l'artifact)
@@ -126,7 +126,25 @@ Fonctionnement technique :
 - Le rendu est du Markdown standard (texte, listes, tableau du diff) et l'accord se donne par une carte de décision du thread ou par une réponse écrite. La maquette montre ce rendu réel.
 - Heure et fréquence de la tâche : à choisir (voir §9).
 
-### 3.4 Navigation
+### 3.4 Échéances
+
+![Échéances](captures/echeances.png)
+
+- Toutes les échéances de tous les cours, en ordre chronologique, groupées par période (cette semaine, semaine prochaine, fin de session). Les passées sont masquées par défaut.
+- Filtres par type (examen, remise TP, projet, labo) et par cours.
+- Chaque ligne : date, type (couleur), titre, cours, préparation (objectifs maîtrisés pour un examen, heures faites sur l'effort estimé pour une remise) et un indicateur calculé :
+
+  | Indicateur | Règle **[HYPOTHÈSE : seuils]** |
+  |---|---|
+  | En bonne voie | travail planifié ≥ travail restant |
+  | Serré | planifié couvre 75 à 100 % du restant |
+  | À risque | planifié < 75 % du restant, à moins de 7 jours |
+  | À planifier | aucun bloc planifié encore |
+
+- Clic sur une ligne : panneau de droite avec la préparation détaillée, les chapitres couverts, les blocs prévus, et les liens « Voir la semaine » et « Ouvrir le cours ».
+- « + Échéance » : type, cours, titre, date et heure, puis chapitres couverts (examen) ou effort estimé (remise). L'échéance est écrite dans l'agenda et dans la base.
+
+### 3.5 Navigation
 
 ```mermaid
 flowchart LR
@@ -152,7 +170,7 @@ flowchart LR
 
 Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, état d'un bloc d'étude) ; la **planification** (placer, déplacer, retirer des blocs) passe uniquement par la revue avec Claude, qui part des états déjà saisis. Aucun bouton « déplacer un bloc » dans la page en V1.
 
-### 3.5 Flow « Ajouter des connaissances »
+### 3.6 Flow « Ajouter des connaissances »
 
 ![Ajout de connaissances](captures/connaissances.png)
 
@@ -257,7 +275,7 @@ Claude **propose** toujours le diff avant de l'appliquer.
 | Afficher la semaine | `mcp.watchTool("Google Calendar","list_events",{calendarId, startTime, endTime})` | Cache rejoué puis rafraîchi ; `list_events` filtre par agenda et par texte (`fullText`). |
 | Marquer l'état d'un bloc | `mcp.callTool("Google Calendar","update_event",{calendarId, eventId, description})` | Réécrit seulement la ligne `[sd]` de la description ; l'heure de fin planifiée ne change pas. |
 | Cours / objectifs | `db` (+ `user`) | Documents partagés, lus et écrits par Claude via `ArtifactData`. |
-| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de connaissances (§3.5). |
+| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de connaissances (§3.6). |
 | Revue récurrente | tâche planifiée Claude | Hors artifact : conversation planifiée chaque jour ou aux deux jours. |
 
 Contraintes à retenir :
