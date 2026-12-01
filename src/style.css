@@ -346,3 +346,8 @@ h1, h2, h3, h4, h6, p { margin: 0; }
   .chap-h .bar { width: 90px; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* Modifier un événement */
+.row.wrap { flex-wrap: wrap; }
+.pop .btn .ic, .drawer .btn .ic { width: 14px; height: 14px; }
+.drawer .check .box { margin-top: 3px; flex: none; }
