@@ -3,7 +3,10 @@ import { h, icon, toast } from "./ui.js";
 import { addDays, startOfWeek } from "./dates.js";
 import { Agenda, estRefus } from "./agenda.js";
 import { Store } from "./store.js";
-import { renderSemaine, renderPanel, renderPopover } from "./views/semaine.js";
+import { renderSemaine, renderPanel, renderPopover, renderPlacementPanel, dureePlacement } from "./views/semaine.js";
+import { renderProjets, renderProjet, renderTachePanel, renderProjetForm, renderTacheForm } from "./views/projets.js";
+import { renderEstimations, renderEstimationPanel } from "./views/estimations.js";
+import { COLLECTIONS } from "./store.js";
 import { renderApercu, renderCours } from "./views/cours.js";
 import { renderEcheances, renderEcheancePanel } from "./views/echeances.js";
 import { renderCoursForm, renderEcheanceForm } from "./views/forms.js";
@@ -17,6 +20,7 @@ document.documentElement.lang ||= "fr"; // césure française des titres de bloc
 const state = {
   now: new Date(),
   cours: [], chapitres: [], objectifs: [], echeances: [], sources: [], seances: [],
+  projets: [], tags: [], taches: [], ecarts: [],
   dbReady: false, dbError: null,
   weekEvents: [], horizonEvents: [], weekCurrentEvents: [],
   agendaLoading: true, agendaError: null, agendaStoredAt: null, agendaRevalidating: false,
@@ -89,19 +93,47 @@ const ctx = {
       toast(messageErreur(e), "bad");
     }
   },
+  openProjetForm(id, prefill, focus) {
+    if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad");
+    this.drawer = "projet"; this.editId = id || null; this.prefill = prefill || null; this.form = null; this.confirm = false; schedule();
+    if (focus) setTimeout(() => document.getElementById(focus)?.focus(), 30);
+  },
+  openTacheForm(projetId, tacheId, focus) {
+    if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad");
+    this.drawer = "tache"; this.drawerProjet = projetId; this.editId = tacheId || null; this.form = null; this.confirm = false;
+    this.prefill = focus === "ft-resp-nom" ? { responsable: "__autre" } : null;
+    schedule();
+    if (focus) setTimeout(() => document.getElementById(focus)?.focus(), 30);
+  },
+  /** Mode placement : la semaine affiche un bloc fantôme qui suit la souris ; un clic le pose. */
+  planifierBloc(tacheId) {
+    const t = state.taches.find((x) => x.id === tacheId);
+    if (!t) return;
+    if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad");
+    this.placement = { tacheId, minutes: dureePlacement(this, t), sous: new Set(), survol: null, saving: false };
+    this.selection = null;
+    this.popover = null;
+    this.go("semaine");
+  },
+  annulerPlacement() { this.placement = null; schedule(); },
   openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
-  closeDrawer() { this.drawer = null; this.nouveau = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
+  closeDrawer() { this.drawer = null; this.prefill = null; this.nouveau = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
 };
 
 /* ------------------------------------------------------------ routes (#semaine, #cours, #c-MAT-1900, #echeances) */
 
 function route() {
   const hash = location.hash.slice(1);
+  const avant = ctx.route.page;
   if (hash.startsWith("c-")) ctx.route = { page: "cours1", sigle: hash.slice(2) };
+  else if (hash.startsWith("p-")) ctx.route = { page: "projet", id: decodeURIComponent(hash.slice(2)) };
+  else if (hash === "projets") ctx.route = { page: "projets" };
+  else if (hash === "estimations") ctx.route = { page: "estimations" };
   else if (hash === "cours") ctx.route = { page: "cours" };
   else if (hash === "echeances") ctx.route = { page: "echeances" };
   else ctx.route = { page: "semaine" };
-  if (ctx.route.page !== "semaine") ctx.popover = null;
+  if (ctx.route.page !== "semaine") { ctx.popover = null; ctx.placement = null; }
+  if (ctx.route.page === "estimations" && avant !== "estimations") ctx.selection = null;
   schedule();
   document.querySelector(".content")?.scrollTo?.(0, 0);
 }
@@ -130,7 +162,9 @@ function sidebar() {
     h("nav", { class: "nav", "aria-label": "Navigation" },
       lien("semaine", "semaine", "Semaine", p === "semaine"),
       lien("cours", "cours", "Cours et objectifs", p === "cours"),
-      lien("echeances", "echeances", "Échéances", p === "echeances")),
+      lien("echeances", "echeances", "Échéances", p === "echeances"),
+      lien("projets", "projets", "Projets", p === "projets" || p === "projet"),
+      lien("estimations", "estimations", "Estimations", p === "estimations")),
     h("div", { class: "side-courses" },
       h("h6", null, session ? `Session ${session}` : "Cours"),
       ...[...state.cours].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || a.id.localeCompare(b.id)).map((c) =>
@@ -150,9 +184,12 @@ function render() {
 
   const p = ctx.route.page;
   let main, panel = null;
-  if (p === "semaine") { main = renderSemaine(ctx); panel = renderPanel(ctx); }
+  if (p === "semaine") { main = renderSemaine(ctx); panel = ctx.placement ? renderPlacementPanel(ctx) || renderPanel(ctx) : renderPanel(ctx); }
   else if (p === "cours") main = renderApercu(ctx);
   else if (p === "cours1") main = renderCours(ctx, ctx.route.sigle);
+  else if (p === "projets") main = renderProjets(ctx);
+  else if (p === "projet") { main = renderProjet(ctx, ctx.route.id); panel = renderTachePanel(ctx); }
+  else if (p === "estimations") { main = renderEstimations(ctx); panel = renderEstimationPanel(ctx); }
   else { main = renderEcheances(ctx); panel = renderEcheancePanel(ctx); }
 
   const app = h("div", { class: `app ${panel ? "" : "no-panel"}` }, sidebar(), main, panel);
@@ -162,6 +199,8 @@ function render() {
   else if (ctx.drawer === "echeance") layers.push(renderEcheanceForm(ctx));
   else if (ctx.drawer === "evenement") layers.push(renderEvenementForm(ctx));
   else if (ctx.drawer === "connaissances") layers.push(renderConnaissances(ctx));
+  else if (ctx.drawer === "projet") layers.push(renderProjetForm(ctx));
+  else if (ctx.drawer === "tache") layers.push(renderTacheForm(ctx));
   root.replaceChildren(app, ...layers.filter(Boolean));
 
   const sc = document.getElementById("cal-scroll");
@@ -198,6 +237,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (ctx.popover) ctx.closePopover();
   else if (ctx.drawer) ctx.closeDrawer();
+  else if (ctx.placement) ctx.annulerPlacement();
 });
 document.addEventListener("mousedown", (e) => {
   if (!ctx.popover) return;
@@ -280,7 +320,7 @@ async function boot() {
   if (user) user.me().then((m) => { ctx.userName = m?.name || ""; schedule(); }).catch(() => {});
   if (db) {
     ctx.store = new Store(db, () => {
-      for (const k of ["cours", "chapitres", "objectifs", "echeances", "sources", "seances"]) state[k] = ctx.store.data[k];
+      for (const k of COLLECTIONS) state[k] = ctx.store.data[k];
       state.dbReady = ctx.store.ready;
       state.dbError = ctx.store.error;
       schedule();

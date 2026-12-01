@@ -22,6 +22,10 @@
     { id: "e15", summary: "Ch. 3 Récursivité", start: D("12-06", "14:00"), end: D("12-06", "15:30"), d: tag("type=etude cours=IFT-1004 obj=IFT-1004/c3/o1") },
     { id: "e16", summary: "TP2 — Lecture", start: D("11-28", "13:00"), end: D("11-28", "15:15"), d: tag("type=tp cours=IFT-1004 echeance=IFT-1004/tp2 statut=complet") },
     { id: "e18", summary: "Examen bidon", start: D("12-03", "18:00"), end: D("12-03", "19:00"), d: tag("type=examen cours=IFT-1004") },
+    { id: "t1", summary: "Lexer", start: D("12-03", "19:00"), end: D("12-03", "20:00"), d: tag("type=tp cours=IFT-1004 projet=tp2 tache=lexer statut=planifie") },
+    { id: "t2", summary: "Parseur récursif", start: D("12-05", "13:00"), end: D("12-05", "15:30"), d: tag("type=tp cours=IFT-1004 projet=tp2 tache=parseur statut=planifie") },
+    { id: "t3", summary: "Boîtes", start: D("12-05", "17:00"), end: D("12-05", "19:00"), d: tag("type=tp tag=perso projet=demenagement tache=boites statut=planifie") },
+    { id: "t4", summary: "Montage", start: D("12-04", "17:00"), end: D("12-04", "19:00"), d: tag("type=tp cours=GEL-2001 projet=ampli tache=montage statut=planifie") },
     { id: "e17", summary: "Rendez-vous dentiste", start: D("12-05", "15:00"), end: D("12-05", "16:00"), d: "" },
   ];
   const toG = (e) => ({
@@ -138,6 +142,42 @@
   seed["seances/e3"] = { cours: "MAT-1900", obj: ["MAT-1900__c4__o9"], echeance: "MAT-1900__partiel-2", statut: "partiel", date: "2026-12-01T01:00:00.000Z", minutes: 60, note: "correct", commentaire: null, titre: "Ch. 4 Laplace" };
   seed["seances/old1"] = { cours: "MAT-1900", obj: ["MAT-1900__c4__o1", "MAT-1900__c4__o2", "MAT-1900__c5__o1"], statut: "complet", date: "2026-11-13T01:00:00.000Z", minutes: 90, note: "facile", titre: "Révision Laplace" };
   seed["seances/old2"] = { cours: "MAT-1900", obj: ["MAT-1900__c5__o3"], statut: "complet", date: "2026-11-30T01:00:00.000Z", minutes: 60, note: "difficile", titre: "Coefficients de Fourier" };
+  // Projets et tâches (§10).
+  seed["tags/perso"] = { nom: "Perso" };
+  seed["tags/maison"] = { nom: "Maison" };
+  seed["projets/tp2"] = { titre: "TP2 — Parseur JSON", cours: "IFT-1004", echeance: "2026-12-06", membres: ["Julie", "Marc"], statut: "actif", ordre: 0 };
+  seed["projets/ampli"] = { titre: "Projet — Amplificateur audio", cours: "GEL-2001", echeance: "2026-12-11", membres: ["Sam"], statut: "actif", ordre: 1 };
+  seed["projets/demenagement"] = { titre: "Déménagement", tag: "perso", echeance: "2026-12-31", membres: ["Léa"], statut: "actif", ordre: 2 };
+  seed["projets/portfolio"] = { titre: "Portfolio web", tag: "perso", membres: [], statut: "actif", ordre: 3 };
+  seed["projets/tp1"] = { titre: "TP1 — Calculatrice", cours: "IFT-1004", echeance: "2026-10-20", membres: [], statut: "termine", ordre: 4 };
+  const tache = (projet, id, titre, o) => { seed[`taches/${projet}__${id}`] = { projet, titre, responsable: "moi", estimeMin: 60, statut: "afaire", sousTaches: [], dependances: [], ...o }; };
+  tache("tp2", "enonce", "Lire l'énoncé et le barème", { estimeMin: 30, horsBlocsMin: 25, statut: "terminee", ordre: 0 });
+  tache("tp2", "grammaire", "Grammaire JSON (BNF)", { responsable: "Julie", horsBlocsMin: 90, statut: "terminee", ordre: 1 });
+  tache("tp2", "lexer", "Lexer", { estimeMin: 120, statut: "encours", dependances: ["tp2__grammaire"], sousTaches: [{ texte: "Jetons de base", fait: true }, { texte: "Chaînes et échappements", fait: true }, { texte: "Nombres (exposants, négatifs)", fait: false }], ordre: 2 });
+  tache("tp2", "cas", "Cas de test fournis", { responsable: "Marc", ordre: 3 });
+  tache("tp2", "parseur", "Parseur récursif", { estimeMin: 150, dependances: ["tp2__lexer"], ordre: 4 });
+  tache("tp2", "tests", "Tests unitaires", { estimeMin: 90, dependances: ["tp2__cas"], ordre: 5 });
+  tache("tp2", "rapport", "Rapport", { responsable: "Julie", dependances: ["tp2__parseur", "tp2__tests"], ordre: 6 });
+  tache("ampli", "schema", "Schéma et calculs", { estimeMin: 180, statut: "terminee", horsBlocsMin: 200, ordre: 0 });
+  tache("ampli", "montage", "Montage", { estimeMin: 240, dependances: ["ampli__schema"], ordre: 1 });
+  tache("ampli", "mesures", "Mesures", { estimeMin: 120, responsable: "Sam", dependances: ["ampli__montage"], ordre: 2 });
+  tache("demenagement", "boites", "Boîtes", { estimeMin: 180, ordre: 0 });
+  tache("demenagement", "camion", "Réserver le camion", { estimeMin: 30, statut: "terminee", ordre: 1 });
+  tache("demenagement", "adresse", "Changement d'adresse", { estimeMin: 45, responsable: "Léa", dependances: ["demenagement__boites"], ordre: 2 });
+  tache("portfolio", "maquette", "Maquette", { estimeMin: 120, statut: "terminee", ordre: 0 });
+  tache("portfolio", "pages", "Pages", { estimeMin: 300, ordre: 1 });
+  tache("tp1", "tout", "Tout le TP", { estimeMin: 300, statut: "terminee", ordre: 0 });
+  seed["ecarts/MAT-1900"] = { manuel: 18 };
+  // Blocs terminés pour l'écart prévu / réel (prévu → réel).
+  const hist = (cat, titres) => titres.forEach(([titre, prevu, reel], i) => {
+    seed[`seances/h-${cat}-${i}`] = { ...(cat.startsWith("tag:") ? { tag: cat.slice(4) } : { cours: cat }), obj: [], statut: reel > prevu ? "depasse" : "complet", minutes: reel, prevuMin: prevu, note: null, titre,
+      date: new Date(Date.parse("2026-11-30T20:00:00-05:00") - i * 2 * 86400000).toISOString() };
+  });
+  hist("IFT-1004", [["Ch. 3 Récursivité", 90, 120], ["Labo 5 — prépa", 60, 60], ["TP1 — Débogage", 120, 165], ["TP1 — Interface", 90, 105], ["Ch. 2 Listes", 60, 75], ["TP1 — Tests", 60, 70], ["Ch. 1 Bases", 60, 60]]);
+  hist("GEL-2001", [["Bode", 60, 60], ["Thévenin", 90, 95], ["Montage", 120, 125], ["Prélab", 60, 63]]);
+  hist("tag:perso", [["Boîtes cuisine", 60, 55], ["Portfolio — maquette", 120, 105], ["Tri des livres", 60, 55], ["Pages", 90, 85], ["Ménage", 60, 55]]);
+  hist("tag:maison", [["Peinture", 120, 150], ["Étagère", 60, 70]]);
+  seed["seances/t-lexer-1"] = { cours: "IFT-1004", obj: [], statut: "depasse", minutes: 75, prevuMin: 60, titre: "Lexer", tache: "tp2__lexer", projet: "tp2", date: "2026-12-01T01:15:00.000Z" };
   for (const [p, d] of Object.entries(seed)) docs.set(p, d);
 
   /* ---------------- sample (réponses fixes) */

@@ -1,6 +1,6 @@
 # Dashboard scolaire — document de conception
 
-> Statut : v1 (1er décembre 2026), méthode de révision ajoutée (§5.3), projets et tâches en conception (§10). Conception validée par Tristan ; la V1 est construite dans `src/`.
+> Statut : v1 (1er décembre 2026), méthode de révision ajoutée (§5.3), projets et tâches construits (§10). Conception validée par Tristan ; la V1 est construite dans `src/`.
 > Les points marqués **[HYPOTHÈSE]** sont des choix par défaut qui n'ont pas été confirmés.
 
 ## 1. But
@@ -215,8 +215,10 @@ Séries de Fourier : coefficients, Parseval.
 | `obj` | ids d'objectifs visés (blocs d'étude) | non |
 | `echeance` | id de l'échéance préparée, ex. `MAT-1900/partiel2` | non |
 | `statut` | `planifie`, `complet`, `partiel`, `depasse`, `manque` | blocs seulement |
-| `fin` | heure de fin réelle, ex. `fin=19:30` (partiel, dépassé) | non |
+| `fin` | heure de fin réelle, ex. `fin=19:30` (partiel, dépassé, ou complété plus tôt que prévu) | non |
 | `note` | note de la séance : `rate`, `difficile`, `correct`, `facile` (blocs d'étude marqués) | non |
+| `projet`, `tache` | bloc de tâche (`type=tp`) : id du projet et partie locale de l'id de la tâche (`projet=tp2 tache=lexer` → document `taches/tp2__lexer`) | non |
+| `tag` | id du tag, pour un bloc de tâche d'un projet sans cours (`cours` est alors absent) | non |
 
 Règles :
 
@@ -362,7 +364,7 @@ Pas d'étape de build : `src/` est publié tel quel (page + fichiers `style.css`
 - Les séances de cours magistral doivent-elles apparaître dans la vue semaine (actuellement non) ?
 - Les cours, sigles et événements des maquettes sont des **exemples** : quelle est la vraie liste de cours de la session ?
 
-## 10. Projets et tâches (conception, pas encore construit)
+## 10. Projets et tâches
 
 Maquettes validées par Tristan le 1er décembre 2026 : [`projets`](maquettes/projets.html), [`projet`](maquettes/projet.html), [`planifier`](maquettes/planifier.html), [`estimations`](maquettes/estimations.html) (captures dans [`captures/projets/`](captures/projets/)).
 Principe : simple et convivial ; tout se fait à la main, Claude a les mêmes outils.
@@ -415,12 +417,19 @@ projets/{id}          { titre, cours? | tag?, echeance?: "AAAA-MM-JJ", membres: 
 tags/{id}             { nom }
 taches/{projet__id}   { projet, titre, responsable: "moi" | nom, estimeMin, statut: afaire|encours|terminee,
                         sousTaches: [{ texte, fait }], dependances: [ids de tâches], ordre }
-seances/{eventId}     (existant) + tache?, projet?, prevuMin — sert aussi au calcul de l'écart
-ecarts/{categorie}    { manuel?: nombre }  // seule la valeur manuelle est stockée ; le calcul se refait
+seances/{eventId}     (existant) + prevuMin, tache?, projet?, tag? — sert aussi au calcul de l'écart
+ecarts/{categorie}    { manuel?: nombre en % }  // seule la valeur manuelle est stockée ; le calcul se refait
 ```
 
-- « En attente » se déduit des dépendances (pas stocké).
-- Réel d'une tâche = somme des minutes de ses séances.
+Construit tel quel (1er décembre 2026), avec ces précisions :
+
+- Ids : projet = titre en slug (`tp2-parseur-json`), tâche = `{projet}__{slug}`, tag = nom en slug. Catégorie d'écart = sigle du cours, ou `tag__{id}` pour un tag. `manuel: 25` veut dire +25 %.
+- `taches` a aussi `horsBlocsMin?` : temps fait sans bloc dans l'agenda (ex. le travail de Julie), saisi dans le tiroir de la tâche.
+- « En attente » se déduit des dépendances (pas stocké). « En cours » s'affiche aussi dès qu'il y a du réel ou une sous-tâche cochée.
+- Réel d'une tâche = minutes de ses séances + `horsBlocsMin`. Restant = estimé − réel (jamais sous 0).
+- Écart : seuls les blocs **complétés** ou **dépassés** avec `prevuMin` comptent ; un bloc partiel (arrêté avant la fin) n'est pas un signal de vitesse. Le popover permet maintenant d'indiquer « Fini à » plus tôt sur un bloc complété, ce qui donne les écarts négatifs. Les séances enregistrées avant cette version n'ont pas `prevuMin` et ne comptent pas.
+- Placer un bloc crée un événement `[sd] type=tp statut=planifie projet=… tache=…` (+ `cours=` ou `tag=`) ; les sous-tâches visées vont dans la note de l'événement.
+- Claude fait les mêmes opérations avec `ArtifactData` (collections ci-dessus) et le connecteur Google Calendar (balise ci-dessus).
 
 ### 10.6 Questions ouvertes
 

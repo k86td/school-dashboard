@@ -34,6 +34,10 @@ export function normalizeEvent(raw) {
     fin,
     objIds: tag ? expandObj(tag.obj).map(objDocId) : [],
     echeance: tag?.echeance ? objDocId(tag.echeance) : "",
+    // Bloc de tâche : [sd] type=tp projet=tp2 tache=lexer (cours=… ou tag=…)
+    projet: tag?.projet || "",
+    tache: tag?.projet && tag?.tache ? `${tag.projet}__${tag.tache}` : "",
+    tagCat: tag?.tag || "",
   };
 }
 
