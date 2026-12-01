@@ -278,9 +278,16 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .claude-note { font-size: 14px; line-height: 1.6; }
 .spark { color: var(--accent); margin-right: 6px; }
 .ksec { border: 1px solid var(--border-soft); border-radius: 12px; overflow: hidden; background: var(--surface); }
-.ksec > header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface-2); flex-wrap: wrap; }
-.ksec > header .serif { font-size: 16px; }
-.grid-new { display: grid; grid-template-columns: 70px 1fr; gap: 8px; padding: 10px 14px 0; }
+.dbody > * { flex-shrink: 0; }
+.ksec > header { display: flex; align-items: center; gap: 8px 14px; padding: 10px 14px; background: var(--surface-2); flex-wrap: wrap; }
+.ktitle { flex: 1 1 260px; min-width: 0; font-size: 16px; }
+.knew { display: flex; align-items: center; gap: 6px; }
+.knew .serif { font-size: 16px; }
+.input.knum { width: 60px; flex: none; }
+.input.ktit { flex: 1; width: auto; min-width: 0; font-size: 15px; }
+.kmeta { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
+.ksel { max-width: 200px; }
+.kempty { padding: 10px 14px; }
 .kobj { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-top: 1px solid var(--border-soft); }
 .kobj:first-of-type { border-top: 0; }
 .kobj input[type=checkbox] { accent-color: var(--accent); }

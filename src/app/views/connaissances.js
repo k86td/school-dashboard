@@ -82,7 +82,7 @@ Chapitres existants (clé, numéro, titre) : ${JSON.stringify(cc.chapitres)}
 Document : « ${f.titre} », ${f.pages.length} pages. Voici le début de chaque page :
 ${tetes.slice(0, 180000)}
 
-Repère les chapitres couverts par ce document et les pages de chacun. Rattache une section à un chapitre existant quand c'est la suite ou le même sujet (donne sa clé), sinon propose un nouveau chapitre (cle null, avec un numéro qui suit les existants).
+Repère les chapitres couverts par ce document et les pages de chacun. Rattache une section à un chapitre existant quand c'est la suite ou le même sujet (donne sa clé), sinon propose un nouveau chapitre (cle null). Garde le numéro de chapitre du document s'il en a un ; sinon prends un numéro qui suit les existants. Ignore les parties qui ne sont pas de la matière (révision, annexes, réponses, index).
 Réponds seulement avec ce JSON :
 {"resume":"une phrase pour l'étudiant","sections":[{"cle":"c6"|null,"num":7,"titre":"Transformée de Fourier","pageDebut":112,"pageFin":138}]}`;
   const out = await sample.json(prompt, { modelTier: "default" });
@@ -117,7 +117,7 @@ ${texte}
 
 Réponds seulement avec ce JSON : {"objectifs":[{"texte":"…","poids":2,"doublon":false}]}`;
   const out = await ctx.sample.json(prompt, { modelTier: "default" });
-  return normObjectifs(out?.objectifs);
+  return normObjectifs(Array.isArray(out) ? out : out?.objectifs);
 }
 
 async function decouperTexte(ctx, f) {
@@ -131,7 +131,7 @@ ${REGLES_OBJECTIFS}
 Texte collé :
 ${f.texte.slice(0, 150000)}
 
-Repère les chapitres couverts. Rattache une section à un chapitre existant quand c'est le même sujet (donne sa clé), sinon propose un nouveau chapitre (cle null, numéro qui suit les existants). Propose les objectifs de chaque section.
+Repère les chapitres couverts. Rattache une section à un chapitre existant quand c'est le même sujet (donne sa clé), sinon propose un nouveau chapitre (cle null). Garde le numéro de chapitre du texte s'il en a un ; sinon prends un numéro qui suit les existants. Propose les objectifs de chaque section.
 Réponds seulement avec ce JSON :
 {"resume":"une phrase pour l'étudiant","sections":[{"cle":"c6"|null,"num":7,"titre":"…","objectifs":[{"texte":"…","poids":2,"doublon":false}]}]}`;
   const out = await ctx.sample.json(prompt, { modelTier: "default" });
@@ -291,16 +291,19 @@ function etapeObjectifs(ctx, f, steps) {
     f.resume ? h("p", { class: "claude-note" }, h("span", { class: "spark", "aria-hidden": "true" }, "✻"), f.resume) : null,
     ...f.sections.map((s, si) => h("section", { class: "ksec" },
       h("header", null,
-        h("span", { class: "serif" }, s.cle ? `${chapLabel(existants, s.cle)}` : `Ch. ${s.num ?? "?"} — ${s.titre}`),
-        h("span", { class: "spacer" }),
-        h("span", { class: s.cle ? "muted small" : "chip accent small" }, s.cle ? "existant" : "nouveau"),
-        s.pageDebut ? h("span", { class: "muted small" }, `p. ${s.pageDebut} à ${s.pageFin}`) : null,
-        h("select", { class: "input mini", "aria-label": "Changer le rattachement", id: `kn-sec-${si}`, onchange: (e) => { s.cle = e.target.value || null; ctx.rerender(); } },
-          h("option", { value: "", selected: !s.cle }, "Nouveau chapitre"),
-          ...existants.map((c) => { const k = c.id.split("__")[1]; return h("option", { value: k, selected: s.cle === k }, `Ch. ${c.num ?? ""} ${c.titre}`); }))),
-      !s.cle ? h("div", { class: "grid-new" },
-        h("input", { class: "input mini", type: "number", min: "0", "aria-label": "Numéro du chapitre", id: `kn-num-${si}`, value: s.num ?? "", oninput: (e) => (s.num = Number(e.target.value) || null) }),
-        h("input", { class: "input mini", "aria-label": "Titre du chapitre", id: `kn-tit-${si}`, value: s.titre, oninput: (e) => (s.titre = e.target.value) })) : null,
+        s.cle
+          ? h("span", { class: "serif ktitle" }, chapLabel(existants, s.cle))
+          : h("div", { class: "ktitle knew" },
+              h("span", { class: "serif" }, "Ch."),
+              h("input", { class: "input mini knum", type: "number", min: "0", "aria-label": "Numéro du chapitre", id: `kn-num-${si}`, value: s.num ?? "", oninput: (e) => (s.num = Number(e.target.value) || null) }),
+              h("input", { class: "input mini serif ktit", "aria-label": "Titre du chapitre", id: `kn-tit-${si}`, value: s.titre, oninput: (e) => (s.titre = e.target.value) })),
+        h("div", { class: "kmeta" },
+          h("span", { class: s.cle ? "muted small" : "chip accent small" }, s.cle ? "existant" : "nouveau"),
+          s.pageDebut ? h("span", { class: "muted small nowrap" }, `p. ${s.pageDebut} à ${s.pageFin}`) : null,
+          h("select", { class: "input mini ksel", "aria-label": "Rattacher à", title: "Rattacher à un chapitre existant", id: `kn-sec-${si}`, onchange: (e) => { s.cle = e.target.value || null; ctx.rerender(); } },
+            h("option", { value: "", selected: !s.cle }, "Nouveau chapitre"),
+            ...existants.map((c) => { const k = c.id.split("__")[1]; return h("option", { value: k, selected: s.cle === k }, `Ch. ${c.num ?? ""} ${c.titre}`); })))),
+      s.objectifs.some((o) => !o.retire) ? null : h("div", { class: "muted small kempty" }, "Aucun objectif proposé pour ce chapitre."),
       ...s.objectifs.map((o, oi) => o.retire ? null : h("div", { class: `kobj ${o.garder ? "" : "off"}` },
         h("input", { type: "checkbox", id: `kn-o-${si}-${oi}`, checked: o.garder, "aria-label": "Garder cet objectif", onchange: (e) => { o.garder = e.target.checked; ctx.rerender(); } }),
         h("input", { class: "input bare", value: o.texte, "aria-label": "Texte de l'objectif", id: `kn-t-${si}-${oi}`, oninput: (e) => (o.texte = e.target.value) }),
