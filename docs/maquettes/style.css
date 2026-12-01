@@ -111,3 +111,4 @@ pre.raw{font:11.5px/1.55 var(--mono);color:var(--text-2);background:var(--bg-sid
 .opt.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
 .sw{display:inline-block;width:16px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .course.on{background:var(--surface-2);color:var(--text)}
+.ptitle{font:600 12px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;padding:0 4px}
