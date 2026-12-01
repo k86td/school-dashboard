@@ -6,10 +6,13 @@
 .chap .h .n{font:500 16px var(--serif);flex:1}
 .chap .h .bar{width:140px}
 .chap .body{border-top:1px solid var(--border-soft);padding:8px 16px 12px 16px}
-.row{display:grid;grid-template-columns:22px 1fr 120px 120px;gap:12px;align-items:center;padding:7px 0;font-size:13.5px;border-bottom:1px solid var(--border-soft)}
+.row{display:grid;grid-template-columns:22px 1fr 110px 130px 120px;gap:12px;align-items:center;padding:7px 0;font-size:13.5px;border-bottom:1px solid var(--border-soft)}
 .row:last-child{border:0}
 .st{font-size:11.5px;border-radius:6px;padding:2px 8px;justify-self:start}
 .st.ok{background:#2c3a2a;color:#a8d59a}.st.wip{background:var(--accent-soft);color:#f0a98a}.st.todo{background:var(--surface-2);color:var(--text-2)}
+.rh{font-size:11.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em}
+.ago{font-size:12.5px;color:var(--text-2)}.ago.old{color:var(--c-remise)}.ago.never{color:var(--text-3)}
+.last{font-size:12px;color:var(--text-3);width:150px;text-align:right}.last.old{color:var(--c-remise)}
 .exams{display:flex;gap:12px}
 .exam{flex:1;background:var(--surface);border:1px solid var(--border-soft);border-left:3px solid var(--c-exam);border-radius:10px;padding:12px 14px}
 .exam b{font:500 15px var(--serif)}
@@ -24,18 +27,19 @@
       <div class="exam"><div class="muted" style="font-size:12px">Examen partiel 2 · ven. 4 déc. · dans 3 jours</div><b>Ch. 4 à 6</b><div style="margin-top:8px"><div class="bar"><i style="width:61%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">19 objectifs sur 31 · 4 h 30 d'étude planifiées</div></div></div>
       <div class="exam"><div class="muted" style="font-size:12px">Examen final · 16 déc.</div><b>Tout le cours</b><div class="muted" style="font-size:12px">Blocs à placer après le partiel 2</div></div>
     </div>
-    <div class="chap"><div class="h"><span class="n">Ch. 4 — Transformée de Laplace</span><div class="bar"><i style="width:90%"></i></div><span class="muted" style="font-size:12px">9 / 10</span></div></div>
+    <div class="chap"><div class="h"><span class="n">Ch. 4 — Transformée de Laplace</span><span class="last old">pratiqué il y a 18 j</span><div class="bar"><i style="width:90%"></i></div><span class="muted" style="font-size:12px">9 / 10</span></div></div>
     <div class="chap">
-      <div class="h"><span class="n">Ch. 5 — Séries de Fourier</span><div class="bar"><i style="width:58%"></i></div><span class="muted" style="font-size:12px">7 / 12</span></div>
+      <div class="h"><span class="n">Ch. 5 — Séries de Fourier</span><span class="last">pratiqué hier</span><div class="bar"><i style="width:58%"></i></div><span class="muted" style="font-size:12px">7 / 12</span></div>
       <div class="body">
-        <div class="row"><span class="box ok"></span>Reconnaître une fonction périodique et sa période<span class="st ok">Maîtrisé</span><span class="muted">—</span></div>
-        <div class="row"><span class="box ok"></span>Exploiter la parité pour simplifier les coefficients<span class="st ok">Maîtrisé</span><span class="muted">—</span></div>
-        <div class="row"><span class="box half"></span>Calculer les coefficients d'une série de Fourier<span class="st wip">En cours</span><span class="muted">mar. 18 h 30</span></div>
-        <div class="row"><span class="box"></span>Appliquer le théorème de Parseval<span class="st todo">À faire</span><span class="muted">mar. 18 h 30</span></div>
-        <div class="row"><span class="box"></span>Forme complexe de la série<span class="st todo">À faire</span><span class="muted">mer. 10 h</span></div>
+        <div class="row rh"><span></span>Objectif<span>Statut</span><span>Dernière pratique</span><span>Prochain bloc</span></div>
+        <div class="row"><span class="box ok"></span>Reconnaître une fonction périodique et sa période<span class="st ok">Maîtrisé</span><span class="ago old">il y a 16 j</span><span class="muted">—</span></div>
+        <div class="row"><span class="box ok"></span>Exploiter la parité pour simplifier les coefficients<span class="st ok">Maîtrisé</span><span class="ago">il y a 5 j</span><span class="muted">—</span></div>
+        <div class="row"><span class="box half"></span>Calculer les coefficients d'une série de Fourier<span class="st wip">En cours</span><span class="ago">hier</span><span class="muted">mar. 18 h 30</span></div>
+        <div class="row"><span class="box"></span>Appliquer le théorème de Parseval<span class="st todo">À faire</span><span class="ago never">jamais</span><span class="muted">mar. 18 h 30</span></div>
+        <div class="row"><span class="box"></span>Forme complexe de la série<span class="st todo">À faire</span><span class="ago never">jamais</span><span class="muted">mer. 10 h</span></div>
       </div>
     </div>
-    <div class="chap"><div class="h"><span class="n">Ch. 6 — Équations aux dérivées partielles</span><div class="bar"><i style="width:33%"></i></div><span class="muted" style="font-size:12px">3 / 9</span></div></div>
+    <div class="chap"><div class="h"><span class="n">Ch. 6 — Équations aux dérivées partielles</span><span class="last">pratiqué il y a 3 j</span><div class="bar"><i style="width:33%"></i></div><span class="muted" style="font-size:12px">3 / 9</span></div></div>
   </div>
 </main>
 </div></body></html>

@@ -88,6 +88,8 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 - Une page par cours : examens (date + chapitres couverts + progression), puis chapitres dépliables.
 - Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
+- **Dernière pratique** : chaque objectif affiche depuis quand il n'a pas été travaillé (« hier », « il y a 5 j », « jamais »), et chaque chapitre affiche sa pratique la plus récente. Au-delà de 14 jours, la date passe en ambre pour signaler un sujet qui risque d'être oublié **[HYPOTHÈSE : seuil]**.
+- Source de la date : la fin du dernier bloc d'étude marqué complété, partiel ou dépassé dont la balise vise l'objectif. Une pratique faite ailleurs (ex. LearnHarness) compte seulement si Tristan la mentionne en revue **[HYPOTHÈSE]**.
 - Un seul bouton « + Chapitre » : le décorticage par Claude fait partie de l'ajout (§3.5), il n'y a plus de bouton séparé.
 - « + Examen » ajoute une date d'examen et ses chapitres couverts.
 
@@ -169,10 +171,11 @@ Règles :
 cours/{sigle}                 { nom, couleur, session }
 cours/{sigle}/examens/{id}    { titre, date, chapitres: ["c4","c5","c6"] }
 cours/{sigle}/chapitres/{c}   { titre, ordre }
-objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, maj }
+objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, maj }
 revues/{date}                 { resume, diff: [...], appliquee: bool }
 ```
 
+- `dernierePratique` est mise à jour quand un bloc est marqué (popover ou revue), pour éviter de relire tout l'historique de l'agenda.
 - Les documents sont écrits par Claude (via `ArtifactData`) et par la page (changement de statut d'un objectif).
 - Accès : seul Tristan utilise l'artifact ; règles par défaut (`write: owner`) **[HYPOTHÈSE]**.
 - Pas de données de seed codées dans la page : la base est remplie après publication.
