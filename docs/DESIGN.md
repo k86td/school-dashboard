@@ -111,8 +111,13 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 ![Revue quotidienne](captures/revue.png)
 
 La mise à jour se fait dans une **conversation récurrente** avec Claude, chaque jour ou aux deux jours
-(pas de check-in après chaque session). Claude résume ce qui était prévu, Tristan raconte ce qui s'est passé,
-Claude propose un **diff** (MAJ / AJOUT / DÉPLACE / RETIRE) puis l'applique à l'agenda et à la base après accord.
+(pas de check-in après chaque session). Déroulement :
+
+1. Claude résume les blocs **déjà marqués** dans le dashboard (complet, partiel, dépassé) sans les redemander.
+2. Il pose la question seulement pour les blocs non marqués, et demande les indisponibilités à venir.
+3. Il fait le point sur ce qui pèse : échéance la plus proche, objectifs restants, connaissances ajoutées depuis la dernière revue, sujets « À revoir ».
+4. Il propose un **diff** (MAJ / AJOUT / DÉPLACE / RETIRE) : blocs d'étude pour les examens, blocs TP/projet pour les remises, courts rappels pour les sujets « À revoir ».
+5. Il l'applique à l'agenda `SchoolDashboard` et à la base après accord.
 
 ### 3.4 Navigation
 
