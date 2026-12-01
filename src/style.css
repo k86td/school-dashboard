@@ -221,7 +221,7 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .ptop { display: flex; gap: 6px; align-items: center; padding: 0 14px; border-bottom: 1px solid var(--border-soft); min-height: 58px; }
 .tab { padding: 6px 11px; border-radius: 8px; font-size: 13.5px; color: var(--text-2); background: none; border: 1px solid transparent; }
 .tab.on { background: var(--surface-2); color: var(--text); border-color: var(--border); }
-.pbody { padding: 18px; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
+.pbody { padding: 18px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 16px; }
 .pbody h2 { font: 500 19px/1.3 var(--serif); }
 .kv { display: grid; grid-template-columns: 90px 1fr; gap: 6px 10px; font-size: 13px; margin: 0; }
 .kv dt { color: var(--text-3); }
