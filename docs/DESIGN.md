@@ -52,6 +52,8 @@ cartes `#262624`, accent terre cuite `#d97757`, titres en serif, corps en sans-s
 Les maquettes sont des pages HTML statiques dans [`docs/maquettes/`](maquettes/)
 (`python3 docs/maquettes/build.py` régénère les pages à partir des `*.src.html`).
 
+Mise en page : toutes les pages occupent toute la largeur disponible (pas de colonne centrée à largeur fixe), sauf la conversation de revue qui suit la mise en page de Claude.
+
 Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 | Type | Couleur |
