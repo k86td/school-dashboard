@@ -1,0 +1,43 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Revue</title><link rel="stylesheet" href="style.css">
+<style>
+.conv{flex:1;overflow:auto;padding:26px 0;display:flex;justify-content:center}
+.col{width:760px;display:flex;flex-direction:column;gap:22px}
+.diff{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;overflow:hidden}
+.diff .r{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border-soft);font-size:13.5px}
+.diff .r:last-child{border:0}
+.op{font:600 11px var(--mono);border-radius:5px;padding:2px 6px;text-align:center}
+.op.add{background:#2c3a2a;color:#a8d59a}.op.mv{background:#2a2840;color:#b8b2f5}.op.del{background:#3a2423;color:#f0948d}.op.upd{background:var(--accent-soft);color:#f0a98a}
+.foot{padding:12px 0 20px;display:flex;justify-content:center}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand" style="font-weight:500">Claude</div>
+  <nav class="nav">
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>Search</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3h8"/></svg>Projects</a>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="2"/><rect x="10" y="10" width="10" height="10" rx="2"/></svg>Artifacts</a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Scheduled</a>
+  </nav>
+  <h6>Pinned</h6>
+  <div class="course" style="color:var(--text)">Claude-School-Dashboard</div>
+  <div class="course" style="padding-left:24px">Revue d'étude quotidienne</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+<main class="main">
+  <div class="top"><h1>Revue d'étude · mardi 1 décembre</h1><span class="sub">tâche planifiée dans Claude · 21 h, chaque jour</span></div>
+  <div class="conv"><div class="col">
+    <div class="bubble-claude">Bonsoir Tristan. Depuis la revue d'hier, tu avais 3 blocs prévus. Le bloc <b>Ch. 5 Réponse en fréquence</b> (GEL-2001) est marqué fait. Comment se sont passés le TP2 et le bloc de ce soir sur les séries de Fourier ?</div>
+    <div class="bubble-user">TP2 fini plus tôt, j'ai coupé à 14 h 15. Fourier : j'ai fait les coefficients mais pas Parseval, j'ai arrêté à 19 h 30. Et jeudi soir je suis pas dispo.</div>
+    <div class="bubble-claude">Noté. Il reste 12 objectifs avant le partiel de vendredi, dont Parseval. Voici ce que je propose pour la suite de la semaine :</div>
+    <div class="diff">
+      <div class="r"><span class="op upd">MAJ</span><span>Mar. 18 h 30 – 19 h 30 · Ch. 5 Séries de Fourier → <b>terminé partiellement</b>, objectif « coefficients » maîtrisé</span><span class="mono muted">MAT-1900</span></div>
+      <div class="r"><span class="op add">AJOUT</span><span>Mer. 8 h – 9 h · Ch. 5 Parseval + forme complexe</span><span class="mono muted">MAT-1900</span></div>
+      <div class="r"><span class="op mv">DÉPLACE</span><span>Ch. 6 Diagrammes de Bode : jeu. 19 h → <b>sam. 13 h – 14 h</b></span><span class="mono muted">GEL-2001</span></div>
+      <div class="r"><span class="op upd">MAJ</span><span>TP2 — Parseur JSON : fin réelle 14 h 15, 45 min libérées</span><span class="mono muted">IFT-1004</span></div>
+      <div class="r"><span class="op del">RETIRE</span><span>Sam. 10 h – 12 h fusionné avec le bloc de 13 h</span><span class="mono muted">GEL-2001</span></div>
+    </div>
+    <div style="display:flex;gap:8px"><span class="btn primary">Appliquer au calendrier</span><span class="btn">Modifier</span></div>
+  </div></div>
+  <div class="foot"><div class="composer" style="width:760px">Répondre à Claude…<span class="spacer"></span><span class="mono">↵</span></div></div>
+</main>
+</div></body></html>
