@@ -1,6 +1,6 @@
 # Dashboard scolaire — document de conception
 
-> Statut : brouillon v0.1 (1er décembre 2026), à valider par Tristan.
+> Statut : v1 (1er décembre 2026). Conception validée par Tristan ; la V1 est construite dans `src/`.
 > Les points marqués **[HYPOTHÈSE]** sont des choix par défaut qui n'ont pas été confirmés.
 
 ## 1. But
@@ -223,16 +223,21 @@ Règles :
 
 ### 4.2 Base de l'artifact (`db`)
 
+Collections plates (une requête par collection, simple à lire pour Claude avec `ArtifactData`) :
+
 ```
-cours/{sigle}                 { nom, couleur, session }
-cours/{sigle}/echeances/{id}  { type: examen|tp|projet|labo, titre, date,
-                                chapitres?: ["c4","c5"], effortHeures? }
-cours/{sigle}/chapitres/{c}   { titre, ordre }
-objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, pages?, maj }
-sources/{id}                  { cours, type: pdf|texte, titre, assetId?, pages? }
+cours/{sigle}                 { nom, couleur, session, debutSession?, ordre }
+chapitres/{sigle__c5}         { cours, num, titre, ordre }
+objectifs/{sigle__c5__o3}     { cours, chapitre: "c5", texte, statut: afaire|encours|maitrise,
+                                poids, dernierePratique, source, pages?, maj }
+echeances/{sigle__id}         { cours, type: examen|tp|projet|labo, titre, date: "AAAA-MM-JJ",
+                                heure?, chapitres?: ["c4","c5"], effortHeures?, eventId? }
+sources/{id}                  { cours, type: pdf|texte, titre, assetId?, pages?, chapitres }
 revues/{date}                 { resume, diff: [...], appliquee: bool }
 ```
 
+- Les ids de balise s'écrivent avec `/` (`MAT-1900/c5/o3`), les ids de document avec `__` (`MAT-1900__c5__o3`), car `/` sépare les segments d'un chemin de la base.
+- Une échéance d'examen sans `chapitres` couvre tout le cours.
 - `dernierePratique` est mise à jour quand un bloc est marqué (popover ou revue), pour éviter de relire tout l'historique de l'agenda.
 - Les documents sont écrits par Claude (via `ArtifactData`) et par la page (changement de statut d'un objectif).
 - Accès : seul Tristan utilise l'artifact ; règles par défaut (`write: owner`) **[HYPOTHÈSE]**.
@@ -290,13 +295,16 @@ Contraintes à retenir :
 ## 7. Structure du dépôt (proposée)
 
 ```
-docs/            DESIGN.md, maquettes/, captures/
-src/index.html   page de l'artifact (HTML + CSS + JS, sans build)
-src/app/*.js     calendrier, parseur de balise, accès db/mcp
-tests/           tests du parseur de balise et de l'heuristique de placement
+docs/                DESIGN.md, maquettes/, captures/
+src/index.html       page de l'artifact
+src/style.css        styles
+src/app/*.js         modules ES : balise, dates, calculs, agenda (mcp), base (db)
+src/app/views/*.js   Semaine, Cours, Échéances, formulaires, Connaissances
+tests/               tests Node (balise, calculs, dates)
+dev/                 aperçu local avec données d'exemple (simulation de window.claude)
 ```
 
-Pas d'étape de build en V1 **[HYPOTHÈSE]** : un seul `index.html` plus des fichiers JS publiés tels quels.
+Pas d'étape de build : `src/` est publié tel quel (page + fichiers `style.css` et `app/**`).
 
 ## 8. Étapes proposées
 

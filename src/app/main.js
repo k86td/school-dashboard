@@ -1,0 +1,270 @@
+// Point d'entrée : capacités, état, navigation et rendu.
+import { h, icon, toast } from "./ui.js";
+import { addDays, startOfWeek } from "./dates.js";
+import { Agenda, estRefus } from "./agenda.js";
+import { Store } from "./store.js";
+import { renderSemaine, renderPanel, renderPopover } from "./views/semaine.js";
+import { renderApercu, renderCours } from "./views/cours.js";
+import { renderEcheances, renderEcheancePanel } from "./views/echeances.js";
+import { renderCoursForm, renderEcheanceForm } from "./views/forms.js";
+import { renderConnaissances, nouveauFlow } from "./views/connaissances.js";
+
+const root = document.getElementById("app");
+
+const state = {
+  now: new Date(),
+  cours: [], chapitres: [], objectifs: [], echeances: [], sources: [],
+  dbReady: false, dbError: null,
+  weekEvents: [], horizonEvents: [], weekCurrentEvents: [],
+  agendaLoading: true, agendaError: null, agendaStoredAt: null, agendaRevalidating: false,
+};
+
+const ctx = {
+  state,
+  route: { page: "semaine" },
+  semaine: startOfWeek(new Date()),
+  selection: null,
+  popover: null,
+  popForm: null,
+  panelTab: "details",
+  drawer: null,
+  drawerCours: null,
+  form: null,
+  flow: null,
+  saving: false,
+  agenda: null,
+  store: null,
+  sample: null,
+  assets: null,
+  userName: "",
+
+  rerender: () => schedule(),
+  go(hash, opts = {}) {
+    if (opts.selection !== undefined) this.selection = opts.selection;
+    if (opts.semaine) this.setSemaine(opts.semaine, true);
+    if (location.hash !== `#${hash}`) location.hash = hash;
+    else route();
+  },
+  setSemaine(d, silent) {
+    const lundi = startOfWeek(d);
+    if (+lundi === +this.semaine) return silent || schedule();
+    this.semaine = lundi;
+    this.popover = null;
+    watchWeek();
+    if (!silent) schedule();
+  },
+  select(id, openPop) {
+    this.selection = id;
+    this.panelTab = "details";
+    this.popover = openPop ? id : null;
+    this.popForm = null;
+    schedule();
+  },
+  openPopover(id) { this.popover = id; this.popForm = null; schedule(); },
+  closePopover() { this.popover = null; this.popForm = null; schedule(); },
+  setPanelTab(t) { this.panelTab = t; schedule(); },
+  refreshAgenda() { if (this.agenda) { state.agendaRevalidating = true; this.agenda.rafraichir(); schedule(); } else boot(); },
+  openCoursForm() { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "cours"; this.form = null; schedule(); },
+  openEcheanceForm(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "echeance"; this.drawerCours = sigle || null; this.form = null; schedule(); },
+  openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
+  closeDrawer() { this.drawer = null; this.form = null; this.flow = null; this.saving = false; schedule(); },
+};
+
+/* ------------------------------------------------------------ routes (#semaine, #cours, #c-MAT-1900, #echeances) */
+
+function route() {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith("c-")) ctx.route = { page: "cours1", sigle: hash.slice(2) };
+  else if (hash === "cours") ctx.route = { page: "cours" };
+  else if (hash === "echeances") ctx.route = { page: "echeances" };
+  else ctx.route = { page: "semaine" };
+  if (ctx.route.page !== "semaine") ctx.popover = null;
+  schedule();
+  document.querySelector(".content")?.scrollTo?.(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ------------------------------------------------------------ rendu */
+
+let pending = false;
+function schedule() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; render(); });
+}
+
+function sidebar() {
+  const p = ctx.route.page;
+  const lien = (hash, ic, label, on) => h("a", { href: `#${hash}`, class: on ? "on" : "", "aria-current": on ? "page" : null }, icon(ic), h("span", null, label));
+  const session = state.cours.find((c) => c.session)?.session;
+  return h("aside", { class: "side" },
+    h("div", { class: "brand" }, h("span", { class: "logo", "aria-hidden": "true" }, "S"), "Études"),
+    h("nav", { class: "nav", "aria-label": "Navigation" },
+      lien("semaine", "semaine", "Semaine", p === "semaine"),
+      lien("cours", "cours", "Cours et objectifs", p === "cours"),
+      lien("echeances", "echeances", "Échéances", p === "echeances")),
+    h("div", { class: "side-courses" },
+      h("h6", null, session ? `Session ${session}` : "Cours"),
+      ...[...state.cours].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || a.id.localeCompare(b.id)).map((c) =>
+        h("a", { href: `#c-${c.id}`, class: `course ${p === "cours1" && ctx.route.sigle === c.id ? "on" : ""}` },
+          h("span", { class: "dot", style: { background: c.couleur || "var(--text-3)" } }), h("b", null, c.id), h("span", { class: "ell" }, c.nom))),
+      ctx.store ? h("button", { class: "course add", type: "button", onclick: () => ctx.openCoursForm() }, h("span", { class: "dot plus" }, "+"), "Ajouter un cours") : null),
+    ctx.userName ? h("div", { class: "me" }, h("span", { class: "avatar" }, ctx.userName.charAt(0).toUpperCase()), h("span", null, ctx.userName)) : null,
+  );
+}
+
+function render() {
+  state.now = new Date();
+  const scrollTop = document.getElementById("cal-scroll")?.scrollTop;
+  const contentTop = document.querySelector(".content")?.scrollTop;
+  const drawerTop = document.querySelector(".dbody")?.scrollTop;
+  const focus = document.activeElement?.id ? { id: document.activeElement.id, s: document.activeElement.selectionStart, e: document.activeElement.selectionEnd } : null;
+
+  const p = ctx.route.page;
+  let main, panel = null;
+  if (p === "semaine") { main = renderSemaine(ctx); panel = renderPanel(ctx); }
+  else if (p === "cours") main = renderApercu(ctx);
+  else if (p === "cours1") main = renderCours(ctx, ctx.route.sigle);
+  else { main = renderEcheances(ctx); panel = renderEcheancePanel(ctx); }
+
+  const app = h("div", { class: `app ${panel ? "" : "no-panel"}` }, sidebar(), main, panel);
+  const layers = [];
+  if (p === "semaine" && ctx.popover) layers.push(renderPopover(ctx));
+  if (ctx.drawer === "cours") layers.push(renderCoursForm(ctx));
+  else if (ctx.drawer === "echeance") layers.push(renderEcheanceForm(ctx));
+  else if (ctx.drawer === "connaissances") layers.push(renderConnaissances(ctx));
+  root.replaceChildren(app, ...layers.filter(Boolean));
+
+  const sc = document.getElementById("cal-scroll");
+  if (sc) {
+    if (scrollTop !== undefined) sc.scrollTop = scrollTop;
+    else if (!sc.dataset.init) { sc.scrollTop = 0; sc.dataset.init = "1"; }
+  }
+  if (contentTop) { const c = document.querySelector(".content"); if (c) c.scrollTop = contentTop; }
+  if (drawerTop) { const d = document.querySelector(".dbody"); if (d) d.scrollTop = drawerTop; }
+  placePopover();
+  if (focus) {
+    const el = document.getElementById(focus.id);
+    if (el) { el.focus({ preventScroll: true }); try { if (focus.s != null) el.setSelectionRange(focus.s, focus.e); } catch { /* type sans sélection */ } }
+  }
+}
+
+function placePopover() {
+  const pop = document.getElementById("pop");
+  if (!pop) return;
+  const target = document.querySelector(`[data-ev="${CSS.escape(ctx.popover)}"]`);
+  const r = target?.getBoundingClientRect();
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let left = r ? r.right + 10 : (vw - pw) / 2;
+  if (left + pw > vw - 12) left = r ? r.left - pw - 10 : 12;
+  left = Math.max(12, Math.min(left, vw - pw - 12));
+  let top = r ? r.top : (vh - ph) / 2;
+  top = Math.max(12, Math.min(top, vh - ph - 12));
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (ctx.popover) ctx.closePopover();
+  else if (ctx.drawer) ctx.closeDrawer();
+});
+document.addEventListener("mousedown", (e) => {
+  if (!ctx.popover) return;
+  if (e.target.closest("#pop") || e.target.closest(`[data-ev]`)) return;
+  ctx.closePopover();
+});
+window.addEventListener("resize", () => placePopover());
+
+/* ------------------------------------------------------------ agenda */
+
+let stopWeek = null, stopHorizon = null, stopCurrent = null;
+
+function watchWeek() {
+  if (!ctx.agenda?.calendarId) return;
+  stopWeek?.();
+  state.agendaLoading = true;
+  const lundi = ctx.semaine;
+  stopWeek = ctx.agenda.watch(lundi, addDays(lundi, 7), (r) => {
+    if (+lundi !== +ctx.semaine) return;
+    if (r.error) {
+      if (estRefus(r.error)) state.weekEvents = [];
+      state.agendaError = r.error;
+    } else {
+      state.weekEvents = r.events;
+      state.agendaError = null;
+      state.agendaStoredAt = r.storedAt;
+      state.agendaRevalidating = r.revalidating;
+    }
+    state.agendaLoading = false;
+    schedule();
+  });
+}
+
+function watchHorizon() {
+  const debut = addDays(startOfWeek(new Date()), -7);
+  stopHorizon?.();
+  stopHorizon = ctx.agenda.watch(debut, addDays(debut, 140), (r) => {
+    if (r.error) { if (estRefus(r.error)) state.horizonEvents = []; }
+    else state.horizonEvents = r.events;
+    const lundi = startOfWeek(new Date());
+    state.weekCurrentEvents = state.horizonEvents.filter((e) => e.start >= lundi && e.start < addDays(lundi, 7));
+    schedule();
+  });
+}
+
+async function initAgenda(mcp) {
+  if (!mcp) {
+    state.agendaLoading = false;
+    state.agendaError = { code: "no_mcp" };
+    return schedule();
+  }
+  ctx.agenda = new Agenda(mcp);
+  try {
+    await ctx.agenda.trouver();
+  } catch (e) {
+    state.agendaLoading = false;
+    state.agendaError = e;
+    ctx.agenda.calendarId = null;
+    return schedule();
+  }
+  state.agendaError = null;
+  watchWeek();
+  watchHorizon();
+}
+
+/* ------------------------------------------------------------ démarrage */
+
+async function boot() {
+  route();
+  const c = window.claude;
+  if (!c?.use) {
+    state.agendaLoading = false;
+    state.agendaError = { code: "no_mcp" };
+    state.dbError = { code: "absent", message: "ouvre le dashboard dans claude.ai" };
+    return schedule();
+  }
+  const [mcp, db, sample, assets, user] = await Promise.all(["mcp", "db", "sample", "assets", "user"].map((n) => c.use(n).catch(() => null)));
+  ctx.sample = sample;
+  ctx.assets = assets;
+  if (user) user.me().then((m) => { ctx.userName = m?.name || ""; schedule(); }).catch(() => {});
+  if (db) {
+    ctx.store = new Store(db, () => {
+      for (const k of ["cours", "chapitres", "objectifs", "echeances", "sources"]) state[k] = ctx.store.data[k];
+      state.dbReady = ctx.store.ready;
+      state.dbError = ctx.store.error;
+      schedule();
+    });
+    ctx.store.start();
+  } else {
+    state.dbError = { code: "absent", message: "connecte-toi à claude.ai pour voir tes cours" };
+  }
+  await initAgenda(mcp);
+  schedule();
+}
+
+// Ligne « maintenant » et dates relatives : rafraîchies chaque minute.
+setInterval(() => schedule(), 60000);
+
+boot();
