@@ -4,6 +4,7 @@ import { addDays, sameDay, heure, duree, jourCourt, JOURS, JOURS_LONGS, MOIS_LON
 import { lanes, visibleEnd, proportion, minutesFaites, minutesPrevues, estBloc, marque, objectifsDuChapitre, maitrises, dateEcheance, LIBELLE_ECHEANCE } from "../model.js";
 import { messageErreur } from "../agenda.js";
 import { renderDemande } from "./demande.js";
+import { NOTES, libelleNote } from "../revision.js";
 import { echeanceLiee, evenementModifiable } from "./evenement.js";
 
 const HOUR_PX = 46;
@@ -161,10 +162,12 @@ export function renderPopover(ctx) {
   const ev = (ctx.state.weekEvents || []).find((e) => e.id === ctx.popover);
   if (!ev) return null;
   const objs = ev.objIds.map((id) => ctx.state.objectifs.find((o) => o.id === id)).filter(Boolean);
+  const seance = (ctx.state.seances || []).find((x) => x.id === ev.id);
   const f = ctx.popForm ||= {
     statut: marque(ev) ? ev.statut : "complet",
     fin: ev.fin ? hhmm(ev.fin) : hhmm(ev.end),
-    atteints: new Set(objs.filter((o) => o.statut === "maitrise").map((o) => o.id)),
+    note: seance?.note || ev.tag?.note || "",
+    commentaire: seance?.commentaire || "",
   };
   const opt = (k, ic, label) =>
     h("button", { class: `opt ${f.statut === k ? "on" : ""}`, type: "button", "aria-pressed": f.statut === k ? "true" : "false", onclick: () => {
@@ -183,11 +186,16 @@ export function renderPopover(ctx) {
       ? h("label", { class: "row", for: "pop-fin" }, h("span", { class: "muted" }, f.statut === "partiel" ? "Arrêté à" : "Fini à"),
           h("input", { type: "time", id: "pop-fin", class: "input time", value: f.fin, step: 300, oninput: (e) => (f.fin = e.target.value) }))
       : null,
+    ev.type === "etude" ? h("div", { class: "col" },
+      h("span", { class: "muted" }, "Comment tu as trouvé la séance ?"),
+      h("div", { class: "notes", role: "group", "aria-label": "Note de la séance" },
+        ...NOTES.map((n) => h("button", { class: `note n-${n.id} ${f.note === n.id ? "on" : ""}`, type: "button", "aria-pressed": f.note === n.id ? "true" : "false",
+          onclick: () => { f.note = f.note === n.id ? "" : n.id; ctx.rerender(); } }, n.label))),
+      h("textarea", { class: "input area", id: "pop-com", rows: 2, placeholder: "Commentaire (facultatif)", "aria-label": "Commentaire sur la séance",
+        oninput: (e) => (f.commentaire = e.target.value) }, f.commentaire)) : null,
     objs.length
-      ? h("div", { class: "col" }, h("span", { class: "muted" }, "Objectifs atteints"),
-          ...objs.map((o) => h("label", { class: "check" },
-            h("input", { type: "checkbox", id: `pop-o-${o.id}`, checked: f.atteints.has(o.id), onchange: (e) => (e.target.checked ? f.atteints.add(o.id) : f.atteints.delete(o.id)) }),
-            h("span", null, o.texte))))
+      ? h("div", { class: "col" }, h("span", { class: "muted" }, `Objectifs de la séance (${objs.length})`),
+          h("ul", { class: "pop-objs" }, ...objs.map((o) => h("li", { class: "small" }, o.texte))))
       : null,
     h("div", { class: "pop-actions" },
       marque(ev) ? h("button", { class: "btn ghost", type: "button", onclick: () => enregistrer(ctx, ev, objs, { statut: "planifie" }) }, "Effacer l'état") : null,
@@ -199,12 +207,34 @@ export function renderPopover(ctx) {
   return pop;
 }
 
+/** Fin réelle d'un bloc marqué (fin= de la balise, sinon fin prévue). */
+function finReelle(ev, tag) {
+  if (!tag.fin) return ev.end;
+  const [hh, mm] = tag.fin.split(":").map(Number);
+  const d = new Date(ev.start); d.setHours(hh, mm, 0, 0);
+  return d < ev.start ? new Date(d.getTime() + 86400000) : d;
+}
+
+/** Document seances/{eventId} : une note pour toute la séance. */
+export function seanceDoc(ev, tag, f) {
+  const fin = finReelle(ev, tag);
+  const doc = {
+    cours: ev.cours, obj: ev.objIds, statut: f.statut, date: fin.toISOString(),
+    minutes: Math.round((fin - ev.start) / 60000), note: f.note || null,
+    commentaire: (f.commentaire || "").trim() || null, titre: ev.titre,
+  };
+  if (ev.echeance) doc.echeance = ev.echeance;
+  return doc;
+}
+
 const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 async function enregistrer(ctx, ev, objs, f) {
   if (ctx.saving) return;
   const tag = { ...ev.tag, statut: f.statut };
   delete tag.fin;
+  delete tag.note;
+  if (f.statut !== "planifie" && f.note) tag.note = f.note;
   if (f.statut === "partiel" || f.statut === "depasse") {
     if (!/^\d{2}:\d{2}$/.test(f.fin || "")) return toast("Indique l'heure de fin réelle.", "bad");
     if (f.statut === "partiel" && f.fin >= hhmm(ev.end)) return toast("Pour un bloc partiel, l'heure d'arrêt doit précéder la fin prévue.", "bad");
@@ -220,15 +250,21 @@ async function enregistrer(ctx, ev, objs, f) {
     ctx.rerender();
     return toast(messageErreur(e), "bad");
   }
-  // Dernière pratique et statut des objectifs visés.
-  if (f.statut !== "planifie" && ctx.store) {
-    let finReelle = ev.end;
-    if (tag.fin) { const [hh, mm] = tag.fin.split(":").map(Number); finReelle = new Date(ev.start); finReelle.setHours(hh, mm, 0, 0); }
-    for (const o of objs) {
-      const data = { dernierePratique: finReelle.toISOString() };
-      if (f.atteints?.has(o.id)) data.statut = "maitrise";
-      else if (o.statut === "afaire" || !o.statut) data.statut = "encours";
-      try { await ctx.store.update(`objectifs/${o.id}`, data); } catch (e) { toast(`Objectif non mis à jour : ${e.message || e.code}`, "bad"); }
+  // Séance notée (base) puis dernière pratique des objectifs visés. Aucune note par objectif.
+  if (ctx.store) {
+    try {
+      if (f.statut === "planifie") await ctx.store.delete(`seances/${ev.id}`).catch(() => {});
+      else await ctx.store.set(`seances/${ev.id}`, seanceDoc(ev, tag, f));
+    } catch (e) { toast(`Séance non enregistrée : ${e.message || e.code}`, "bad"); }
+    if (f.statut !== "planifie") {
+      const date = finReelle(ev, tag).toISOString();
+      for (const o of objs) {
+        const data = {};
+        if (!o.dernierePratique || o.dernierePratique < date) data.dernierePratique = date;
+        if (o.statut === "afaire" || !o.statut) data.statut = "encours";
+        if (!Object.keys(data).length) continue;
+        try { await ctx.store.update(`objectifs/${o.id}`, data); } catch (e) { toast(`Objectif non mis à jour : ${e.message || e.code}`, "bad"); }
+      }
     }
   }
   ctx.saving = false;
@@ -257,6 +293,7 @@ function details(ctx, ev) {
   const ech = state.echeances.find((e) => e.id === ev.echeance);
   const objs = ev.objIds.map((id) => state.objectifs.find((o) => o.id === id)).filter(Boolean);
   const chaps = [...new Set(objs.map((o) => o.chapitre))];
+  const seance = (state.seances || []).find((x) => x.id === ev.id);
   const d = ev.start;
   const quand = ev.allDay
     ? `${JOURS_LONGS[d.getDay()]} ${d.getDate()} ${MOIS_LONGS[d.getMonth()]}`
@@ -269,6 +306,7 @@ function details(ctx, ev) {
       ech ? [h("dt", null, "Prépare"), h("dd", null, `${ech.titre} · ${jourCourt(dateEcheance(ech))}`)] : null,
       estBloc(ev) ? [h("dt", null, "Statut"), h("dd", null, h("span", { class: `pill-st st-${ev.statut}` }, STATUT_LABEL[ev.statut] || ev.statut),
         marque(ev) ? h("span", { class: "muted" }, ` ${duree(minutesFaites(ev))} faites`) : null)] : null,
+      seance?.note || ev.tag?.note ? [h("dt", null, "Séance"), h("dd", null, h("span", { class: `pill-note n-${seance?.note || ev.tag.note}` }, libelleNote(seance?.note || ev.tag.note)))] : null,
       ev.lieu ? [h("dt", null, "Lieu"), h("dd", null, ev.lieu)] : null,
       ev.type === "autre" ? [h("dt", null, "Origine"), h("dd", { class: "muted" }, "Événement ajouté à la main, sans données du dashboard.")] : null,
     ),
@@ -283,6 +321,7 @@ function details(ctx, ev) {
               h("a", { class: "muted small link", href: `#c-${ev.cours}`, onclick: () => (ctx.ouvrirChapitre = c) }, `${ch ? `Ch. ${ch.num ?? ""} ${ch.titre}` : c} : ${maitrises(all)} objectifs sur ${all.length} maîtrisés →`));
           }))
       : null,
+    seance?.commentaire ? h("div", { class: "card" }, h("h3", null, "Commentaire de séance"), h("p", { class: "pre" }, seance.commentaire)) : null,
     ev.note ? h("div", { class: "card" }, h("h3", null, "Notes"), h("p", { class: "pre" }, ev.note)) : null,
   ];
 }

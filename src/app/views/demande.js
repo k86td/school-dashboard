@@ -5,6 +5,7 @@ import { messageErreur, COLOR_ID } from "../agenda.js";
 import { validerOperations, tagAjout, tagModifie } from "../operations.js";
 import { objTagId, objDocId, formatTag, replaceTag } from "../tag.js";
 import { dateEcheance } from "../model.js";
+import { planRevision } from "../revision.js";
 
 const VERBE = { ajouter: "AJOUT", modifier: "MODIFIE", retirer: "RETIRE" };
 
@@ -66,8 +67,19 @@ function contexte(ctx) {
     .map((e) => ({ id: objTagId(e.id), titre: e.titre, type: e.type, date: e.date, chapitres: e.chapitres }));
   // Objectifs déjà visés par un bloc de la semaine, même maîtrisés, puis les non maîtrisés.
   const vises = new Set((state.weekEvents || []).flatMap((e) => e.objIds));
-  const objectifs = state.objectifs.filter((o) => vises.has(o.id)).concat(state.objectifs.filter((o) => !vises.has(o.id) && o.statut !== "maitrise"))
-    .slice(0, 200).map((o) => ({ id: objTagId(o.id), texte: o.texte }));
+  // Priorité de révision (§5.3) pour les examens à venir : la plus haute l'emporte.
+  const prio = new Map();
+  for (const e of state.echeances.filter((x) => x.type === "examen" && dateEcheance(x) >= state.now)) {
+    const plan = planRevision(e, { objectifs: state.objectifs, chapitres: state.chapitres, seances: state.seances || [], events: state.horizonEvents || [], now: state.now });
+    for (const x of plan.retenus) if (!prio.has(x.o.id) || prio.get(x.o.id).priorite < x.priorite) prio.set(x.o.id, { priorite: x.priorite });
+    for (const x of plan.coupes) if (!prio.has(x.o.id)) prio.set(x.o.id, { priorite: x.priorite, laisseDeCote: true });
+  }
+  const objectifs = state.objectifs.filter((o) => vises.has(o.id)).concat(state.objectifs.filter((o) => !vises.has(o.id) && (o.statut !== "maitrise" || prio.has(o.id))))
+    .sort((a, b) => (prio.get(b.id)?.priorite ?? -1) - (prio.get(a.id)?.priorite ?? -1))
+    .slice(0, 200).map((o) => {
+      const p = prio.get(o.id);
+      return { id: objTagId(o.id), texte: o.texte, priorite: p ? Math.round(p.priorite * 100) / 100 : undefined, laisseDeCote: p?.laisseDeCote || undefined };
+    });
   const sel = (state.weekEvents || []).find((e) => e.id === ctx.selection);
   return {
     maintenant: isoLocal(state.now).slice(0, 16),
@@ -95,6 +107,7 @@ Règles :
 - "ajouter" sert seulement quand l'étudiant demande un nouveau bloc.
 - « Ce bloc », « cette session » ou une demande sans bloc précis désigne "evenementSelectionne" s'il existe. Si plusieurs blocs correspondent et qu'aucun n'est sélectionné, ne propose rien et demande lequel dans "message".
 - Les objectifs se désignent par leur id exact pris dans "objectifs" ; n'invente pas d'id.
+- Pour choisir les objectifs d'un bloc d'étude, prends ceux de plus haute "priorite" (poids × risque d'oubli) du cours et de l'échéance préparée. Évite ceux marqués "laisseDeCote" (coupés faute de temps) sauf si l'étudiant les demande.
 - Types : etude (bloc d'étude), tp (bloc TP/projet), labo, examen, remise. Un bloc d'étude vise si possible des objectifs (ids "SIGLE/cN/oN") et l'échéance qu'il prépare (id "SIGLE/xxx").
 - Évite les chevauchements, garde des blocs de 60 à 120 min sauf demande contraire.
 - Si la demande est ambiguë ou impossible, ne propose rien et explique pourquoi dans "message".
