@@ -12,7 +12,7 @@ Claude planifie les blocs d'étude et les **replanifie** selon l'avancement rée
 Hors portée :
 
 - Les examens de pratique (restent dans LearnHarness). Ici, un examen n'est qu'une date et une liste de chapitres.
-- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d'inspiration (§5.2).
+- L'ancien artifact d'étude (V1 test) : aucun code réutilisé. Seul son flow de « décorticage » des objectifs d'un chapitre sert d’inspiration (§3.5).
 
 ## 2. Vue d'ensemble
 
@@ -69,7 +69,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 - Grille lundi → dimanche, 8 h → 22 h, ligne « maintenant » sur la journée en cours.
 - Rangée « journée » en haut pour les remises (échéance à 23 h 59).
 - Bloc terminé : barré et atténué. Bloc sélectionné : contour accent.
-- Panneau de droite (comme le panneau « Threads » de Claude) : détails du bloc, objectifs visés, progression du chapitre, et la balise brute telle qu'écrite dans Google Agenda.
+- Panneau de droite (comme le panneau « Threads » de Claude) : détails du bloc, objectifs visés et progression du chapitre. La balise technique de l'événement n'est jamais affichée.
 - Onglets Semaine / Jour / Liste : seule la semaine est prévue en V1 **[HYPOTHÈSE]**.
 
 ### 3.2 Cours et objectifs
@@ -78,7 +78,8 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 - Une page par cours : examens (date + chapitres couverts + progression), puis chapitres dépliables.
 - Chaque objectif a un statut (À faire / En cours / Maîtrisé) et le prochain bloc qui le vise.
-- « Décortiquer un chapitre avec Claude » reprend le flow de la V1 : Claude propose la liste d'objectifs d'un chapitre, Tristan corrige, la liste est enregistrée dans la base.
+- Un seul bouton « + Chapitre » : le décorticage par Claude fait partie de l'ajout (§3.5), il n'y a plus de bouton séparé.
+- « + Examen » ajoute une date d'examen et ses chapitres couverts.
 
 ### 3.3 Revue avec Claude (dans Claude, pas dans l'artifact)
 
@@ -87,6 +88,40 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 La mise à jour se fait dans une **conversation récurrente** avec Claude, chaque jour ou aux deux jours
 (pas de check-in après chaque session). Claude résume ce qui était prévu, Tristan raconte ce qui s'est passé,
 Claude propose un **diff** (MAJ / AJOUT / DÉPLACE / RETIRE) puis l'applique à l'agenda et à la base après accord.
+
+### 3.4 Navigation
+
+```mermaid
+flowchart LR
+  S[Semaine] -- clic sur un bloc --> D[Panneau détails]
+  D -- « Voir le chapitre » --> C[Cours]
+  N[Barre latérale] --> S & C & E[Échéances]
+  N -- clic sur un sigle --> C
+  C -- « + Chapitre » --> A[Ajout de chapitre]
+  C -- « + Examen » --> X[Ajout d'examen]
+  E -- clic sur une échéance --> S
+```
+
+| Écran | Rôle | Ce qu'on y fait |
+|---|---|---|
+| Semaine | Écran d'accueil, « quoi faire quand » | Naviguer entre les semaines, ouvrir un bloc |
+| Panneau détails | Contexte d'un bloc | Voir les objectifs visés, aller au chapitre |
+| Cours | Contenu d'un cours | Voir examens et chapitres, cocher un objectif maîtrisé, ajouter un chapitre ou un examen |
+| Échéances | Liste chronologique des remises et examens à venir | Ajouter une remise ou un labo, sauter à la semaine concernée |
+| Revue (dans Claude) | Mise à jour et replanification | Raconter l'avancement, valider le diff |
+
+Principe de partage des rôles **[HYPOTHÈSE]** : le dashboard sert à **consulter** et à saisir des faits (chapitres, objectifs, échéances, maîtrise d'un objectif) ; la **planification** des blocs passe uniquement par la revue avec Claude. Aucun bouton « déplacer un bloc » dans la page en V1.
+
+### 3.5 Flow « Ajouter un chapitre »
+
+![Ajout de chapitre](captures/chapitre.png)
+
+1. **Source** : titre du chapitre et texte collé (plan de cours, table des matières, notes).
+2. **Objectifs** : Claude décortique le chapitre en objectifs pondérés (1 ≈ 30 min). Tristan coche, retire, modifie, ou demande un ajustement en texte libre.
+3. **Examens** : choisir les examens qui couvrent ce chapitre (pré-coché selon la date).
+4. Enregistrement dans la base. Les blocs d'étude pour ces objectifs seront placés à la prochaine revue.
+
+L'appel à Claude se fait depuis la page via la capacité `sample` (sans mémoire, donc la page envoie le titre, la source et la consigne à chaque appel).
 
 ## 4. Modèle de données
 
@@ -167,7 +202,7 @@ Claude **propose** toujours le diff avant de l'appliquer.
 | Lire/écrire Google Agenda depuis la page | `mcp` avec `server: "Google Calendar"` | Possible. Outils disponibles : `list_calendars`, `list_events`, `get_event`, `create_event`, `update_event`, `delete_event`. Appels faits avec les identifiants du visiteur, après son consentement. |
 | Afficher la semaine | `mcp.watchTool("Google Calendar","list_events",{calendarId, startTime, endTime})` | Cache rejoué puis rafraîchi ; `list_events` filtre par agenda et par texte (`fullText`). |
 | Cours / objectifs | `db` (+ `user`) | Documents partagés, lus et écrits par Claude via `ArtifactData`. |
-| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; réservé au flow « décortiquer un chapitre » **[HYPOTHÈSE]**. |
+| Demander à Claude depuis la page | `sample` | Possible mais sans mémoire ; utilisé seulement dans l'ajout de chapitre (§3.5). |
 | Revue récurrente | tâche planifiée Claude | Hors artifact : conversation planifiée chaque jour ou aux deux jours. |
 
 Contraintes à retenir :
