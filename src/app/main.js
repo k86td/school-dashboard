@@ -11,6 +11,7 @@ import { renderConnaissances, nouveauFlow } from "./views/connaissances.js";
 import { renderEvenementForm } from "./views/evenement.js";
 
 const root = document.getElementById("app");
+document.documentElement.lang ||= "fr"; // césure française des titres de blocs
 
 const state = {
   now: new Date(),
