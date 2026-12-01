@@ -112,7 +112,7 @@ function detail(ctx, e) {
       p.prevus.length ? p.prevus.map((b) => h("div", { class: "row" }, h("span", { class: "dot", style: { background: `var(--c-${b.type === "tp" ? "tp" : "etude"})` } }),
         h("span", null, `${JOURS[b.start.getDay()]} ${heure(b.start)} – ${heure(b.end)} · ${b.titre}`)))
         : h("div", { class: "muted small" }, "Aucun bloc prévu. Claude en placera à la prochaine revue.")),
-    h("div", { class: "row" },
+    h("div", { class: "row wrap" },
       h("button", { class: "btn", type: "button", onclick: () => ctx.go("semaine", { semaine: d }) }, "Voir la semaine"),
       h("a", { class: "btn", href: `#c-${e.cours}` }, "Ouvrir le cours"),
       h("button", { class: "btn", type: "button", onclick: () => ctx.openEcheanceForm(e.cours, e.id) }, "Modifier")),
