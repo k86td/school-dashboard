@@ -502,3 +502,15 @@ Dans l'esprit de la barre latérale de claude.ai :
 - « Session A2026 ⌄ » repliable ; chaque cours : point de couleur, nom, sigle discret à droite. « + Ajouter un cours » en gris.
 - En bas : avatar neutre et prénom, sans séparateur.
 
+
+### 11.8 Construit (2 décembre 2026)
+
+Captures de la version construite dans [`captures/calendrier/construit/`](captures/calendrier/construit/). Précisions :
+
+- Route `#calendrier` (`#semaine` reste acceptée). Vue mémorisée dans le navigateur (`sd.vue`), comme le repli de la liste des cours (`sd.coursReplies`).
+- ‹ › avancent d'un jour, d'une semaine ou d'un mois selon la vue ; l'Agenda n'a que « Aujourd'hui ». Une seule date d'ancrage relie les vues (passer de Mois à Jour ouvre le jour choisi).
+- La vue Mois charge sa grille complète séparément ; Jour réutilise la semaine chargée ; l'Agenda lit l'horizon déjà chargé (60 prochains jours).
+- Mois : clic sur une case = journée dans le panneau, double-clic = vue Jour. Sur téléphone, les pastilles deviennent de petites barres de couleur.
+- « À planifier » (`src/app/aplanifier.js`, testé) : une tâche n'apparaît que si elle est à moi, ni terminée ni en attente, et qu'il reste au moins 15 min. Les chapitres entièrement planifiés passent en bas (sauf ordre manuel).
+- « Planifier » sur un chapitre ouvre le mode placement avec un fantôme terre cuite : bloc d'étude de 30 min à 2 h (le reste à planifier, borné), lié à l'échéance et aux objectifs non maîtrisés du chapitre. Sur une tâche : le temps à planifier, borné à 3 h.
+- Ordre manuel : glisser une ligne (ou ↑ ↓ au survol, pour le clavier) ; stocké dans `echeances/{id}.ordreManuel`, « réinitialiser » le retire.
