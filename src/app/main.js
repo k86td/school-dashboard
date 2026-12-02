@@ -1,9 +1,10 @@
 // Point d'entrée : capacités, état, navigation et rendu.
 import { h, icon, toast } from "./ui.js";
-import { addDays, startOfWeek } from "./dates.js";
+import { addDays, startOfWeek, startOfDay } from "./dates.js";
 import { Agenda, estRefus } from "./agenda.js";
 import { Store } from "./store.js";
-import { renderSemaine, renderPanel, renderPopover, renderPlacementPanel, dureePlacement } from "./views/semaine.js";
+import { renderPopover, renderPlacementPanel, dureePlacement } from "./views/semaine.js";
+import { renderCalendrier, renderCalendrierPanel, grilleMois } from "./views/calendrier.js";
 import { renderProjets, renderProjet, renderTachePanel, renderProjetForm, renderTacheForm } from "./views/projets.js";
 import { renderEstimations, renderEstimationPanel } from "./views/estimations.js";
 import { COLLECTIONS } from "./store.js";
@@ -22,7 +23,7 @@ const state = {
   cours: [], chapitres: [], objectifs: [], echeances: [], sources: [], seances: [],
   projets: [], tags: [], taches: [], ecarts: [],
   dbReady: false, dbError: null,
-  weekEvents: [], horizonEvents: [], weekCurrentEvents: [],
+  weekEvents: [], horizonEvents: [], weekCurrentEvents: [], moisEvents: [],
   agendaLoading: true, agendaError: null, agendaStoredAt: null, agendaRevalidating: false,
 };
 
@@ -30,6 +31,12 @@ const ctx = {
   state,
   route: { page: "semaine" },
   semaine: startOfWeek(new Date()),
+  vue: ["jour", "semaine", "mois", "agenda"].includes(memo("sd.vue")) ? memo("sd.vue") : "semaine",
+  jour: startOfDay(new Date()),
+  mois: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  moisJour: null,
+  agendaFiltre: "tout",
+  coursReplies: !!memo("sd.coursReplies"),
   selection: null,
   popover: null,
   popForm: null,
@@ -48,7 +55,7 @@ const ctx = {
   rerender: () => schedule(),
   go(hash, opts = {}) {
     if (opts.selection !== undefined) this.selection = opts.selection;
-    if (opts.semaine) this.setSemaine(opts.semaine, true);
+    if (opts.semaine) this.allerA(opts.semaine, true);
     if (location.hash !== `#${hash}`) location.hash = hash;
     else route();
   },
@@ -59,6 +66,43 @@ const ctx = {
     this.popover = null;
     watchWeek();
     if (!silent) schedule();
+  },
+  /** Vue du calendrier : jour, semaine, mois ou agenda (préférence locale). */
+  setVue(v) {
+    if (this.vue === v) return;
+    this.vue = v;
+    memo("sd.vue", v);
+    this.popover = null;
+    if (v === "mois") { this.moisJour ||= this.jour; watchMois(); }
+    schedule();
+  },
+  /** Ancre toutes les échelles sur la date d. */
+  allerA(d, silent) {
+    this.jour = startOfDay(d);
+    const premier = new Date(d.getFullYear(), d.getMonth(), 1);
+    const autreMois = +premier !== +this.mois;
+    this.mois = premier;
+    if (this.vue === "mois") this.moisJour = this.jour;
+    this.setSemaine(d, true);
+    if (autreMois) watchMois();
+    if (!silent) schedule();
+  },
+  deplacerVue(n) {
+    if (this.vue === "jour") this.allerA(addDays(this.jour, n));
+    else if (this.vue === "mois") {
+      this.allerA(new Date(this.mois.getFullYear(), this.mois.getMonth() + n, 1));
+    } else this.allerA(addDays(this.semaine, 7 * n));
+  },
+  /** Mode placement pour un chapitre à étudier (étude à planifier d'une échéance). */
+  planifierEtude(ech, c) {
+    if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad");
+    const ouverts = c.objIds.filter((id) => state.objectifs.find((o) => o.id === id)?.statut !== "maitrise");
+    const minutes = Math.max(30, Math.min(120, Math.round(c.aPlanifierMin / 15) * 15));
+    this.placement = { etude: { echId: ech.id, chapitre: c.chapitre, titre: c.titre, objIds: ouverts.length ? ouverts : c.objIds, aPlanifierMin: c.aPlanifierMin }, minutes, sous: new Set(), survol: null, saving: false };
+    this.selection = null;
+    this.popover = null;
+    if (this.vue !== "jour") this.setVue("semaine");
+    this.go("calendrier");
   },
   select(id, openPop) {
     this.selection = id;
@@ -106,21 +150,22 @@ const ctx = {
     if (focus) setTimeout(() => document.getElementById(focus)?.focus(), 30);
   },
   /** Mode placement : la semaine affiche un bloc fantôme qui suit la souris ; un clic le pose. */
-  planifierBloc(tacheId) {
+  planifierBloc(tacheId, minutes) {
     const t = state.taches.find((x) => x.id === tacheId);
     if (!t) return;
     if (!this.agenda?.calendarId) return toast("L'agenda n'est pas disponible dans cette vue.", "bad");
-    this.placement = { tacheId, minutes: dureePlacement(this, t), sous: new Set(), survol: null, saving: false };
+    this.placement = { tacheId, minutes: minutes ? Math.max(15, Math.round(minutes / 15) * 15) : dureePlacement(this, t), sous: new Set(), survol: null, saving: false };
     this.selection = null;
     this.popover = null;
-    this.go("semaine");
+    if (this.vue !== "jour") this.setVue("semaine");
+    this.go("calendrier");
   },
   annulerPlacement() { this.placement = null; schedule(); },
   openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
   closeDrawer() { this.drawer = null; this.prefill = null; this.nouveau = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
 };
 
-/* ------------------------------------------------------------ routes (#semaine, #cours, #c-MAT-1900, #echeances) */
+/* ------------------------------------------------------------ routes (#calendrier, #cours, #c-MAT-1900, #echeances) ; #semaine reste accepté */
 
 function route() {
   const hash = location.hash.slice(1);
@@ -157,22 +202,30 @@ function sidebar() {
   const p = ctx.route.page;
   const lien = (hash, ic, label, on) => h("a", { href: `#${hash}`, class: on ? "on" : "", "aria-current": on ? "page" : null }, icon(ic), h("span", null, label));
   const session = state.cours.find((c) => c.session)?.session;
+  const replie = ctx.coursReplies;
   return h("aside", { class: "side" },
-    h("div", { class: "brand" }, h("span", { class: "logo", "aria-hidden": "true" }, "S"), "Études"),
+    h("div", { class: "brand" }, "Études"),
     h("nav", { class: "nav", "aria-label": "Navigation" },
-      lien("semaine", "semaine", "Semaine", p === "semaine"),
-      lien("cours", "cours", "Cours et objectifs", p === "cours"),
+      lien("calendrier", "calendrier", "Calendrier", p === "semaine"),
+      lien("cours", "cours", "Cours", p === "cours"),
       lien("echeances", "echeances", "Échéances", p === "echeances"),
       lien("projets", "projets", "Projets", p === "projets" || p === "projet"),
       lien("estimations", "estimations", "Estimations", p === "estimations")),
     h("div", { class: "side-courses" },
-      h("h6", null, session ? `Session ${session}` : "Cours"),
-      ...[...state.cours].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || a.id.localeCompare(b.id)).map((c) =>
-        h("a", { href: `#c-${c.id}`, class: `course ${p === "cours1" && ctx.route.sigle === c.id ? "on" : ""}` },
-          h("span", { class: "dot", style: { background: c.couleur || "var(--text-3)" } }), h("b", null, c.id), h("span", { class: "ell" }, c.nom))),
-      ctx.store ? h("button", { class: "course add", type: "button", onclick: () => ctx.openCoursForm() }, h("span", { class: "dot plus" }, "+"), "Ajouter un cours") : null),
+      h("button", { class: `side-h ${replie ? "replie" : ""}`, type: "button", "aria-expanded": replie ? "false" : "true", onclick: () => { ctx.coursReplies = !replie; memo("sd.coursReplies", ctx.coursReplies ? "1" : ""); schedule(); } },
+        session ? `Session ${session}` : "Cours", icon("chevron")),
+      ...(replie ? [] : [...state.cours].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || a.id.localeCompare(b.id)).map((c) =>
+        h("a", { href: `#c-${c.id}`, class: `course ${p === "cours1" && ctx.route.sigle === c.id ? "on" : ""}`, title: `${c.id} · ${c.nom}` },
+          h("span", { class: "dot", style: { background: c.couleur || "var(--text-3)" } }), h("span", { class: "ell" }, c.nom || c.id), h("span", { class: "sig" }, c.id)))),
+      ctx.store && !replie ? h("button", { class: "course add", type: "button", onclick: () => ctx.openCoursForm() }, icon("plus"), "Ajouter un cours") : null),
     ctx.userName ? h("div", { class: "me" }, h("span", { class: "avatar" }, ctx.userName.charAt(0).toUpperCase()), h("span", null, ctx.userName)) : null,
   );
+}
+
+/** Préférence locale (onglet, vue) : jamais indispensable, le stockage peut être absent. */
+function memo(cle, val) {
+  try { if (val === undefined) return localStorage.getItem(cle); if (val) localStorage.setItem(cle, val); else localStorage.removeItem(cle); } catch { /* stockage indisponible */ }
+  return null;
 }
 
 function render() {
@@ -184,7 +237,7 @@ function render() {
 
   const p = ctx.route.page;
   let main, panel = null;
-  if (p === "semaine") { main = renderSemaine(ctx); panel = ctx.placement ? renderPlacementPanel(ctx) || renderPanel(ctx) : renderPanel(ctx); }
+  if (p === "semaine") { main = renderCalendrier(ctx); panel = ctx.placement ? renderPlacementPanel(ctx) || renderCalendrierPanel(ctx) : renderCalendrierPanel(ctx); }
   else if (p === "cours") main = renderApercu(ctx);
   else if (p === "cours1") main = renderCours(ctx, ctx.route.sigle);
   else if (p === "projets") main = renderProjets(ctx);
@@ -248,7 +301,21 @@ window.addEventListener("resize", () => placePopover());
 
 /* ------------------------------------------------------------ agenda */
 
-let stopWeek = null, stopHorizon = null, stopCurrent = null;
+let stopWeek = null, stopHorizon = null, stopCurrent = null, stopMois = null;
+
+/** Mois affiché : toute la grille (5 ou 6 semaines). Chargé seulement quand la vue Mois sert. */
+function watchMois() {
+  if (!ctx.agenda?.calendarId || ctx.vue !== "mois") return;
+  stopMois?.();
+  const premier = ctx.mois;
+  const { debut, semaines } = grilleMois(premier);
+  stopMois = ctx.agenda.watch(debut, addDays(debut, semaines * 7), (r) => {
+    if (+premier !== +ctx.mois) return;
+    if (r.error) { if (estRefus(r.error)) state.moisEvents = []; }
+    else state.moisEvents = r.events;
+    schedule();
+  });
+}
 
 function watchWeek() {
   if (!ctx.agenda?.calendarId) return;
@@ -301,6 +368,7 @@ async function initAgenda(mcp) {
   state.agendaError = null;
   watchWeek();
   watchHorizon();
+  watchMois();
 }
 
 /* ------------------------------------------------------------ démarrage */

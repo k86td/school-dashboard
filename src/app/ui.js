@@ -29,11 +29,14 @@ function append(el, children) {
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ICONS = {
-  semaine: ["rect:3,5,18,16,2", "path:M3 10h18M8 3v4M16 3v4"],
-  cours: ["path:M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z", "path:M8 9h6M8 13h6"],
-  echeances: ["path:M12 3v4M12 17v4M3 12h4M17 12h4", "circle:12,12,4"],
-  projets: ["rect:3,4,18,16,2", "path:M7 9l1.5 1.5L11 8M7 14.5l1.5 1.5L11 13.5M13.5 9.5h4M13.5 15h4"],
-  estimations: ["circle:12,13,8", "path:M12 13l3-3M10 2h4M12 2v3"],
+  // Barre latérale : trait fin, bouts arrondis (comme la barre latérale de claude.ai).
+  calendrier: ["rect:3.5,5,17,15.5,3.5", "path:M3.5 10h17M8.5 3v3.5M15.5 3v3.5"],
+  cours: ["path:M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z", "path:M12 6.5v13"],
+  echeances: ["path:M5.5 21V4.5", "path:M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"],
+  projets: ["path:M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"],
+  estimations: ["circle:12,13.5,7", "path:M12 10v3.5l2 1.5M10 3.5h4"],
+  chevron: ["path:M7 10l5 5 5-5"],
+  poignee: ["path:M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
   gauche: ["path:M15 6l-6 6 6 6"],
   droite: ["path:M9 6l6 6-6 6"],
   fermer: ["path:M6 6l12 12M18 6L6 18"],

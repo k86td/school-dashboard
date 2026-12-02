@@ -1,0 +1,84 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Calendrier — Agenda</title><link rel="stylesheet" href="style.css"><style>.ev.tp.plan{background:transparent;border:1.5px dashed var(--c-tp);border-left-width:1.5px}
+.ag{flex:1;overflow:hidden;padding:4px 28px 20px}
+.agd{display:grid;grid-template-columns:110px 1fr;border-bottom:1px solid var(--border-soft);padding:12px 0}
+.agd .d{font-size:12px;color:var(--text-3);padding-top:4px}
+.agd .d b{display:block;font:500 22px var(--serif);color:var(--text)}
+.agd.today .d b{color:var(--accent)}
+.agr{display:grid;grid-template-columns:120px 18px 1fr auto;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;font-size:13.5px}
+.agr.sel{background:var(--surface-2)}
+.agr .h{color:var(--text-2);font-size:12.5px}
+.agr .k{width:12px;height:12px;border-radius:4px}
+.k.exam{background:var(--c-exam)} .k.remise{background:var(--c-remise)} .k.labo{background:var(--c-labo)} .k.tp{background:var(--c-tp)}
+.k.etude{background:var(--c-etude)} .k.etude.plan{background:none;border:1.5px dashed var(--c-etude)} .k.tp.plan{background:none;border:1.5px dashed var(--c-tp)}
+.agr .s{font-size:12px;color:var(--text-3)}
+.agr .c{font:500 11px var(--mono);color:var(--text-3);margin-left:8px}
+.agr.big{font-weight:600}
+.nowrow{display:flex;align-items:center;gap:8px;margin:2px 10px;color:var(--accent);font-size:11px}
+.nowrow::after{content:"";flex:1;height:1.5px;background:var(--accent)}
+</style></head>
+<body><div class="app">
+<aside class="side">
+  <div class="brand">Études</div>
+  <nav class="nav">
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8.5 3v3.5M15.5 3v3.5"/></svg>Calendrier</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg>Cours</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M5.5 21V4.5"/><path d="M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"/></svg>Échéances</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg>Projets</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3.5h4"/></svg>Estimations</a>
+  </nav>
+  <h6>Session A2026 <svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5"/></svg></h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span>Circuits II<span class="sig">GEL-2001</span></div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span>Maths ingé.<span class="sig">MAT-1900</span></div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span>Programmation<span class="sig">IFT-1004</span></div>
+  <div class="course add"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Ajouter un cours</div>
+  <div class="me"><span class="avatar">T</span>Tristan</div>
+</aside>
+
+<main class="main">
+  <div class="top">
+    <h1>À venir</h1><span class="sub">à partir d'aujourd'hui</span>
+    <div class="spacer"></div>
+    <div class="seg"><span class="on">Tout</span><span>Échéances</span><span>Blocs</span></div>
+    <span class="btn">Aujourd'hui</span>
+    <div class="seg"><span>Jour</span><span>Semaine</span><span>Mois</span><span class="on">Agenda</span></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--c-exam)"></i>Examen</span>
+    <span><i style="background:var(--c-remise)"></i>Remise</span>
+    <span><i style="background:var(--c-labo)"></i>Labo</span>
+    <span><i style="background:var(--c-etude)"></i>Étude</span>
+    <span><i style="background:var(--c-tp)"></i>Tâche / projet</span>
+    <div class="spacer"></div><span><i class="sw" style="border:1.5px dashed var(--text-3);background:none"></i>planifié</span>
+  </div>
+  <div class="ag">
+    <div class="agd today"><div class="d">MAR · aujourd'hui<b>1</b></div><div><div class="agr "><span class="h">9 h – 10 h 30</span><span class="k etude"></span><span>Ch. 5 Réponse en fréquence<span class="c">GEL-2001</span></span><span class="s">✓ fini 11 h · +30 min</span></div><div class="agr "><span class="h">13 h – 15 h</span><span class="k tp"></span><span>TP2 — Parseur JSON<span class="c">IFT-1004</span></span><span class="s">avec Julie</span></div><div class="nowrow">16 h 12</div><div class="agr sel"><span class="h">18 h 30 – 20 h</span><span class="k etude plan"></span><span>Ch. 5 Séries de Fourier<span class="c">MAT-1900</span></span><span class="s">planifié · 2 obj.</span></div></div></div>
+    <div class="agd "><div class="d">MER<b>2</b></div><div><div class="agr big"><span class="h">journée</span><span class="k remise"></span><span>Remise · Rapport labo 3<span class="c">GEL-2001</span></span><span class="s"></span></div><div class="agr "><span class="h">10 h – 12 h</span><span class="k etude plan"></span><span>Ch. 6 Équations aux dérivées partielles<span class="c">MAT-1900</span></span><span class="s">planifié</span></div><div class="agr "><span class="h">14 h – 16 h 50</span><span class="k labo"></span><span>Labo 5 — Listes chaînées<span class="c">IFT-1004</span></span><span class="s"></span></div></div></div>
+    <div class="agd "><div class="d">JEU<b>3</b></div><div><div class="agr "><span class="h">9 h – 11 h</span><span class="k etude plan"></span><span>Révision partiel — exercices types<span class="c">MAT-1900</span></span><span class="s">planifié</span></div><div class="agr "><span class="h">13 h 30 – 16 h</span><span class="k tp"></span><span>Projet — Amplificateur audio<span class="c">GEL-2001</span></span><span class="s"></span></div><div class="agr "><span class="h">19 h – 20 h</span><span class="k tp plan"></span><span>Lexer<span class="c">IFT-1004</span></span><span class="s">TP2 · planifié</span></div></div></div>
+    <div class="agd "><div class="d">VEN<b>4</b></div><div><div class="agr big"><span class="h">9 h – 11 h 50</span><span class="k exam"></span><span>Examen partiel 2<span class="c">MAT-1900</span></span><span class="s">VCH-2830</span></div><div class="agr "><span class="h">14 h – 16 h</span><span class="k tp"></span><span>TP2 — Tests unitaires<span class="c">IFT-1004</span></span><span class="s"></span></div></div></div>
+    <div class="agd "><div class="d">SAM<b>5</b></div><div><div class="agr "><span class="h">10 h – 12 h</span><span class="k etude plan"></span><span>Ch. 6 Diagrammes de Bode<span class="c">GEL-2001</span></span><span class="s">planifié</span></div></div></div>
+    <div class="agd "><div class="d">DIM<b>6</b></div><div><div class="agr big"><span class="h">journée</span><span class="k remise"></span><span>Remise · TP2<span class="c">IFT-1004</span></span><span class="s"></span></div><div class="agr "><span class="h">14 h – 15 h 30</span><span class="k etude plan"></span><span>Ch. 3 Récursivité<span class="c">IFT-1004</span></span><span class="s">planifié</span></div></div></div>
+  </div>
+</main>
+<aside class="panel">
+  <div class="ptop"><span class="tab on">Détails</span><span class="tab">Cette semaine</span></div>
+  <div class="pbody">
+    <div>
+      <span class="chip"><span class="dot" style="background:var(--c-etude)"></span>Time-block d'étude</span>
+      <h2 style="margin-top:10px">Ch. 5 — Séries de Fourier</h2>
+      <div class="muted" style="font-size:13px">Mardi 1 décembre · 18 h 30 – 20 h</div>
+    </div>
+    <dl class="kv">
+      <dt>Cours</dt><dd><span class="mono">MAT-1900</span> Maths ingénieur</dd>
+      <dt>Prépare</dt><dd>Examen partiel 2 · ven. 4 déc.</dd>
+      <dt>Statut</dt><dd><span class="chip">Planifié</span></dd>
+      <dt>Placé par</dt><dd>Claude · revue du 30 nov.</dd>
+    </dl>
+    <div class="card">
+      <h3>Objectifs visés</h3>
+      <div class="obj"><span class="box half"></span><div>Calculer les coefficients d'une série de Fourier<div class="muted" style="font-size:12px">entamé lundi</div></div></div>
+      <div class="obj"><span class="box"></span>Appliquer le théorème de Parseval</div>
+      <div style="margin-top:10px"><div class="bar"><i style="width:58%"></i></div><div class="muted" style="font-size:12px;margin-top:6px">Chapitre 5 : 7 objectifs sur 12 maîtrisés</div></div>
+    </div>
+  </div>
+</aside>
+</div></body></html>

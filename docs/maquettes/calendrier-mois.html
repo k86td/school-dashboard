@@ -1,0 +1,94 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Calendrier — Mois</title><link rel="stylesheet" href="style.css"><style>.ev.tp.plan{background:transparent;border:1.5px dashed var(--c-tp);border-left-width:1.5px}
+.mois{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:30px repeat(5,minmax(0,1fr));overflow:hidden}
+.mois .dh{font-size:11.5px;color:var(--text-3);padding:8px 10px;border-bottom:1px solid var(--border-soft)}
+.mc{border-left:1px solid var(--border-soft);border-bottom:1px solid var(--border-soft);padding:6px 6px 6px;display:flex;flex-direction:column;gap:3px;min-height:0;overflow:hidden;position:relative}
+.mc:nth-child(7n+1){border-left:0}
+.mc .n{font:500 14px var(--serif);color:var(--text-2);padding:0 3px 2px}
+.mc.out .n{color:var(--text-3);opacity:.6}
+.mc.today .n{color:#1a1918;background:var(--accent);border-radius:50%;width:24px;height:24px;display:grid;place-items:center;padding:0}
+.mc.sel{background:#22211f;box-shadow:inset 0 0 0 1.5px var(--border)}
+.mc .pill{font-size:11px}
+.mc .lab{font-size:11px;color:var(--text-2);padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc .lab::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c-labo);margin-right:5px;vertical-align:1px}
+.load{margin-top:auto;display:flex;align-items:center;gap:6px;font:500 10.5px var(--mono);color:var(--text-3);padding:0 3px}
+.load .lb{flex:1;height:4px;border-radius:3px;background:var(--surface-2);display:flex;overflow:hidden}
+.load .lb i{display:block;height:100%}
+.load .e{background:var(--c-etude)} .load .t{background:var(--c-tp)}
+.mc.fin{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(255,255,255,.015) 8px 16px)}
+</style></head>
+<body><div class="app">
+<aside class="side">
+  <div class="brand">Études</div>
+  <nav class="nav">
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8.5 3v3.5M15.5 3v3.5"/></svg>Calendrier</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg>Cours</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M5.5 21V4.5"/><path d="M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"/></svg>Échéances</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg>Projets</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3.5h4"/></svg>Estimations</a>
+  </nav>
+  <h6>Session A2026 <svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5"/></svg></h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span>Circuits II<span class="sig">GEL-2001</span></div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span>Maths ingé.<span class="sig">MAT-1900</span></div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span>Programmation<span class="sig">IFT-1004</span></div>
+  <div class="course add"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Ajouter un cours</div>
+  <div class="me"><span class="avatar">T</span>Tristan</div>
+</aside>
+
+<main class="main">
+  <div class="top">
+    <h1>Décembre 2026</h1><span class="sub">fin de session le 18</span>
+    <div class="spacer"></div>
+    <span class="btn icon">‹</span><span class="btn">Aujourd'hui</span><span class="btn icon">›</span>
+    <div class="seg"><span>Jour</span><span>Semaine</span><span class="on">Mois</span><span>Agenda</span></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--c-exam)"></i>Examen</span>
+    <span><i style="background:var(--c-remise)"></i>Remise</span>
+    <span><i style="background:var(--c-labo)"></i>Labo</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(135deg,transparent 0 3px,rgba(255,255,255,.12) 3px 6px)"></i>hors session</span><div class="spacer"></div><span class="muted">Barre du jour :</span><span><i style="background:var(--c-etude)"></i>étude</span><span><i style="background:var(--c-tp)"></i>tâches</span>
+  </div>
+  <div class="mois">
+    <div class="dh">LUN</div><div class="dh">MAR</div><div class="dh">MER</div><div class="dh">JEU</div><div class="dh">VEN</div><div class="dh">SAM</div><div class="dh">DIM</div>
+    <div class="mc out"><span class="n">30</span><span class="lab">Labo 4 — Filtres actifs</span><div class="load"><span class="lb"><i class="e" style="width:30%"></i><i class="t" style="width:0%"></i></span>1 h 30</div></div>
+    <div class="mc today sel"><span class="n">1</span><div class="load"><span class="lb"><i class="e" style="width:60%"></i><i class="t" style="width:40%"></i></span>5 h</div></div>
+    <div class="mc "><span class="n">2</span><span class="pill remise">Rapport labo 3</span><span class="lab">Labo 5 — Listes</span><div class="load"><span class="lb"><i class="e" style="width:40%"></i><i class="t" style="width:0%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">3</span><div class="load"><span class="lb"><i class="e" style="width:40%"></i><i class="t" style="width:50%"></i></span>4 h 30</div></div>
+    <div class="mc "><span class="n">4</span><span class="pill exam">Partiel 2 · 9 h</span><div class="load"><span class="lb"><i class="e" style="width:0%"></i><i class="t" style="width:40%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">5</span><div class="load"><span class="lb"><i class="e" style="width:40%"></i><i class="t" style="width:0%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">6</span><span class="pill remise">TP2 — Parseur JSON</span><div class="load"><span class="lb"><i class="e" style="width:30%"></i><i class="t" style="width:0%"></i></span>1 h 30</div></div>
+    <div class="mc "><span class="n">7</span><span class="lab">Labo 6 — Oscillateurs</span><div class="load"><span class="lb"><i class="e" style="width:20%"></i><i class="t" style="width:20%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">8</span><div class="load"><span class="lb"><i class="e" style="width:30%"></i><i class="t" style="width:20%"></i></span>2 h 30</div></div>
+    <div class="mc "><span class="n">9</span><span class="lab">Labo 6 — Arbres</span><div class="load"><span class="lb"><i class="e" style="width:0%"></i><i class="t" style="width:40%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">10</span><div class="load"><span class="lb"><i class="e" style="width:40%"></i><i class="t" style="width:0%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">11</span><span class="pill remise">Projet ampli · rapport</span><div class="load"><span class="lb"><i class="e" style="width:0%"></i><i class="t" style="width:30%"></i></span>1 h 30</div></div>
+    <div class="mc "><span class="n">12</span><div class="load"><span class="lb"><i class="e" style="width:50%"></i><i class="t" style="width:0%"></i></span>2 h 30</div></div>
+    <div class="mc "><span class="n">13</span><div class="load"><span class="lb"><i class="e" style="width:40%"></i><i class="t" style="width:0%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">14</span><span class="pill exam">Final · GEL-2001</span><div class="load"><span class="lb"><i class="e" style="width:30%"></i><i class="t" style="width:0%"></i></span>1 h 30</div></div>
+    <div class="mc "><span class="n">15</span><div class="load"><span class="lb"><i class="e" style="width:50%"></i><i class="t" style="width:0%"></i></span>2 h 30</div></div>
+    <div class="mc "><span class="n">16</span><span class="pill exam">Final · MAT-1900</span><div class="load"><span class="lb"><i class="e" style="width:20%"></i><i class="t" style="width:0%"></i></span>1 h</div></div>
+    <div class="mc "><span class="n">17</span><div class="load"><span class="lb"><i class="e" style="width:40%"></i><i class="t" style="width:0%"></i></span>2 h</div></div>
+    <div class="mc "><span class="n">18</span><span class="pill exam">Final · IFT-1004</span></div>
+    <div class="mc fin"><span class="n">19</span></div>
+    <div class="mc fin"><span class="n">20</span></div>
+    <div class="mc fin"><span class="n">21</span></div>
+    <div class="mc fin"><span class="n">22</span></div>
+    <div class="mc fin"><span class="n">23</span></div>
+    <div class="mc fin"><span class="n">24</span></div>
+    <div class="mc fin"><span class="n">25</span></div>
+    <div class="mc fin"><span class="n">26</span></div>
+    <div class="mc fin"><span class="n">27</span></div><div class="mc fin"><span class="n">28</span></div><div class="mc fin"><span class="n">29</span></div><div class="mc fin"><span class="n">30</span></div><div class="mc fin"><span class="n">31</span></div><div class="mc fin out"><span class="n">1</span></div><div class="mc fin out"><span class="n">2</span></div><div class="mc fin out"><span class="n">3</span></div>
+  </div>
+</main>
+<aside class="panel">
+  <div class="ptop"><span class="ptitle">Mardi 1 décembre</span></div>
+  <div class="pbody">
+    <div class="muted" style="font-size:13px">5 h prévues · 3 h étude, 2 h tâches</div>
+    <div class="card"><h3>Blocs</h3>
+      <div class="obj"><span class="dot" style="background:var(--c-etude);margin-top:6px"></span><div style="flex:1">Ch. 5 Réponse en fréquence <span style="color:var(--c-etude)">✓</span><div class="muted" style="font-size:12px">9 h – 11 h · GEL-2001</div></div></div>
+      <div class="obj"><span class="dot" style="background:var(--c-tp);margin-top:6px"></span><div style="flex:1">TP2 — Parseur JSON<div class="muted" style="font-size:12px">13 h – 15 h · IFT-1004</div></div></div>
+      <div class="obj"><span class="dot" style="border:1.5px dashed var(--c-etude);background:none;margin-top:6px"></span><div style="flex:1">Ch. 5 Séries de Fourier<div class="muted" style="font-size:12px">18 h 30 – 20 h · MAT-1900</div></div></div>
+    </div>
+    <span class="btn" style="align-self:flex-start">Ouvrir la journée</span>
+  </div>
+</aside>
+</div></body></html>
