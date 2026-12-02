@@ -6,7 +6,9 @@ import { messageErreur } from "../agenda.js";
 import { renderDemande } from "./demande.js";
 import { NOTES, libelleNote } from "../revision.js";
 import { echeanceLiee, evenementModifiable } from "./evenement.js";
-import { demarrer } from "../glisser.js";
+import { demarrer, minutesAuY, aMinutes } from "../glisser.js";
+import { cleCategorie, ecartCategorie, dureeProposee, pct } from "../projets.js";
+import { nomTag, nomCategorie, evenements } from "./projets.js";
 
 const HOUR_PX = 46;
 const TYPE_LABEL = { examen: "Examen", remise: "Remise", labo: "Labo", etude: "Étude", tp: "TP / projet", autre: "Autre" };
@@ -84,7 +86,10 @@ export function renderSemaine(ctx) {
     const dayEvs = evs.filter((ev) => !ev.allDay && sameDay(ev.start, d));
     const lay = lanes(dayEvs);
     const col = h("div", { class: `day ${sameDay(d, now) ? "today" : ""}`, style: { height: `${heures.length * HOUR_PX}px` }, "data-jour": ymd(d) });
-    if (ctx.agenda?.calendarId) {
+    if (ctx.placement) {
+      col.addEventListener("pointermove", (e) => survoler(ctx, col, e, hMin));
+      col.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); survoler(ctx, col, e, hMin); poserBloc(ctx); }, true);
+    } else if (ctx.agenda?.calendarId) {
       col.title = "Glisser pour créer un événement";
       col.addEventListener("pointerdown", (e) => {
         if (e.target !== col) return;
@@ -92,6 +97,7 @@ export function renderSemaine(ctx) {
       });
     }
     for (const ev of dayEvs) col.appendChild(bloc(ctx, ev, lay.get(ev.id), hMin));
+    if (ctx.placement?.survol?.jour === ymd(d)) col.appendChild(fantome(ctx, hMin));
     if (sameDay(d, now)) {
       const m = (now.getHours() - hMin) * 60 + now.getMinutes();
       if (m >= 0 && m <= heures.length * 60) col.appendChild(h("div", { class: "now", style: { top: `${(m / 60) * HOUR_PX}px` } }));
@@ -101,9 +107,9 @@ export function renderSemaine(ctx) {
   const body = h("div", { class: "cal-body" }, hoursCol, ...cols);
   const scroller = h("div", { class: "cal-scroll", id: "cal-scroll" }, body);
 
-  const cal = h("div", { class: "cal" }, h("div", { class: "cal-inner" }, head, allday, scroller));
+  const cal = h("div", { class: `cal ${ctx.placement ? "placing" : ""}` }, h("div", { class: "cal-inner" }, head, allday, scroller));
 
-  return h("section", { class: "main", "aria-label": "Semaine" }, top, legend, banner(ctx), cal);
+  return h("section", { class: "main", "aria-label": "Semaine" }, top, ctx.placement ? bandePlacement(ctx) : legend, banner(ctx), cal);
 }
 
 function freshness(state) {
@@ -134,10 +140,11 @@ function bloc(ctx, ev, lay, hMin) {
   const w = 100 / (lay?.cols || 1);
   const cls = ["ev", TYPE_CLASS[ev.type]];
   if (estBloc(ev)) cls.push(`st-${ev.statut || "planifie"}`);
+  if (ev.tache) cls.push("tache");
   if (ctx.selection === ev.id) cls.push("sel");
   const style = { top: `${top}px`, height: `${hauteur}px`, left: `calc(${(lay?.col || 0) * w}% + 3px)`, width: `calc(${w}% - 6px)` };
   const attrs = { class: cls.join(" "), type: "button", style, "data-ev": ev.id, onclick: () => { if (!ctx.ignorerClic) ctx.select(ev.id, estBloc(ev)); } };
-  const mobile = ctx.agenda?.calendarId && evenementModifiable(ev) && !echeanceLiee(ctx.state, ev) && sameDay(ev.start, new Date(ev.end - 1));
+  const mobile = !ctx.placement && ctx.agenda?.calendarId && evenementModifiable(ev) && !echeanceLiee(ctx.state, ev) && sameDay(ev.start, new Date(ev.end - 1));
   if (mobile) cls.push("draggable");
   attrs.class = cls.join(" ");
   if (ev.type === "etude" && ev.statut === "partiel") attrs["--p"] = `${(proportion(ev) * 100).toFixed(0)}%`;
@@ -155,7 +162,7 @@ function bloc(ctx, ev, lay, hMin) {
   const el = h("button", attrs,
     h("span", { class: "t", style: { WebkitLineClamp: String(lignesTitre) } }, ev.titre),
     h("span", { class: "m" }, meta.join(" · ")),
-    ev.cours ? h("span", { class: "tag" }, ev.cours) : null,
+    ev.cours || ev.tagCat ? h("span", { class: "tag" }, ev.cours || nomTag(ctx.state, ev.tagCat)) : null,
     ev.statut === "complet" ? h("span", { class: "st-ic", "aria-label": "complété" }, "✓") : null,
     ev.statut === "partiel" ? h("span", { class: "st-ic" }, `${Math.round(proportion(ev) * 100)} %`) : null,
   );
@@ -192,6 +199,7 @@ export function renderPopover(ctx) {
       f.statut = k;
       if (k === "partiel" && f.fin >= hhmm(ev.end)) f.fin = hhmm(new Date(ev.start.getTime() + minutesPrevues(ev) * 30000));
       if (k === "depasse" && f.fin <= hhmm(ev.end)) f.fin = hhmm(new Date(ev.end.getTime() + 30 * 60000));
+      if (k === "complet" && f.fin > hhmm(ev.end)) f.fin = hhmm(ev.end);
       ctx.rerender();
     } }, h("b", null, ic), label);
 
@@ -200,10 +208,9 @@ export function renderPopover(ctx) {
       h("button", { class: "btn icon ghost", type: "button", title: "Modifier le bloc", "aria-label": "Modifier le bloc", onclick: () => ctx.openEventForm(ev.id) }, icon("crayon"))),
     h("div", { class: "muted small" }, `${ev.titre} · ${jourCourt(ev.start)} · ${heure(ev.start)} – ${heure(ev.end)}`),
     h("div", { class: "opts" }, opt("complet", "✓", "Complété"), opt("partiel", "½", "Partiel"), opt("depasse", "+", "Dépassé")),
-    f.statut !== "complet"
-      ? h("label", { class: "row", for: "pop-fin" }, h("span", { class: "muted" }, f.statut === "partiel" ? "Arrêté à" : "Fini à"),
-          h("input", { type: "time", id: "pop-fin", class: "input time", value: f.fin, step: 300, oninput: (e) => (f.fin = e.target.value) }))
-      : null,
+    h("label", { class: "row", for: "pop-fin" }, h("span", { class: "muted" }, f.statut === "partiel" ? "Arrêté à" : "Fini à"),
+      h("input", { type: "time", id: "pop-fin", class: "input time", value: f.fin, step: 300, oninput: (e) => (f.fin = e.target.value) }),
+      f.statut === "complet" ? h("span", { class: "muted small" }, "plus tôt si c'est le cas") : null),
     ev.type === "etude" ? h("div", { class: "col" },
       h("span", { class: "muted" }, "Comment tu as trouvé la séance ?"),
       h("div", { class: "notes", role: "group", "aria-label": "Note de la séance" },
@@ -240,8 +247,11 @@ export function seanceDoc(ev, tag, f) {
     cours: ev.cours, obj: ev.objIds, statut: f.statut, date: fin.toISOString(),
     minutes: Math.round((fin - ev.start) / 60000), note: f.note || null,
     commentaire: (f.commentaire || "").trim() || null, titre: ev.titre,
+    prevuMin: Math.round(minutesPrevues(ev)),
   };
   if (ev.echeance) doc.echeance = ev.echeance;
+  if (ev.tagCat) doc.tag = ev.tagCat;
+  if (ev.tache) { doc.tache = ev.tache; doc.projet = ev.projet; }
   return doc;
 }
 
@@ -259,6 +269,8 @@ async function enregistrer(ctx, ev, objs, f) {
     if (f.statut === "depasse" && f.fin <= hhmm(ev.end) && sameDay(ev.start, ev.end)) return toast("Pour un bloc dépassé, l'heure de fin doit suivre la fin prévue.", "bad");
     tag.fin = f.fin;
   }
+  // Complété plus tôt que prévu : la fin réelle compte pour l'écart prévu / réel.
+  if (f.statut === "complet" && /^\d{2}:\d{2}$/.test(f.fin || "") && f.fin < hhmm(ev.end) && f.fin > hhmm(ev.start)) tag.fin = f.fin;
   ctx.saving = true;
   ctx.rerender();
   try {
@@ -283,6 +295,8 @@ async function enregistrer(ctx, ev, objs, f) {
         if (!Object.keys(data).length) continue;
         try { await ctx.store.update(`objectifs/${o.id}`, data); } catch (e) { toast(`Objectif non mis à jour : ${e.message || e.code}`, "bad"); }
       }
+      const t = ev.tache && ctx.state.taches.find((x) => x.id === ev.tache);
+      if (t && (t.statut || "afaire") === "afaire") await ctx.store.update(`taches/${t.id}`, { statut: "encours" }).catch(() => {});
     }
   }
   ctx.saving = false;
@@ -322,6 +336,12 @@ function details(ctx, ev) {
     h("dl", { class: "kv" },
       ev.cours ? [h("dt", null, "Cours"), h("dd", null, h("span", { class: "mono" }, ev.cours), cours ? ` ${cours.nom}` : "")] : null,
       ech ? [h("dt", null, "Prépare"), h("dd", null, `${ech.titre} · ${jourCourt(dateEcheance(ech))}`)] : null,
+      !ev.cours && ev.tagCat ? [h("dt", null, "Tag"), h("dd", null, nomTag(state, ev.tagCat))] : null,
+      ev.tache ? (() => {
+        const t = state.taches.find((x) => x.id === ev.tache);
+        const p = state.projets.find((x) => x.id === ev.projet);
+        return [h("dt", null, "Tâche"), h("dd", null, t || p ? h("a", { class: "link", href: `#p-${ev.projet}`, onclick: () => (ctx.tacheSel = ev.tache) }, `${t?.titre || "?"}${p ? ` · ${p.titre}` : ""}`) : h("span", { class: "muted" }, "tâche supprimée"))];
+      })() : null,
       estBloc(ev) ? [h("dt", null, "Statut"), h("dd", null, h("span", { class: `pill-st st-${ev.statut}` }, STATUT_LABEL[ev.statut] || ev.statut),
         marque(ev) ? h("span", { class: "muted" }, ` ${duree(minutesFaites(ev))} faites`) : null)] : null,
       seance?.note || ev.tag?.note ? [h("dt", null, "Séance"), h("dd", null, h("span", { class: `pill-note n-${seance?.note || ev.tag.note}` }, libelleNote(seance?.note || ev.tag.note)))] : null,
@@ -381,3 +401,137 @@ function resumeSemaine(ctx) {
 }
 
 export { TYPE_CLASS, TYPE_LABEL, ymd };
+
+/* ------------------------------------------------------------ placer un bloc de tâche */
+
+function tacheEnPlacement(ctx) {
+  const pl = ctx.placement;
+  const t = pl && ctx.state.taches.find((x) => x.id === pl.tacheId);
+  const p = t && ctx.state.projets.find((x) => x.id === t.projet);
+  return t && p ? { pl, t, p } : null;
+}
+
+/** Plage du bloc fantôme d'après la case survolée. */
+function plagePlacement(pl) {
+  if (!pl.survol) return null;
+  const [y, m, d] = pl.survol.jour.split("-").map(Number);
+  const jour = new Date(y, m - 1, d);
+  const debutMin = Math.max(0, Math.min(pl.survol.min, 24 * 60 - pl.minutes));
+  const debut = aMinutes(jour, debutMin);
+  return { debut, fin: new Date(debut.getTime() + pl.minutes * 60000) };
+}
+
+function bandePlacement(ctx) {
+  const x = tacheEnPlacement(ctx);
+  if (!x) return null;
+  return h("div", { class: "placer", role: "status" },
+    h("span", { class: "ghostsw", "aria-hidden": "true" }),
+    h("span", null, "Placer un bloc pour ", h("b", null, x.t.titre), h("span", { class: "muted" }, ` · ${x.p.titre}`)),
+    h("span", { class: "chip mono" }, duree(x.pl.minutes)),
+    h("span", { class: "muted small hide-s" }, "Clique sur une case pour le poser · tu pourras l'étirer ensuite"),
+    h("span", { class: "spacer" }),
+    h("button", { class: "btn", type: "button", onclick: () => ctx.annulerPlacement() }, "Annuler ", h("span", { class: "muted mono kbd" }, "Échap")));
+}
+
+function fantome(ctx, hMin) {
+  const x = tacheEnPlacement(ctx);
+  const r = x && plagePlacement(x.pl);
+  if (!r) return null;
+  const el = h("div", { class: "ev tp tache ghost-pl", id: "pl-ghost", "aria-hidden": "true" },
+    h("span", { class: "t" }, x.t.titre), h("span", { class: "m" }), h("span", { class: "tag" }, x.p.cours || nomTag(ctx.state, x.p.tag || "")));
+  placerFantome(el, r, hMin);
+  return el;
+}
+
+function placerFantome(el, r, hMin) {
+  el.style.top = `${((r.debut.getHours() - hMin) * 60 + r.debut.getMinutes()) / 60 * HOUR_PX}px`;
+  el.style.height = `${Math.max(18, ((r.fin - r.debut) / 3600000) * HOUR_PX - 2)}px`;
+  el.querySelector(".m").textContent = `${heure(r.debut)} – ${heure(r.fin)}`;
+}
+
+const quandTexte = (r) => {
+  const s = `${JOURS_LONGS[r.debut.getDay()]} ${r.debut.getDate()} ${MOIS_LONGS[r.debut.getMonth()]} · ${heure(r.debut)} – ${heure(r.fin)}`;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** Le fantôme suit la souris sans re-rendre toute la page. */
+function survoler(ctx, col, e, hMin) {
+  const pl = ctx.placement;
+  if (!pl) return;
+  const min = minutesAuY(e.clientY - col.getBoundingClientRect().top, hMin, HOUR_PX);
+  const survol = { jour: col.dataset.jour, min };
+  if (pl.survol && pl.survol.jour === survol.jour && pl.survol.min === survol.min) return;
+  pl.survol = survol;
+  const r = plagePlacement(pl);
+  let el = document.getElementById("pl-ghost");
+  if (!el) { el = fantome(ctx, hMin); if (!el) return; }
+  if (el.parentElement !== col) col.appendChild(el);
+  placerFantome(el, r, hMin);
+  const q = document.getElementById("pl-quand");
+  if (q) q.textContent = quandTexte(r);
+}
+
+async function poserBloc(ctx) {
+  const x = tacheEnPlacement(ctx);
+  if (!x || x.pl.saving) return;
+  const r = plagePlacement(x.pl);
+  if (!r) return;
+  const { t, p, pl } = x;
+  const tag = { type: "tp", statut: "planifie", projet: p.id, tache: t.id.slice(p.id.length + 2) };
+  if (p.cours) tag.cours = p.cours; else if (p.tag) tag.tag = p.tag;
+  const sous = (t.sousTaches || []).filter((s, i) => pl.sous.has(i)).map((s) => `• ${s.texte}`);
+  const note = sous.length ? `Sous-tâches visées :\n${sous.join("\n")}` : "";
+  pl.saving = true;
+  ctx.rerender();
+  try {
+    const res = await ctx.agenda.creer({ titre: t.titre, tag, note, debut: r.debut, fin: r.fin });
+    ctx.placement = null;
+    ctx.selection = res.id || res.event?.id || null;
+    ctx.panelTab = "details";
+    toast(`Bloc posé pour « ${t.titre} ». Tu peux l'étirer ou le déplacer.`);
+  } catch (e) {
+    pl.saving = false;
+    toast(messageErreur(e), "bad");
+  }
+  ctx.rerender();
+}
+
+export function renderPlacementPanel(ctx) {
+  const x = tacheEnPlacement(ctx);
+  if (!x) return null;
+  const { pl, t, p } = x;
+  const { state } = ctx;
+  const cle = cleCategorie(p);
+  const ec = ecartCategorie(cle, state.seances, state.ecarts);
+  const r = plagePlacement(pl);
+  const sous = (t.sousTaches || []).map((s, i) => ({ ...s, i })).filter((s) => !s.fait);
+  const deja = evenements(state).filter((e) => e.tache === t.id && e.statut === "planifie" && e.end > state.now).sort((a, b) => a.start - b.start);
+  const regler = (d) => { pl.minutes = Math.max(15, Math.min(12 * 60, pl.minutes + d)); ctx.rerender(); };
+  return h("aside", { class: "panel", "aria-label": "Nouveau bloc" },
+    h("div", { class: "ptop" }, h("span", { class: "ptitle" }, "Nouveau bloc")),
+    h("div", { class: "pbody" },
+      h("div", null, h("span", { class: "chip" }, h("span", { class: "dot", style: { background: "var(--c-tp)" } }), p.titre),
+        h("h2", { class: "mt" }, t.titre),
+        h("div", { class: "muted small", id: "pl-quand" }, r ? quandTexte(r) : "Choisis une case dans la semaine.")),
+      h("div", { class: "card" }, h("h3", null, "Durée"),
+        h("div", { class: "row" },
+          h("button", { class: "btn icon", type: "button", "aria-label": "Raccourcir de 15 min", onclick: () => regler(-15) }, "−"),
+          h("span", { class: "serif adj" }, duree(pl.minutes)),
+          h("button", { class: "btn icon", type: "button", "aria-label": "Allonger de 15 min", onclick: () => regler(15) }, "+")),
+        h("p", { class: "muted small" }, ec.valeur ? `Temps restant sur la tâche, avec ton écart en ${nomCategorie(state, cle)} (${pct(ec.valeur)}).` : "Temps restant sur la tâche.")),
+      sous.length ? h("div", { class: "card" }, h("h3", null, "Sous-tâches visées ", h("span", { class: "opt-l" }, "· optionnel")),
+        ...sous.map((s) => h("label", { class: "check" },
+          h("input", { type: "checkbox", id: `pl-s-${s.i}`, checked: pl.sous.has(s.i), onchange: (e) => (e.target.checked ? pl.sous.add(s.i) : pl.sous.delete(s.i)) }),
+          h("span", null, s.texte)))) : null,
+      h("div", { class: "card" }, h("h3", null, "Déjà planifié"),
+        deja.length ? deja.map((e) => h("div", { class: "obj" }, h("span", { class: "dot", style: { background: "var(--c-tp)", marginTop: "7px" } }), `${JOURS[e.start.getDay()]} ${e.start.getDate()} · ${heure(e.start)} – ${heure(e.end)}`))
+          : h("div", { class: "muted small" }, "Aucun autre bloc.")),
+      pl.saving ? h("div", { class: "muted small" }, "Création du bloc…") : null));
+}
+
+/** Durée proposée au début du placement. */
+export function dureePlacement(ctx, t) {
+  const p = ctx.state.projets.find((x) => x.id === t.projet);
+  const ec = ecartCategorie(cleCategorie(p), ctx.state.seances, ctx.state.ecarts);
+  return dureeProposee(t, ctx.state.seances, ec.valeur);
+}

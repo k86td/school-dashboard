@@ -4,7 +4,7 @@
 
 export const TYPES = ["examen", "remise", "labo", "etude", "tp"];
 export const STATUTS = ["planifie", "complet", "partiel", "depasse", "manque"];
-const ORDRE = ["type", "cours", "obj", "echeance", "statut", "fin", "note"];
+const ORDRE = ["type", "cours", "tag", "projet", "tache", "obj", "echeance", "statut", "fin", "note"];
 
 // Google peut renvoyer une description éditée dans son interface en HTML (<br>).
 function lignes(desc) {

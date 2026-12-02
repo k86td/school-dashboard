@@ -82,7 +82,7 @@ export function renderEcheancePanel(ctx) {
   const e = state.echeances.find((x) => x.id === ctx.selection);
   const body = e ? detail(ctx, e) : h("p", { class: "muted" }, "Choisis une échéance pour voir sa préparation, les chapitres couverts et les blocs prévus.");
   return h("aside", { class: "panel", "aria-label": "Détails" },
-    h("div", { class: "ptop" }, h("span", { class: "tab on" }, "Détails")),
+    h("div", { class: "ptop" }, h("span", { class: "ptitle" }, "Détails")),
     h("div", { class: "pbody" }, body));
 }
 

@@ -4,9 +4,11 @@
 //   objectifs/{sigle__c5__o3}     { cours, chapitre, texte, statut, poids, dernierePratique, source, pages, maj }
 //   echeances/{sigle__id}         { cours, type, titre, date, heure?, chapitres?, effortHeures?, eventId? }
 //   sources/{id}                  { cours, type, titre, assetId?, pages?, chapitres }
-//   seances/{eventId}             { cours, obj, echeance?, statut, date, minutes, note, commentaire?, titre }
+//   seances/{eventId}             { cours, obj, echeance?, statut, date, minutes, prevuMin, note, commentaire?, titre, tache?, projet?, tag? }
 
-export const COLLECTIONS = ["cours", "chapitres", "objectifs", "echeances", "sources", "seances"];
+//   projets, tags, taches, ecarts : voir projets.js (docs/DESIGN.md §10.5)
+
+export const COLLECTIONS = ["cours", "chapitres", "objectifs", "echeances", "sources", "seances", "projets", "tags", "taches", "ecarts"];
 
 export class Store {
   constructor(db, onChange) {

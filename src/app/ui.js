@@ -32,6 +32,8 @@ const ICONS = {
   semaine: ["rect:3,5,18,16,2", "path:M3 10h18M8 3v4M16 3v4"],
   cours: ["path:M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z", "path:M8 9h6M8 13h6"],
   echeances: ["path:M12 3v4M12 17v4M3 12h4M17 12h4", "circle:12,12,4"],
+  projets: ["rect:3,4,18,16,2", "path:M7 9l1.5 1.5L11 8M7 14.5l1.5 1.5L11 13.5M13.5 9.5h4M13.5 15h4"],
+  estimations: ["circle:12,13,8", "path:M12 13l3-3M10 2h4M12 2v3"],
   gauche: ["path:M15 6l-6 6 6 6"],
   droite: ["path:M9 6l6 6-6 6"],
   fermer: ["path:M6 6l12 12M18 6L6 18"],
