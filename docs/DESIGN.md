@@ -514,3 +514,54 @@ Captures de la version construite dans [`captures/calendrier/construit/`](captur
 - « À planifier » (`src/app/aplanifier.js`, testé) : une tâche n'apparaît que si elle est à moi, ni terminée ni en attente, et qu'il reste au moins 15 min. Les chapitres entièrement planifiés passent en bas (sauf ordre manuel).
 - « Planifier » sur un chapitre ouvre le mode placement avec un fantôme terre cuite : bloc d'étude de 30 min à 2 h (le reste à planifier, borné), lié à l'échéance et aux objectifs non maîtrisés du chapitre. Sur une tâche : le temps à planifier, borné à 3 h.
 - Ordre manuel : glisser une ligne (ou ↑ ↓ au survol, pour le clavier) ; stocké dans `echeances/{id}.ordreManuel`, « réinitialiser » le retire.
+
+## 12. Horaire des cours
+
+Maquettes validées par Tristan le 1er décembre 2026 (soir) : [`horaire-semaine`](maquettes/horaire-semaine.html), [`horaire-cours`](maquettes/horaire-cours.html) (captures dans [`captures/horaire/`](captures/horaire/)).
+
+Principe : le cours lui-même n'est pas l'important. Ce qui compte, ce sont les remises et les examens, préparés par les objectifs (extraits puis pratiqués dans LearnHarness). L'horaire sert à savoir **quand** ont lieu les cours si on décide d'y aller, et **où en est la matière** selon le plan de cours.
+
+### 12.1 Séances dans le Calendrier
+
+![Horaire dans la semaine](captures/horaire/semaine.png)
+
+- Chaque séance de l'horaire s'affiche **en fond**, teintée de la couleur du cours : « Théorie · MAT-1900 », puis l'état et le chapitre prévu.
+- **J'y vais** : cadre plein, plus contrasté. **Pas cette fois** : hachuré pâle.
+- Une séance ne compte pas dans la charge (totaux, barre de charge du Mois) et **rien n'est ajouté à planifier** si on n'y va pas.
+- Un bloc qui chevauche une séance est décalé vers la droite pour que les deux restent visibles. Une séance « J'y vais » qui chevauche un bloc est un conflit à régler à la main (ou par Claude en revue) **[HYPOTHÈSE]**.
+- Clic sur une séance = panneau Détails : J'y vais / Pas cette fois, mention « Exception : d'habitude… · Revenir à l'habitude », chapitre prévu selon le plan de cours avec l'état de ses objectifs et « + Connaissances », habitude du cours et lien « Modifier l'horaire ».
+- Jour : même rendu que la semaine. Mois : rien (les séances ne sont pas des échéances). Agenda : une ligne grise par séance « J'y vais » seulement **[HYPOTHÈSE]**.
+
+### 12.2 Page du cours : « Horaire et plan de cours »
+
+![Horaire et plan de cours](captures/horaire/cours.png)
+
+La page d'un cours a deux onglets : **Objectifs** (l'écran actuel) et **Horaire et plan de cours**.
+
+- **Horaire de la session** : créneaux (jour, heures, local, théorie ou labo), dates de la session, dates sans cours (semaine de lecture, congés). « + Ajouter un créneau ».
+- **Est-ce que j'y vais ?** : habitude du cours, *J'y vais*, *Je n'y vais pas* ou *Je décide chaque semaine* (les séances restent alors « à décider », en pointillé gris). Chaque séance peut faire exception depuis le Calendrier.
+- **Plan de cours** : une ligne par séance, groupée par semaine : date, matière prévue (chapitre), présence (allé / pas allé / j'y vais / je n'y vais pas), objectifs du chapitre (« N extraits » ou « à extraire »). La prochaine séance est mise en évidence ; l'en-tête dit « rendu au ch. N ».
+- « Importer le plan de cours (PDF) » : Claude lit le PDF et propose les lignes (chapitre par séance), que Tristan corrige au besoin. Claude peut aussi remplir l'horaire et le plan via `ArtifactData`.
+- « à extraire » signale qu'un chapitre arrive (ou est passé) sans objectifs : c'est le rappel d'extraire les objectifs avant de les pratiquer.
+
+### 12.3 Données (proposées)
+
+Les séances sont générées par la page à partir de l'horaire ; elles ne sont **pas** créées dans Google Agenda (pas de bruit dans l'agenda, rien à synchroniser) **[HYPOTHÈSE]**. Seules les exceptions et le plan sont stockés.
+
+```
+cours/{sigle}                 (existant) + horaire: [{ jour: 1..7, debut: "08:30", fin: "11:20", local?, type: theorie|labo }],
+                              finSession?: "AAAA-MM-JJ", sansCours: ["AAAA-MM-JJ" | "AAAA-MM-JJ..AAAA-MM-JJ"],
+                              presence: oui|non|decide
+plansCours/{sigle__AAAA-MM-JJ__HHMM}  { cours, date, debut, chapitre?: "c7", matiere?: texte libre,
+                                        presence?: oui|non }   // exception à l'habitude
+```
+
+- `seances` est déjà pris par l'historique des blocs d'étude (§4.2) : d'où `plansCours`.
+- Une séance sans document suit l'habitude du cours ; « Revenir à l'habitude » retire `presence`.
+- « Allé / pas allé » d'une séance passée = sa présence (on ne demande pas de confirmation après coup) **[HYPOTHÈSE]**.
+- « Rendu au ch. N » = chapitre de la dernière séance passée qui en a un.
+
+### 12.4 Questions ouvertes
+
+- Les labos récurrents de l'horaire remplacent-ils les événements `type=labo` actuels, ou ces derniers restent-ils pour les labos à remise ?
+- Claude doit-il, en revue, proposer d'extraire les objectifs d'un chapitre « à extraire » dont la séance approche ?
