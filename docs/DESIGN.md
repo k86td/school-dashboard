@@ -68,7 +68,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 ![Vue semaine](captures/semaine.png)
 
-- Grille lundi → dimanche, 8 h → 22 h, ligne « maintenant » sur la journée en cours.
+- Grille lundi → dimanche, 8 h → minuit (la grille défile), ligne « maintenant » sur la journée en cours.
 - Rangée « journée » en haut pour les remises (échéance à 23 h 59).
 - Bloc sélectionné : contour accent.
 - **États d'un bloc d'étude** (les autres types restent pleins) :
