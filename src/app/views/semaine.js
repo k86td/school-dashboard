@@ -101,9 +101,9 @@ export function renderSemaine(ctx) {
   return h("section", { class: "main", "aria-label": "Semaine" }, top, ctx.placement ? bandePlacement(ctx) : legend, banner(ctx), cal);
 }
 
-/** Plage horaire : 8 h → 22 h, élargie si un événement déborde. */
+/** Plage horaire : 8 h → minuit, élargie plus tôt si un événement commence avant 8 h. */
 function plageHoraire(evs) {
-  let hMin = 8, hMax = 22;
+  let hMin = 8, hMax = 24;
   for (const ev of evs) {
     if (ev.allDay) continue;
     hMin = Math.min(hMin, ev.start.getHours());
