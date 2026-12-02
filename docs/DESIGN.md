@@ -82,7 +82,7 @@ Couleur par **type** d'événement (le cours est une étiquette mono) :
 
 - **Clic sur un bloc d'étude** : un popover « Comment ça s'est passé ? » avec trois choix (Complété, Partiel, Dépassé), l'heure de fin réelle (pour Partiel et Dépassé), **une note pour toute la séance** (Raté, Difficile, Correct, Facile) et un commentaire libre facultatif. Les objectifs de la séance sont listés pour rappel, sans case à cocher : on ne note jamais un objectif seul (trop précis pour s'en souvenir après coup). « Enregistrer » met à jour l'événement (balise `statut`, `fin`, `note`), écrit la séance dans la base (`seances`) et la dernière pratique des objectifs visés. C'est optionnel : si rien n'est saisi, la revue avec Claude le demande. La méthode qui exploite ces notes est au §5.3.
 - Panneau de droite (comme le panneau « Threads » de Claude) : détails du bloc, objectifs visés et progression du chapitre. La balise technique de l'événement n'est jamais affichée.
-- Onglets Semaine / Jour / Liste : seule la semaine est prévue en V1 **[HYPOTHÈSE]**.
+- Onglets Semaine / Jour / Liste : seule la semaine est prévue en V1 **[HYPOTHÈSE]**. Remplacé par la vue Calendrier (Jour / Semaine / Mois / Agenda), voir §11.
 
 ### 3.2 Cours et objectifs
 
@@ -396,7 +396,7 @@ Principe : simple et convivial ; tout se fait à la main, Claude a les mêmes ou
 - Un **bloc fantôme** pointillé violet, avec une ombre (il « flotte »), suit la souris ; il est dimensionné au temps restant corrigé par l'écart. Un clic le pose, puis on l'étire ou le déplace comme les autres blocs (glisser existe déjà).
 - Panneau « Nouveau bloc » : durée (− / +), sous-tâches visées (optionnel), blocs déjà planifiés.
 - Le bloc reste lié à la tâche ; une fois fait, on indique la fin réelle et son temps s'ajoute au réel de la tâche.
-- Le sélecteur Semaine / Jour / Liste n'est pas prévu : s'il est voulu un jour, ce sera une feature à part, avec sa maquette.
+- Le sélecteur de vues est conçu au §11 (Calendrier : Jour / Semaine / Mois / Agenda).
 
 ### 10.4 Estimations : écart prévu / réel
 
@@ -435,3 +435,70 @@ Construit tel quel (1er décembre 2026), avec ces précisions :
 
 - Les tâches perso sans cours ni échéance doivent-elles apparaître dans la revue avec Claude ?
 - Demi-vie et seuil de l'écart (5 blocs, 4 minimum) : à confirmer à l'usage.
+
+## 11. Vue Calendrier et barre latérale
+
+Maquettes validées par Tristan le 1er décembre 2026 (soir) : [`calendrier-semaine`](maquettes/calendrier-semaine.html), [`calendrier-semaine-planifier`](maquettes/calendrier-semaine-planifier.html), [`calendrier-jour`](maquettes/calendrier-jour.html), [`calendrier-mois`](maquettes/calendrier-mois.html), [`calendrier-agenda`](maquettes/calendrier-agenda.html) (captures dans [`captures/calendrier/`](captures/calendrier/)). La barre latérale de toutes les maquettes suit maintenant le §11.7.
+
+### 11.1 Nom et sélecteur
+
+- L'écran « Semaine » devient **Calendrier** (barre latérale et route).
+- Sélecteur en haut à droite : **Jour / Semaine / Mois / Agenda**, avec ‹ Aujourd'hui › pour naviguer dans l'échelle choisie. Le dernier choix est mémorisé (préférence locale) **[HYPOTHÈSE]**.
+- Mêmes couleurs et mêmes états de blocs partout : étude en terre cuite (pointillé = planifié), tâche en violet (pointillé = planifié), examens, remises, labos pleins. La légende dit « Tâche / projet ».
+- Clic sur un bloc = panneau Détails à droite, dans toutes les vues.
+
+### 11.2 Semaine
+
+![Calendrier, semaine](captures/calendrier/semaine.png)
+
+Identique à la vue semaine actuelle (§3.1), avec le nouveau sélecteur.
+
+![Cette semaine : à planifier](captures/calendrier/semaine-a-planifier.png)
+
+L'onglet **Cette semaine** du panneau droit devient l'aide à la planification (même composant que la colonne de la vue Jour, §11.3) : total de la semaine (étude planifiée, faite, tâches), prochaines échéances avec l'étude à planifier, tâches à planifier. « Planifier » ouvre le mode placement du §10.3.
+
+### 11.3 Jour
+
+![Calendrier, jour](captures/calendrier/jour.png)
+
+- La journée occupe la partie gauche ; les blocs y prennent toute la largeur (pas de grand vide, pas de très longs rectangles). Une heure = 54 px au lieu de 46.
+- Chaque bloc montre en plus ses objectifs (étude) ou sous-tâches (tâche) : ● fait, ○ à faire ; un bloc d'étude fait affiche sa note.
+- En haut à droite de la légende : total du jour (prévu, fait).
+- **Colonne droite** : 
+  - *Prochaines échéances* (7 jours). Un examen se déplie : barre de préparation et **étude à planifier par chapitre** (temps restant, déjà planifié, dernière pratique), chaque ligne avec « Planifier ». Un chapitre entièrement planifié reste en gris.
+  - *Tâches à planifier* : tâches avec du temps restant non planifié, avec « Planifier ».
+
+### 11.4 Mois
+
+![Calendrier, mois](captures/calendrier/mois.png)
+
+- Grille 7 colonnes × 5 ou 6 semaines. Une case ne liste pas les blocs : seulement examens et remises (pastilles), labos (une ligne avec un point), et une **barre de charge** (orange = étude, violet = tâches) avec le total d'heures.
+- Jour courant : numéro dans une pastille accent. Après la fin de session : cases hachurées (« hors session »).
+- Clic sur une case : le panneau droit liste les blocs du jour, avec « Ouvrir la journée » (vue Jour).
+
+### 11.5 Agenda
+
+![Calendrier, agenda](captures/calendrier/agenda.png)
+
+- Liste continue à partir d'aujourd'hui, groupée par jour : heure, type (carré plein ou pointillé = planifié), titre, sigle, état à droite (✓ fini, « planifié », local, « avec Julie »).
+- Examens et remises en gras ; ligne orange à l'heure actuelle.
+- Filtre Tout / Échéances / Blocs.
+
+### 11.6 « À planifier » : calculs et ordre
+
+- **Tâche** : à planifier = estimé corrigé par l'écart (§10.4) − réel − durée des blocs planifiés à venir (jamais sous 0). Un bloc plus court que le reste laisse la tâche dans la liste avec le solde. Une tâche marquée terminée sort de la liste, même s'il restait du budget (l'écart enregistre « plus court que prévu »).
+- **Étude** : pour chaque échéance, les chapitres couverts sont triés par la priorité du §5.3 (poids × risque d'oubli) : jamais pratiqué d'abord, puis pratiqué il y a longtemps ou mal noté. Le temps à planifier vient du même calcul (§5.1) moins les blocs déjà planifiés.
+- **Ordre manuel** : on peut glisser un chapitre plus haut ou plus bas ; cet ordre l'emporte sur le calcul (Claude le respecte aussi en revue) jusqu'à l'échéance. Une mention « ordre manuel · réinitialiser » apparaît alors. Stockage proposé : `echeances/{id}.ordreManuel: [ids de chapitres]`.
+
+### 11.7 Barre latérale
+
+![Barre latérale](captures/calendrier/barre-laterale.png)
+
+Dans l'esprit de la barre latérale de claude.ai :
+
+- Titre « Études » en serif, sans le carré orange.
+- Icônes au trait fin (1,5 px), bouts et angles arrondis, 18 px, gris ; l'élément actif a un fond doux et une icône plus claire. Calendrier (calendrier), Cours (livre ouvert ; « Cours et objectifs » raccourci en « Cours »), Échéances (drapeau), Projets (dossier), Estimations (minuteur).
+- Plus d'espace entre les éléments, coins de 10 px.
+- « Session A2026 ⌄ » repliable ; chaque cours : point de couleur, nom, sigle discret à droite. « + Ajouter un cours » en gris.
+- En bas : avatar neutre et prénom, sans séparateur.
+
