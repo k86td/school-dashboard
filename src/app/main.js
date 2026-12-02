@@ -21,7 +21,7 @@ document.documentElement.lang ||= "fr"; // césure française des titres de bloc
 const state = {
   now: new Date(),
   cours: [], chapitres: [], objectifs: [], echeances: [], sources: [], seances: [],
-  projets: [], tags: [], taches: [], ecarts: [],
+  projets: [], tags: [], taches: [], ecarts: [], plansCours: [],
   dbReady: false, dbError: null,
   weekEvents: [], horizonEvents: [], weekCurrentEvents: [], moisEvents: [],
   agendaLoading: true, agendaError: null, agendaStoredAt: null, agendaRevalidating: false,

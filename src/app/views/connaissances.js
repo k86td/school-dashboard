@@ -34,7 +34,7 @@ function pdfjs() {
   return pdfjsPromise;
 }
 
-async function extrairePdf(file, onProgress) {
+export async function extrairePdf(file, onProgress) {
   const lib = await pdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const pages = [];

@@ -565,3 +565,14 @@ plansCours/{sigle__AAAA-MM-JJ__HHMM}  { cours, date, debut, chapitre?: "c7", mat
 
 - Les labos récurrents de l'horaire remplacent-ils les événements `type=labo` actuels, ou ces derniers restent-ils pour les labos à remise ?
 - Claude doit-il, en revue, proposer d'extraire les objectifs d'un chapitre « à extraire » dont la séance approche ?
+
+### 12.5 Construit (2 décembre 2026)
+
+Captures de la version construite dans [`captures/horaire/construit/`](captures/horaire/construit/). Précisions :
+
+- Calculs dans `src/app/horaire.js` (testé) ; affichage et écriture dans `src/app/views/horaire.js`. Nouvelle collection `plansCours`.
+- Habitude par défaut d'un cours sans `presence` : **J'y vais**. « Je décide chaque semaine » affiche la séance en gris pointillé, « à décider ».
+- Fin de session : `cours.finSession`, sinon la date de la dernière échéance du cours.
+- Semaine et Jour : séances en fond ; un bloc qui chevauche une séance est décalé de 22 px et reçoit un fond opaque. La légende montre « Cours : j'y vais / pas cette fois » dès qu'un cours a un horaire. Agenda (filtre « Tout ») : une ligne par séance où l'on va. Mois : rien.
+- Page du cours : onglets **Objectifs** / **Horaire et plan de cours**. Créneaux modifiables en ligne, dates de session et jours sans cours (date ou plage). Plan : chapitre choisi dans la liste des chapitres du cours, ou matière libre ; clic sur la présence pour la changer (aussi pour une séance passée) ; les semaines passées sont repliées sauf la précédente.
+- « Importer le plan de cours (PDF) » : texte extrait du PDF, Claude associe chaque séance à un chapitre existant ou à une matière libre ; les lignes sont écrites directement, à corriger au besoin.

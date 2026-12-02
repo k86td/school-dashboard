@@ -20,7 +20,7 @@ python3 -m http.server 8765    # puis http://localhost:8765/dev/
 ## Publier
 
 Après un merge dans `main`, publier `src/index.html` comme nouvelle version du même artifact,
-avec `style.css` et chaque fichier de `src/app/` dans `files`, et les capacités :
+avec `style.css` et chaque fichier de `src/app/` (y compris `app/views/`) dans `files`, et les capacités :
 
 ```json
 {

@@ -7,8 +7,9 @@
 //   seances/{eventId}             { cours, obj, echeance?, statut, date, minutes, prevuMin, note, commentaire?, titre, tache?, projet?, tag? }
 
 //   projets, tags, taches, ecarts : voir projets.js (docs/DESIGN.md §10.5)
+//   plansCours/{sigle__AAAA-MM-JJ__HHMM} { cours, date, debut, chapitre?, matiere?, presence? } : voir horaire.js (§12.3)
 
-export const COLLECTIONS = ["cours", "chapitres", "objectifs", "echeances", "sources", "seances", "projets", "tags", "taches", "ecarts"];
+export const COLLECTIONS = ["cours", "chapitres", "objectifs", "echeances", "sources", "seances", "projets", "tags", "taches", "ecarts", "plansCours"];
 
 export class Store {
   constructor(db, onChange) {
