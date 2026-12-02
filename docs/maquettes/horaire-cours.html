@@ -1,0 +1,93 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Cours — Horaire et plan de cours</title><link rel="stylesheet" href="style.css">
+<style>
+.wrap{padding:22px 36px;overflow:auto;display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.tabs{display:flex;gap:4px;padding:0 36px;border-bottom:1px solid var(--border-soft)}
+.tabs span{padding:11px 4px;margin-right:18px;font-size:13.5px;color:var(--text-2);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--text);border-color:var(--accent)}
+.slot{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border-soft);font-size:13.5px}
+.slot:last-of-type{border:0}
+.slot .d{font-weight:600;width:78px}
+.kind{font-size:11px;border-radius:6px;padding:2px 7px;background:color-mix(in srgb,#c586c0 18%,transparent);color:#dcb0d8}
+.kind.lab{background:#1f3530;color:#8fd6c3}
+.add{color:var(--text-3);font-size:13px;margin-top:8px;display:block}
+.radio{display:flex;flex-direction:column;gap:7px;font-size:13px}
+.radio div{display:flex;gap:9px;align-items:center;color:var(--text-2)}
+.radio i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--text-3);flex:none}
+.radio .on{color:var(--text)}.radio .on i{border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--surface),inset 0 0 0 7px var(--accent)}
+.plan{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;overflow:hidden}
+.plan .ph{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border-soft)}
+.plan .ph b{font:500 16px var(--serif)}
+.r{display:grid;grid-template-columns:120px 1fr 130px 150px;gap:12px;align-items:center;padding:8px 16px;font-size:13px;border-bottom:1px solid var(--border-soft)}
+.r:last-child{border:0}
+.r.hd{font-size:11.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em;padding-top:10px}
+.r.past{color:var(--text-3)}
+.r.cur{background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+.r.wk{display:block;font-size:11.5px;color:var(--text-3);padding:6px 16px;background:var(--bg-side)}
+.pr{font-size:11.5px;border-radius:6px;padding:2px 8px;justify-self:start}
+.pr.go{background:color-mix(in srgb,#c586c0 22%,transparent);color:#e6c3e2}
+.pr.skip{color:var(--text-3);background:var(--surface-2)}
+.ob{font-size:12px}.ob.ok{color:#a8d59a}.ob.no{color:var(--c-remise)}
+.lk{color:var(--accent);font-size:12.5px}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand">Études</div>
+  <nav class="nav">
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8.5 3v3.5M15.5 3v3.5"/></svg>Calendrier</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg>Cours</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M5.5 21V4.5"/><path d="M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"/></svg>Échéances</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg>Projets</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3.5h4"/></svg>Estimations</a>
+  </nav>
+  <h6>Session A2026 <svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5"/></svg></h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span>Circuits II<span class="sig">GEL-2001</span></div>
+  <div class="course on"><span class="dot" style="background:#c586c0"></span>Maths ingé.<span class="sig">MAT-1900</span></div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span>Programmation<span class="sig">IFT-1004</span></div>
+  <div class="course add"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Ajouter un cours</div>
+  <div class="me"><span class="avatar">T</span>Tristan</div>
+</aside>
+
+<main class="main">
+  <div class="top"><h1><span class="mono" style="font-size:15px;color:var(--text-2)">MAT-1900</span> &nbsp;Mathématiques de l'ingénieur</h1><div class="spacer"></div><span class="btn">+ Échéance</span><span class="btn primary">+ Connaissances</span></div>
+  <div class="tabs"><span>Objectifs</span><span class="on">Horaire et plan de cours</span></div>
+  <div class="wrap">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <h3>Horaire de la session</h3>
+        <div class="slot"><span class="d">Lundi</span><span>8 h 30 – 11 h 20 <span class="muted">· VCH-2830</span></span><span class="kind">Théorie</span></div>
+        <div class="slot"><span class="d">Mercredi</span><span>8 h – 9 h 50 <span class="muted">· VCH-2830</span></span><span class="kind">Théorie</span></div>
+        <span class="add">+ Ajouter un créneau</span>
+        <dl class="kv" style="margin-top:14px;grid-template-columns:110px 1fr">
+          <dt>Session</dt><dd>31 août → 18 déc.</dd>
+          <dt>Pas de cours</dt><dd>12–16 oct. (lecture)<br><span class="add" style="margin:0">+ Ajouter une date</span></dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>Est-ce que j'y vais ?</h3>
+        <div class="radio">
+          <div><i></i>J'y vais</div>
+          <div class="on"><i></i>Je n'y vais pas</div>
+          <div><i></i>Je décide chaque semaine</div>
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:10px">Habitude par défaut. Chaque séance peut faire exception dans le Calendrier.</div>
+      </div>
+    </div>
+    <div class="plan">
+      <div class="ph"><b>Plan de cours</b><span class="muted" style="font-size:12.5px">28 séances · rendu au ch. 6</span><div class="spacer"></div><span class="btn">Importer le plan de cours (PDF)</span></div>
+      <div class="r hd"><span>Séance</span><span>Matière prévue</span><span>Présence</span><span>Objectifs</span></div>
+      <div class="r wk">Semaine 12 · 23 nov.</div>
+      <div class="r past"><span>lun. 23 nov.</span><span>Ch. 5 — Séries de Fourier (suite)</span><span class="pr skip">pas allé</span><span class="ob ok">12 extraits</span></div>
+      <div class="r past"><span>mer. 25 nov.</span><span>Ch. 6 — EDP : séparation des variables</span><span class="pr go">✓ allé</span><span class="ob ok">9 extraits</span></div>
+      <div class="r wk">Semaine 13 · 30 nov. (cette semaine)</div>
+      <div class="r past"><span>lun. 30 nov.</span><span>Ch. 6 — EDP : équation de la chaleur</span><span class="pr skip">pas allé</span><span class="ob ok">9 extraits</span></div>
+      <div class="r cur"><span>mer. 2 déc.</span><span><b>Ch. 7 — Transformée de Fourier</b></span><span class="pr go">✓ j'y vais</span><span class="ob no">à extraire</span></div>
+      <div class="r wk">Semaine 14 · 7 déc.</div>
+      <div class="r"><span>lun. 7 déc.</span><span>Ch. 7 — Transformée de Fourier (suite)</span><span class="pr skip">je n'y vais pas</span><span class="ob no">à extraire</span></div>
+      <div class="r"><span>mer. 9 déc.</span><span>Ch. 8 — Applications</span><span class="pr skip">je n'y vais pas</span><span class="muted" style="font-size:12px">—</span></div>
+      <div class="r wk">Semaine 15 · 14 déc.</div>
+      <div class="r"><span>lun. 14 déc.</span><span>Révision</span><span class="pr skip">je n'y vais pas</span><span class="muted" style="font-size:12px">—</span></div>
+      <div class="r"><span>mer. 16 déc.</span><span style="color:var(--c-exam)">Examen final</span><span class="muted" style="font-size:12px">échéance</span><span class="muted" style="font-size:12px">—</span></div>
+    </div>
+  </div>
+</main>
+</div></body></html>
