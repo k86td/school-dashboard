@@ -1,18 +1,30 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Calendrier — Jour</title><link rel="stylesheet" href="style.css"><style>.ev.tp.plan{background:transparent;border:1.5px dashed var(--c-tp);border-left-width:1.5px}
-.calj{flex:1;display:grid;grid-template-columns:52px 1fr;grid-template-rows:auto auto 1fr;overflow:hidden}
+.calj{flex:1;display:grid;grid-template-columns:52px minmax(0,1fr) 330px;grid-template-rows:auto auto 1fr;overflow:hidden}
 .calj .head{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;padding:10px 20px 10px 62px;border-bottom:1px solid var(--border-soft);font-size:12px;color:var(--text-3)}
-.calj .allday{grid-column:1/-1;display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border-soft)}
+.calj .allday{grid-column:1/3;display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border-soft)}
 .calj .allday .lbl{width:42px;font-size:10.5px;color:var(--text-3)}
 .calj .day{background-color:#22211f;background-size:100% 54px}
 .calj .hours div{height:54px}
 .calj .allday > span{display:flex;align-items:center;gap:6px}
-.calj .ev{right:auto;width:min(560px,70%);padding:7px 10px;font-size:12.5px}
+.calj .ev{right:10px;padding:7px 10px;font-size:12.5px}
 .calj .ev .m{font-size:12px}
 .calj .ev ul{list-style:none;margin-top:4px;color:var(--text-2);font-size:12px}
 .calj .ev li::before{content:"○ ";color:var(--text-3)}
 .calj .ev li.ok::before{content:"● ";color:var(--c-etude)}
 .calj .ev.tp li.ok::before{color:var(--c-tp)}
 .calj .ev .tag{position:absolute;top:7px;right:10px}
+.jside{grid-column:3;grid-row:1/3;border-left:1px solid var(--border-soft);padding:16px;display:flex;flex-direction:column;gap:18px;overflow:auto}
+.jside h5{font:600 11.5px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.jrow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:13px;border-bottom:1px solid var(--border-soft)}
+.jrow:last-child{border:0}
+.jrow .when{width:44px;flex:none;color:var(--text-3);font-size:12px}
+.jrow .bar{margin-top:6px}
+.ring{width:14px;height:14px;border-radius:50%;border:1.5px dashed var(--c-tp);flex:none;margin-top:3px}
+.sub-list{margin-top:8px;border-left:1px solid var(--border);padding-left:10px;display:flex;flex-direction:column;gap:2px}
+.srow{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:12.5px}
+.ring.et{border-color:var(--c-etude);width:12px;height:12px}
+.ring.full{border-style:solid;background:var(--accent-soft)}
+.btn.sm{padding:2px 8px;font-size:11.5px}
 </style></head>
 <body><div class="app">
 <aside class="side">
@@ -48,13 +60,30 @@
     <div class="spacer"></div><span class="muted">4 h 30 prévues · 1 h 30 faite</span>
   </div>
   <div class="calj">
-    <div class="allday"><span class="lbl">journée</span><span class="muted" style="font-size:12px">Rien aujourd'hui · demain : <span class="pill remise">Remise · Rapport labo 3</span></span></div>
+    <div class="allday"><span class="lbl">journée</span></div>
     <div class="hours"><div>8 h</div><div>9 h</div><div>10 h</div><div>11 h</div><div>12 h</div><div>13 h</div><div>14 h</div><div>15 h</div><div>16 h</div><div>17 h</div><div>18 h</div><div>19 h</div><div>20 h</div><div>21 h</div></div>
     <div class="day">
       <div class="ev etude depasse" style="top:54px;height:108px"><span class="tag" style="right:auto;left:auto;position:static;float:right">GEL-2001</span><div class="t">Ch. 5 Réponse en fréquence <span style="color:var(--c-etude)">✓</span></div><div class="m">9 h – 10 h 30 · fini 11 h · Correct</div><ul><li class="ok">Diagramme de Bode d'un 1er ordre</li><li class="ok">Fréquence de coupure</li></ul><div class="over" style="height:27px">+30 min</div></div>
       <div class="ev tp" style="top:216px;height:108px"><span class="tag" style="position:static;float:right">IFT-1004</span><div class="t">TP2 — Parseur JSON</div><div class="m">13 h – 15 h · avec Julie</div><ul><li class="ok">Lexer : chaînes</li><li>Lexer : nombres</li></ul></div>
       <div class="now" style="top:440px"></div>
       <div class="ev etude sel" style="top:567px;height:81px"><span class="tag" style="position:static;float:right">MAT-1900</span><div class="t">Ch. 5 Séries de Fourier</div><div class="m">18 h 30 – 20 h · prépare l'examen partiel 2 (ven.)</div><ul><li>Coefficients d'une série de Fourier · Théorème de Parseval</li></ul></div>
+    </div>
+    <div class="jside">
+      <div><h5>Prochaines échéances</h5>
+        <div class="jrow"><span class="when">mer. 2</span><div style="flex:1"><span class="dot" style="background:var(--c-remise);display:inline-block;margin-right:6px"></span>Rapport labo 3 <span class="muted mono" style="font-size:11px">GEL-2001</span></div></div>
+        <div class="jrow" style="flex-wrap:wrap"><span class="when">ven. 4</span><div style="flex:1"><span class="dot" style="background:var(--c-exam);display:inline-block;margin-right:6px"></span>Examen partiel 2 <span class="muted mono" style="font-size:11px">MAT-1900</span> <span class="muted" style="float:right">⌄</span>
+          <div class="bar"><i style="width:58%"></i></div><div class="muted" style="font-size:11.5px;margin-top:3px">Préparation 58 % · 2 h 30 d'étude à planifier</div>
+          <div class="sub-list">
+            <div class="srow"><span class="ring et"></span><div style="flex:1">Ch. 6 Équations aux dérivées partielles<div class="muted" style="font-size:11.5px">1 h 30 à planifier · 2 h déjà planifiées</div></div><span class="btn sm">Planifier</span></div>
+            <div class="srow"><span class="ring et"></span><div style="flex:1">Ch. 4 Laplace<div class="muted" style="font-size:11.5px">1 h à planifier · dernière pratique lun.</div></div><span class="btn sm">Planifier</span></div>
+            <div class="srow" style="color:var(--text-3)"><span class="ring et full"></span><div style="flex:1">Ch. 5 Séries de Fourier<div style="font-size:11.5px">tout planifié · ce soir</div></div></div>
+          </div></div></div>
+        <div class="jrow"><span class="when">dim. 6</span><div style="flex:1"><span class="dot" style="background:var(--c-remise);display:inline-block;margin-right:6px"></span>TP2 — Parseur JSON <span class="muted mono" style="font-size:11px">IFT-1004</span></div></div>
+      </div>
+      <div><h5>Tâches à planifier</h5>
+        <div class="jrow"><span class="ring"></span><div style="flex:1">Lexer : nombres<div class="muted" style="font-size:11.5px">TP2 · 30 min à planifier · 45 min planifiées</div></div><span class="btn sm">Planifier</span></div>
+        <div class="jrow"><span class="ring"></span><div style="flex:1">Rapport : conclusion<div class="muted" style="font-size:11.5px">Projet ampli · 45 min</div></div><span class="btn sm">Planifier</span></div>
+      </div>
     </div>
   </div>
 </main>
