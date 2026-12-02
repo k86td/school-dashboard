@@ -43,6 +43,8 @@ const ICONS = {
   plus: ["path:M12 5v14M5 12h14"],
   fichier: ["path:M6 3h8l4 4v14H6z", "path:M14 3v4h4"],
   rafraichir: ["path:M20 11a8 8 0 1 0-2.3 5.7", "path:M20 4v7h-7"],
+  menu: ["path:M4 7h16M4 12h16M4 17h16"],
+  panneau: ["rect:3.5,4.5,17,15,3", "path:M14.5 4.5v15"],
   crayon: ["path:M4 20h4L19 9l-4-4L4 16z", "path:M13.5 6.5l4 4"],
 };
 

@@ -178,6 +178,7 @@ function route() {
   else if (hash === "echeances") ctx.route = { page: "echeances" };
   else ctx.route = { page: "semaine" };
   if (ctx.route.page !== "semaine") { ctx.popover = null; ctx.placement = null; }
+  ctx.menuOuvert = false;
   if (ctx.route.page === "estimations" && avant !== "estimations") ctx.selection = null;
   schedule();
   document.querySelector(".content")?.scrollTo?.(0, 0);
@@ -203,7 +204,7 @@ function sidebar() {
   const lien = (hash, ic, label, on) => h("a", { href: `#${hash}`, class: on ? "on" : "", "aria-current": on ? "page" : null }, icon(ic), h("span", null, label));
   const session = state.cours.find((c) => c.session)?.session;
   const replie = ctx.coursReplies;
-  return h("aside", { class: "side" },
+  return h("aside", { class: `side ${ctx.menuOuvert ? "ouvert" : ""}`, id: "side" },
     h("div", { class: "brand" }, "Études"),
     h("nav", { class: "nav", "aria-label": "Navigation" },
       lien("calendrier", "calendrier", "Calendrier", p === "semaine"),
@@ -220,6 +221,45 @@ function sidebar() {
       ctx.store && !replie ? h("button", { class: "course add", type: "button", onclick: () => ctx.openCoursForm() }, icon("plus"), "Ajouter un cours") : null),
     ctx.userName ? h("div", { class: "me" }, h("span", { class: "avatar" }, ctx.userName.charAt(0).toUpperCase()), h("span", null, ctx.userName)) : null,
   );
+}
+
+const TITRES = { semaine: "Calendrier", cours: "Cours", cours1: "Cours", echeances: "Échéances", projets: "Projets", projet: "Projets", estimations: "Estimations" };
+
+/** Écran étroit : barre du haut compacte, le menu ouvre la barre latérale par-dessus. */
+function barreMobile() {
+  const ouvert = !!ctx.menuOuvert;
+  return h("header", { class: "mbar" },
+    h("button", { class: "btn icon ghost", type: "button", "aria-label": "Menu", "aria-expanded": ouvert ? "true" : "false", "aria-controls": "side",
+      onclick: () => { ctx.menuOuvert = !ouvert; schedule(); } }, icon("menu")),
+    h("span", { class: "brand" }, "Études"),
+    h("span", { class: "mbar-page" }, TITRES[ctx.route.page] || ""));
+}
+
+/**
+ * Panneau droit en fenêtre étroite : il glisse par-dessus et s'ouvre de lui-même quand on choisit
+ * quelque chose (bloc, échéance, tâche, jour du mois). Fermé, un bouton du haut le rouvre.
+ */
+function contenuPanneau() {
+  const p = ctx.route.page;
+  if (p === "semaine") return ctx.placement ? "placement" : ctx.popover ? "" : ctx.selection || (ctx.vue === "mois" && ctx.moisJour ? `j${+ctx.moisJour}` : "");
+  if (p === "projet") return ctx.tacheSel || "";
+  return ctx.selection || "";
+}
+function suivrePanneau() {
+  const p = ctx.route.page, vue = p === "semaine" ? ctx.vue : "";
+  const c = contenuPanneau();
+  const avant = ctx.panneauSuivi;
+  ctx.panneauSuivi = { p, vue, c };
+  if (!avant || avant.p !== p || avant.vue !== vue) { ctx.panneauOuvert = !!c && (c === "placement" || p !== "semaine" || vue !== "mois"); return; }
+  if (c === avant.c) return;
+  ctx.panneauOuvert = !!c;
+}
+function boutonsPanneau(main, panel) {
+  const top = main.querySelector?.(".top");
+  if (top) top.append(h("button", { class: "btn icon ptoggle", type: "button", title: "Panneau de détails", "aria-label": "Panneau de détails", "aria-pressed": ctx.panneauOuvert ? "true" : "false",
+    onclick: () => { ctx.panneauOuvert = !ctx.panneauOuvert; schedule(); } }, icon("panneau")));
+  const ptop = panel.querySelector(".ptop");
+  if (ptop && !ptop.querySelector("[aria-label='Fermer']")) ptop.append(h("span", { class: "spacer" }), h("button", { class: "btn icon pfermer", type: "button", "aria-label": "Fermer le panneau", onclick: () => { ctx.panneauOuvert = false; schedule(); } }, icon("fermer")));
 }
 
 /** Préférence locale (onglet, vue) : jamais indispensable, le stockage peut être absent. */
@@ -245,7 +285,10 @@ function render() {
   else if (p === "estimations") { main = renderEstimations(ctx); panel = renderEstimationPanel(ctx); }
   else { main = renderEcheances(ctx); panel = renderEcheancePanel(ctx); }
 
-  const app = h("div", { class: `app ${panel ? "" : "no-panel"}` }, sidebar(), main, panel);
+  if (panel) { suivrePanneau(); boutonsPanneau(main, panel); }
+  const app = h("div", { class: `app ${panel ? "" : "no-panel"} ${panel && ctx.panneauOuvert ? "panneau-ouvert" : ""} ${ctx.menuOuvert ? "menu-ouvert" : ""}` },
+    barreMobile(), sidebar(), main, panel,
+    h("div", { class: "voile", "aria-hidden": "true", onclick: () => { ctx.menuOuvert = false; ctx.panneauOuvert = false; schedule(); } }));
   const layers = [];
   if (p === "semaine" && ctx.popover) layers.push(renderPopover(ctx));
   if (ctx.drawer === "cours") layers.push(renderCoursForm(ctx));
@@ -290,6 +333,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (ctx.popover) ctx.closePopover();
   else if (ctx.drawer) ctx.closeDrawer();
+  else if (ctx.menuOuvert) { ctx.menuOuvert = false; schedule(); }
+  else if (ctx.panneauOuvert && window.matchMedia("(max-width: 1279px)").matches) { ctx.panneauOuvert = false; schedule(); }
   else if (ctx.placement) ctx.annulerPlacement();
 });
 document.addEventListener("mousedown", (e) => {
