@@ -98,9 +98,13 @@
     },
   };
   const seed = {
-    "cours/GEL-2001": { nom: "Circuits II", couleur: "#6fa8dc", session: "A2026", debutSession: "2026-09-02", ordre: 1 },
-    "cours/MAT-1900": { nom: "Mathématiques de l'ingénieur", couleur: "#c586c0", session: "A2026", debutSession: "2026-09-02", ordre: 0 },
-    "cours/IFT-1004": { nom: "Programmation", couleur: "#9ccc65", session: "A2026", debutSession: "2026-09-02", ordre: 2 },
+    "cours/GEL-2001": { nom: "Circuits II", couleur: "#6fa8dc", session: "A2026", debutSession: "2026-09-02", ordre: 1, presence: "non",
+      horaire: [{ jour: 2, debut: "15:30", fin: "17:20", local: "PLT-2501", type: "theorie" }, { jour: 4, debut: "09:30", fin: "11:20", local: "PLT-2501", type: "theorie" }] },
+    "cours/MAT-1900": { nom: "Mathématiques de l'ingénieur", couleur: "#c586c0", session: "A2026", debutSession: "2026-09-02", finSession: "2026-12-16", ordre: 0, presence: "non",
+      horaire: [{ jour: 1, debut: "08:30", fin: "11:20", local: "VCH-2830", type: "theorie" }, { jour: 3, debut: "08:00", fin: "09:50", local: "VCH-2830", type: "theorie" }],
+      sansCours: ["2026-10-12..2026-10-16"] },
+    "cours/IFT-1004": { nom: "Programmation", couleur: "#9ccc65", session: "A2026", debutSession: "2026-09-02", ordre: 2, presence: "oui",
+      horaire: [{ jour: 1, debut: "16:30", fin: "18:20", local: "PLT-3775", type: "theorie" }, { jour: 5, debut: "16:30", fin: "18:20", local: "PLT-3775", type: "theorie" }] },
     "chapitres/MAT-1900__c4": { cours: "MAT-1900", num: 4, titre: "Transformée de Laplace", ordre: 4 },
     "chapitres/MAT-1900__c5": { cours: "MAT-1900", num: 5, titre: "Séries de Fourier", ordre: 5 },
     "chapitres/MAT-1900__c6": { cours: "MAT-1900", num: 6, titre: "Équations aux dérivées partielles", ordre: 6 },
@@ -137,6 +141,18 @@
   obj("IFT-1004", "c2", 1, "Insérer et retirer dans une liste chaînée", "maitrise", 4);
   obj("IFT-1004", "c3", 1, "Complexité d'un algorithme récursif", "encours", 12);
   obj("IFT-1004", "c3", 2, "Pile d'appels et récursion terminale", "afaire", 12);
+  // Plan de cours (§12) : chapitre prévu par séance, exceptions de présence.
+  const plan = (id, o) => { const [cours, date, hm] = id.split("__"); seed[`plansCours/${id}`] = { cours, date, debut: `${hm.slice(0, 2)}:${hm.slice(2)}`, chapitre: null, matiere: null, presence: null, ...o }; };
+  plan("MAT-1900__2026-11-23__0830", { chapitre: "c5" });
+  plan("MAT-1900__2026-11-25__0800", { chapitre: "c6", presence: "oui" });
+  plan("MAT-1900__2026-11-30__0830", { chapitre: "c6" });
+  plan("MAT-1900__2026-12-02__0800", { matiere: "Ch. 7 — Transformée de Fourier", presence: "oui" });
+  plan("MAT-1900__2026-12-07__0830", { matiere: "Ch. 7 — Transformée de Fourier (suite)" });
+  plan("MAT-1900__2026-12-09__0800", { matiere: "Ch. 8 — Applications" });
+  plan("MAT-1900__2026-12-14__0830", { matiere: "Révision" });
+  plan("IFT-1004__2026-11-30__1630", { chapitre: "c3" });
+  plan("IFT-1004__2026-12-04__1630", { matiere: "Ch. 4 — Piles et files" });
+  plan("GEL-2001__2026-12-01__1530", { chapitre: "c6" });
   // Séances notées : une note par bloc, jamais par objectif.
   seed["seances/e1"] = { cours: "GEL-2001", obj: ["GEL-2001__c5__o1"], statut: "depasse", date: "2026-11-30T16:00:00.000Z", minutes: 120, note: "difficile", commentaire: "Le module en dB m'a pris du temps.", titre: "Ch. 5 Réponse en fréquence" };
   seed["seances/e3"] = { cours: "MAT-1900", obj: ["MAT-1900__c4__o9"], echeance: "MAT-1900__partiel-2", statut: "partiel", date: "2026-12-01T01:00:00.000Z", minutes: 60, note: "correct", commentaire: null, titre: "Ch. 4 Laplace" };

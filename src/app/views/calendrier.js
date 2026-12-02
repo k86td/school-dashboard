@@ -4,6 +4,8 @@ import { addDays, sameDay, startOfDay, startOfWeek, heure, duree, JOURS, JOURS_L
 import { estBloc, marque, minutesPrevues, minutesFaites } from "../model.js";
 import { renderSemaine, renderJour, renderPanel, entete, legende, tousEvenements, TYPE_CLASS } from "./semaine.js";
 import { nomTag } from "./projets.js";
+import { toutesSeances } from "../horaire.js";
+import { ligneSeance } from "./horaire.js";
 
 /** Bloc encore « vide » (pointillé) : étude ou bloc de tâche pas encore marqué. */
 const vide = (ev) => (ev.type === "etude" || !!ev.tache) && !marque(ev);
@@ -120,7 +122,10 @@ function renderAgenda(ctx) {
   const now = state.now;
   const auj = startOfDay(now);
   const filtre = FILTRES[ctx.agendaFiltre] || FILTRES.tout;
-  const evs = tousEvenements(state).filter((e) => e.end > auj && e.start < addDays(auj, 60) && filtre(e)).sort((a, b) => a.start - b.start || (b.allDay - a.allDay));
+  const evs = tousEvenements(state).filter((e) => e.end > auj && e.start < addDays(auj, 60) && filtre(e));
+  // Séances de cours où l'on va : une ligne grise, seulement dans « Tout » (§12.1).
+  if ((ctx.agendaFiltre || "tout") === "tout") evs.push(...toutesSeances(state, auj, addDays(auj, 60)).filter((s) => s.presence === "oui" && s.end > now).map((s) => ({ ...s, seance: true, allDay: false })));
+  evs.sort((a, b) => a.start - b.start || (b.allDay - a.allDay));
   const top = entete(ctx, "À venir", "à partir d'aujourd'hui", { nav: false });
   const filtres = h("div", { class: "seg", role: "group", "aria-label": "Filtrer" },
     ...[["tout", "Tout"], ["echeances", "Échéances"], ["blocs", "Blocs"]].map(([k, l]) =>
@@ -140,7 +145,7 @@ function renderAgenda(ctx) {
     let nowMis = !estAuj;
     for (const ev of evs) {
       if (!nowMis && !ev.allDay && ev.start > now) { lignes.push(h("div", { class: "nowrow" }, heure(now))); nowMis = true; }
-      lignes.push(ligneAgenda(ctx, ev));
+      lignes.push(ev.seance ? ligneSeance(ctx, ev) : ligneAgenda(ctx, ev));
     }
     if (!nowMis) lignes.push(h("div", { class: "nowrow" }, heure(now)));
     return h("div", { class: `agd ${estAuj ? "today" : ""}` },

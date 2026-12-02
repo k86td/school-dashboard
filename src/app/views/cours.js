@@ -1,6 +1,7 @@
 // « Cours et objectifs » (aperçu de tous les cours) et page d'un cours.
 import { estimation, risque, libelleMaitrise } from "../revision.js";
 import { h, bar, box, icon, STATUT_OBJ, toast } from "../ui.js";
+import { ongletsCours, renderHoraireCours } from "./horaire.js";
 import { depuis, dans, jourCourt, dateCourte, duree, heure, JOURS } from "../dates.js";
 import {
   objectifsDuCours, objectifsDuChapitre, maitrises, dernierePratique, oublie, prochainBloc,
@@ -169,7 +170,9 @@ export function renderCours(ctx, sigle) {
     );
   });
 
-  return h("section", { class: "main" }, top,
+  if (ctx.coursOnglet === "horaire")
+    return h("section", { class: "main" }, top, ongletsCours(ctx), h("div", { class: "content" }, renderHoraireCours(ctx, c)));
+  return h("section", { class: "main" }, top, ongletsCours(ctx),
     h("div", { class: "content" },
       cartes.length ? h("div", { class: "ecards" }, ...cartes) : h("div", { class: "banner muted" }, "Aucune échéance pour ce cours. Ajoute un examen ou une remise avec « + Échéance »."),
       chaps.length ? blocsChap : h("div", { class: "empty" }, h("p", { class: "muted" }, "Pas encore de chapitres. Importe des notes, diapos ou un énoncé avec « + Connaissances » : Claude en tire les chapitres et les objectifs.")),

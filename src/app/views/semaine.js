@@ -11,6 +11,7 @@ import { cleCategorie, ecartCategorie, dureeProposee, pct } from "../projets.js"
 import { nomTag, nomCategorie, evenements } from "./projets.js";
 import { renderAPlanifier } from "./aplanifier.js";
 import { objTagId, compactObj } from "../tag.js";
+import { SEL, elSeance, seancesDuJour, idsDecales, detailsSeance, legendeSeances } from "./horaire.js";
 
 const HOUR_PX = 46;
 const HOUR_PX_JOUR = 54;
@@ -77,6 +78,7 @@ export function renderSemaine(ctx) {
     h("span", null, h("i", { class: "sw st-complet" }), "complété"),
     h("span", null, h("i", { class: "sw st-partiel" }), "partiel"),
     h("span", null, h("i", { class: "sw st-depasse" }), "dépassé"),
+    ...legendeSeances(state),
   ]);
 
   const { hMin, heures } = plageHoraire(evs);
@@ -125,6 +127,8 @@ function colonne(ctx, d, evs, hMin, nbHeures, opts = {}) {
   const now = ctx.state.now;
   const dayEvs = evs.filter((ev) => !ev.allDay && sameDay(ev.start, d));
   const lay = lanes(dayEvs);
+  const seances = seancesDuJour(ctx.state, d);
+  const decales = idsDecales(dayEvs, seances);
   const col = h("div", { class: `day ${sameDay(d, now) ? "today" : ""}`, style: { height: `${nbHeures * PX}px` }, "data-jour": ymd(d) });
   if (ctx.placement) {
     col.addEventListener("pointermove", (e) => survoler(ctx, col, e, hMin));
@@ -136,7 +140,8 @@ function colonne(ctx, d, evs, hMin, nbHeures, opts = {}) {
       demarrer(e, "creer", { ctx, hMin, heurePx: PX, col, fini: (r) => r && ctx.openNewEventForm(r.debut, r.fin) });
     });
   }
-  for (const ev of dayEvs) col.appendChild(bloc(ctx, ev, lay.get(ev.id), hMin, opts.riche));
+  for (const s of seances) col.appendChild(elSeance(ctx, s, hMin, PX));
+  for (const ev of dayEvs) col.appendChild(bloc(ctx, ev, lay.get(ev.id), hMin, opts.riche, decales.has(ev.id)));
   if (ctx.placement?.survol?.jour === ymd(d)) col.appendChild(fantome(ctx, hMin));
   if (sameDay(d, now)) {
     const m = (now.getHours() - hMin) * 60 + now.getMinutes();
@@ -166,7 +171,7 @@ function banner(ctx) {
   return null;
 }
 
-function bloc(ctx, ev, lay, hMin, riche) {
+function bloc(ctx, ev, lay, hMin, riche, decale) {
   const top = ((ev.start.getHours() - hMin) * 60 + ev.start.getMinutes()) / 60 * PX;
   const finVue = visibleEnd(ev);
   const hauteur = Math.max(22, ((finVue - ev.start) / 3600000) * PX - 2);
@@ -174,8 +179,11 @@ function bloc(ctx, ev, lay, hMin, riche) {
   const cls = ["ev", TYPE_CLASS[ev.type]];
   if (estBloc(ev)) cls.push(`st-${ev.statut || "planifie"}`);
   if (ev.tache) cls.push("tache");
+  if (decale) cls.push("decale");
   if (ctx.selection === ev.id) cls.push("sel");
-  const style = { top: `${top}px`, height: `${hauteur}px`, left: `calc(${(lay?.col || 0) * w}% + 3px)`, width: `calc(${w}% - 6px)` };
+  // Un bloc qui chevauche une séance de cours est décalé pour que la séance reste visible (§12.1).
+  const marge = decale && !(lay?.col) ? 22 : 3;
+  const style = { top: `${top}px`, height: `${hauteur}px`, left: `calc(${(lay?.col || 0) * w}% + ${marge}px)`, width: `calc(${w}% - ${marge + 3}px)` };
   const attrs = { class: cls.join(" "), type: "button", style, "data-ev": ev.id, onclick: () => { if (!ctx.ignorerClic) ctx.select(ev.id, estBloc(ev)); } };
   const mobile = !ctx.placement && ctx.agenda?.calendarId && evenementModifiable(ev) && !echeanceLiee(ctx.state, ev) && sameDay(ev.start, new Date(ev.end - 1));
   if (mobile) cls.push("draggable");
@@ -252,7 +260,7 @@ export function renderJour(ctx) {
   const n = semaineSession(debut, d);
   const titre = `${JOURS_LONGS[d.getDay()]} ${d.getDate()} ${MOIS_LONGS[d.getMonth()]}`;
   const top = entete(ctx, titre, `${d.getFullYear()}${n && n > 0 ? ` · semaine ${n} de la session` : ""}`);
-  const legend = legende(blocs.length ? [h("span", { class: "muted" }, `${duree(prevu)} prévues${fait ? ` · ${duree(fait)} faite${fait >= 120 ? "s" : ""}` : ""}`)] : []);
+  const legend = legende([...legendeSeances(state), blocs.length ? h("span", { class: "muted" }, `${duree(prevu)} prévues${fait ? ` · ${duree(fait)} faite${fait >= 120 ? "s" : ""}` : ""}`) : null]);
   const { hMin, heures } = plageHoraire(evs);
   const journee = pillsJournee(ctx, evs, d);
   const grille = h("div", { class: "jour-grid" },
@@ -399,7 +407,7 @@ export function renderPanel(ctx) {
       h("button", { class: `tab ${tab === "details" ? "on" : ""}`, type: "button", onclick: () => ctx.setPanelTab("details") }, "Détails"),
       h("button", { class: `tab ${tab === "semaine" ? "on" : ""}`, type: "button", onclick: () => ctx.setPanelTab("semaine") }, "Cette semaine"),
     ),
-    h("div", { class: "pbody" }, tab === "details" && ev ? details(ctx, ev) : tab === "details" ? h("p", { class: "muted" }, "Choisis un bloc dans le calendrier pour voir ses détails.") : resumeSemaine(ctx)),
+    h("div", { class: "pbody" }, tab === "details" && ctx.selection?.startsWith(SEL) ? detailsSeance(ctx) : tab === "details" && ev ? details(ctx, ev) : tab === "details" ? h("p", { class: "muted" }, "Choisis un bloc dans le calendrier pour voir ses détails.") : resumeSemaine(ctx)),
     renderDemande(ctx),
   );
 }
