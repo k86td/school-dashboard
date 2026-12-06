@@ -334,7 +334,7 @@ document.addEventListener("keydown", (e) => {
   if (ctx.popover) ctx.closePopover();
   else if (ctx.drawer) ctx.closeDrawer();
   else if (ctx.menuOuvert) { ctx.menuOuvert = false; schedule(); }
-  else if (ctx.panneauOuvert && window.matchMedia("(max-width: 1279px)").matches) { ctx.panneauOuvert = false; schedule(); }
+  else if (ctx.panneauOuvert && window.matchMedia("(max-width: 1439px)").matches) { ctx.panneauOuvert = false; schedule(); }
   else if (ctx.placement) ctx.annulerPlacement();
 });
 document.addEventListener("mousedown", (e) => {

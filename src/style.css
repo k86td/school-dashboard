@@ -192,6 +192,11 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .ev.etude.st-manque .t { text-decoration: line-through; }
 .ev.sel { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
 .ev .st-ic { position: absolute; top: 4px; right: 6px; font-size: 11px; color: var(--accent-text); font-weight: 600; }
+/* Bloc trop étroit (blocs qui se chevauchent) : on garde la couleur, le titre reste au survol et dans le panneau. */
+.ev { container-type: inline-size; }
+@container (max-width: 46px) {
+  .ev .t, .ev .m, .ev .tag, .ev .st-ic, .ev .over { display: none; }
+}
 .ev .over { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1.5px solid var(--c-etude); background: repeating-linear-gradient(135deg, rgba(217, 119, 87, .35) 0 5px, transparent 5px 10px); font: 600 10px var(--mono); color: var(--accent-text); text-align: right; padding: 2px 5px; display: flex; align-items: flex-end; justify-content: flex-end; }
 .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
 .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -350,7 +355,7 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 /* ---------- Écrans étroits */
 /* Fenêtre moyenne : le panneau droit passe par-dessus au lieu d'écraser la zone principale. */
 .mbar, .ptoggle, .pfermer, .voile { display: none; }
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
   .app, .app.no-panel { grid-template-columns: 220px minmax(0, 1fr); }
   .panel { position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: min(380px, 100%); border-left: 1px solid var(--border); box-shadow: -20px 0 60px var(--shadow); transform: translateX(105%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
   .app.panneau-ouvert .panel { transform: none; visibility: visible; }
@@ -361,7 +366,7 @@ h1, h2, h3, h4, h6, p { margin: 0; }
   .voile { position: fixed; inset: 0; z-index: 34; background: var(--scrim); }
   .app.panneau-ouvert .voile, .app.menu-ouvert .voile { display: block; }
 }
-@media (max-width: 1279px) and (min-width: 901px) {
+@media (max-width: 1439px) and (min-width: 901px) {
   /* Assez de place pour garder le contenu visible à côté : voile léger. */
   .app.panneau-ouvert:not(.menu-ouvert) .voile { background: transparent; }
 }
@@ -675,6 +680,9 @@ a.chip:hover { color: var(--text); }
   .mc .pill.exam { background: var(--c-exam); } .mc .pill.remise { background: var(--c-remise); }
   .load { font-size: 0; gap: 0; padding: 0; }
   .agenda-list { padding: 4px 16px 24px; }
+}
+/* Agenda : l'heure passe au-dessus du titre seulement quand la zone principale est vraiment étroite. */
+@container main (max-width: 600px) {
   .agd { grid-template-columns: 56px minmax(0, 1fr); }
   .agr { grid-template-columns: 14px minmax(0, 1fr); }
   .agr .h, .agr .s { grid-column: 2; }
@@ -741,9 +749,14 @@ a.chip:hover { color: var(--text); }
 .ppr { justify-self: start; font-size: 11.5px; border-radius: 6px; padding: 2px 8px; border: 0; background: var(--surface-2); color: var(--text-3); }
 .ppr.go { background: color-mix(in srgb, var(--k) 22%, transparent); color: var(--text); }
 .ppr:hover { filter: brightness(1.2); }
-@media (max-width: 900px) {
+/* Selon la place réelle de la zone principale : le plan de cours passe sous l'horaire avant d'écraser ses colonnes. */
+@container main (max-width: 1080px) {
   .horaire-grid { grid-template-columns: 1fr; }
+}
+@container main (max-width: 640px) {
   .pr { grid-template-columns: 84px minmax(0, 1fr) auto; }
   .pr > :last-child { display: none; }
+}
+@media (max-width: 900px) {
   .ctabs { padding: 0 16px; }
 }

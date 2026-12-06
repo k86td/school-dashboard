@@ -220,6 +220,7 @@ function bloc(ctx, ev, lay, hMin, riche, decale) {
     rz.addEventListener("pointerdown", (e) => geste(e, "etirer"));
     el.appendChild(rz);
   }
+  if (!el.title) el.title = ev.titre;
   el.setAttribute("aria-label", `${TYPE_LABEL[ev.type]} ${ev.titre}, ${jourCourt(ev.start)} ${meta.join(", ")}${estBloc(ev) ? `, ${STATUT_LABEL[ev.statut] || ""}` : ""}`);
   return el;
 }
