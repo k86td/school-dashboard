@@ -610,6 +610,7 @@ Barre latérale : **Aujourd'hui** (accueil), **Ma semaine**, Calendrier, Cours, 
 - Tristan bâtit sa semaine à la main : « À placer » (éléments des jauges et tâches sans jour) se glisse sur un jour ; « + Ajouter » crée un élément libre. Claude utilise les mêmes opérations.
 - Carte « Avec ce plan, à la fin de la semaine » : la jauge de chaque échéance si le plan est suivi, avec un avertissement sur les jours surchargés.
 - **Blocs d'étude (option retenue)** : par défaut, pas de bloc dans l'agenda. Un élément peut recevoir une heure (⏱) seulement pour protéger un moment ; il devient alors un événement `[sd]` lié à l'élément (§4.1), visible dans Calendrier. Les blocs existants (§3.1, §10.3) continuent de fonctionner et comptent pour l'élément qui les référence.
+- **Note de séance (décidé avec Tristan)** : en cochant un élément d'étude, un petit popover facultatif propose Raté / Difficile / Correct / Facile et la durée réelle (« Passer » ignore). La note alimente la maîtrise estimée (§5.3), donc « Réviser les fragiles » et les rappels ; sans note, la mise à jour avec Claude la redemande. Les éléments visant des objectifs (`obj`) mettent à jour leur dernière pratique et alimentent la phase Comprendre.
 - Tâches et projets restent minimaux : une tâche de projet est un élément du plan comme un autre (durée, jour) ; le détail reste dans Projets (§10).
 
 ### 13.5 Flow « je dépose mes plans de cours »
@@ -632,5 +633,4 @@ Les temps réels des éléments cochés alimentent l'écart prévu/réel (§10.4
 ### 13.7 Questions ouvertes
 
 - Les formules de cible et d'état (§13.2) : à calibrer à l'usage.
-- Garder « Séance notée » (§3.1) pour un élément du plan, ou la demander seulement en revue ?
 - Une phase peut-elle être parallèle (ex. Pratiquer commence avant la fin de Comprendre) ?
