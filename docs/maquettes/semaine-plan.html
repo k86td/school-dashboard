@@ -1,0 +1,79 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Ma semaine</title><link rel="stylesheet" href="style.css">
+<style>
+.wk{flex:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:16px 18px;overflow:auto;align-items:start}
+.col{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px;min-height:420px}
+.col.today{border-color:var(--accent);background:#2a2623}
+.col.past{opacity:.6}
+.ch{padding:2px 4px 6px;font-size:12px;color:var(--text-3)}
+.ch b{display:inline-block;margin-left:6px;font:500 20px var(--serif);color:var(--text)}
+.col.today .ch b{color:var(--accent)}
+.ld{margin-top:6px;font:11px var(--mono);color:var(--text-3)}
+.ld .bar{height:4px;margin-bottom:3px}
+.ld.over .bar i{background:var(--c-exam)} .ld.over span{color:#f0948d}
+.it{position:relative;display:grid;grid-template-columns:16px 1fr;gap:8px;background:var(--bg);border:1px solid var(--border-soft);border-left:3px solid var(--c);border-radius:9px;padding:8px 9px}
+.it .t{font-size:12.5px;font-weight:500;line-height:1.3}
+.it .m{font-size:10.5px;color:var(--text-3);margin-top:3px}
+.it .du{font:11px var(--mono);color:var(--text-2);margin-top:3px}
+.it.done .t{text-decoration:line-through;color:var(--text-3)}
+.it .ck{grid-column:2;font:600 10.5px var(--mono);color:var(--accent)}
+.it .box{width:14px;height:14px;margin-top:1px}
+.pill{font-size:11.5px;border-radius:6px;padding:5px 8px;border-left:3px solid;font-weight:500}
+.pill.remise{border-color:var(--c-remise);background:#3a3020} .pill.exam{border-color:var(--c-exam);background:#3a2423}
+.note{font-size:11px;color:var(--text-3);border:1px dashed var(--border);border-radius:7px;padding:4px 8px}
+.addc{margin-top:auto;border:1px dashed var(--border);border-radius:8px;text-align:center;font-size:12px;color:var(--text-3);padding:6px}
+.pc{display:flex;flex-direction:column;gap:7px}
+.pi{background:var(--surface);border:1px solid var(--border-soft);border-left:3px solid var(--c);border-radius:9px;padding:9px 11px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.pi .m{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.pi .du{font:11.5px var(--mono);color:var(--text-2)}
+.pj{display:grid;grid-template-columns:1fr 90px 64px;gap:10px;align-items:center;font-size:12.5px;padding:5px 0}
+.pj .gauge{position:relative;height:8px;background:var(--surface-2);border-radius:4px}
+.pj .gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--accent)}
+.pj .gauge u{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:rgba(236,235,231,.28)}
+.pj .v{font:600 12px var(--mono);text-align:right}
+.ok{color:#a8d59a} .wn{color:#e8c27a}
+.hint{font-size:12px;color:var(--text-3);line-height:1.5}
+.strip{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:14px;padding:0 18px 20px}.main{overflow:auto}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand">Études</div>
+  <nav class="nav">
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 1.8"/></svg>Aujourd'hui</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Ma semaine</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8.5 3v3.5M15.5 3v3.5"/></svg>Calendrier</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg>Cours</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M5.5 21V4.5"/><path d="M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"/></svg>Échéances</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg>Projets</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3.5h4"/></svg>Estimations</a>
+  </nav>
+  <h6>Session A2026 <svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5"/></svg></h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span>Circuits II<span class="sig">GEL-2001</span></div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span>Maths ingé.<span class="sig">MAT-1900</span></div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span>Programmation<span class="sig">IFT-1004</span></div>
+  <div class="course add"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Ajouter un cours</div>
+  <div class="me"><span class="avatar">T</span>Tristan</div>
+</aside>
+
+<main class="main">
+  <div class="top"><h1>Ma semaine</h1><span class="sub">30 novembre – 6 décembre · 21 h 30 prévues</span><div class="spacer"></div>
+    <span class="btn icon">‹</span><span class="btn">Aujourd'hui</span><span class="btn icon">›</span><span class="btn">Demander à Claude…</span></div>
+  <div class="legend"><span><i style="background:var(--c-exam)"></i>Examen</span><span><i style="background:var(--c-tp)"></i>TP / projet</span><span><i style="background:var(--c-labo)"></i>Labo</span><span><i style="background:var(--c-remise)"></i>Remise</span><div class="spacer"></div><span class="muted">Pas d'heure par défaut · <b style="color:var(--accent);font-family:var(--mono)">⏱</b> = moment protégé dans l'agenda</span></div>
+  <div class="wk"><div class="col past"><div class="ch"><span>LUN</span><b>30</b><div class="ld"><div class="bar"><i style="width:62%"></i></div><span>2.5 h / 4 h</span></div></div><div class="it  done" style="--c:var(--c-tp)"><div class="box ok"></div><div class="x"><div class="t">Concevoir le TP2</div><div class="m">IFT-1004 · Concevoir</div><div class="du">1 h</div></div></div><div class="it  done" style="--c:var(--c-exam)"><div class="box ok"></div><div class="x"><div class="t">Ch. 4 · Séries de Fourier</div><div class="m">MAT-1900 · Comprendre</div><div class="du">1 h 30</div></div></div><div class="addc">+ Ajouter</div></div><div class="col today"><div class="ch"><span>MAR</span><b>1</b><div class="ld"><div class="bar"><i style="width:100%"></i></div><span>5 h / 5 h</span></div></div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Ch. 6 · Fourier discrète</div><div class="m">MAT-1900 · Comprendre</div><div class="du">1 h 30</div></div></div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Série d'exercices du ch. 5</div><div class="m">MAT-1900 · Pratiquer</div><div class="du">1 h</div></div><div class="ck">⏱ 19 h – 20 h</div></div><div class="it " style="--c:var(--c-tp)"><div class="box"></div><div class="x"><div class="t">Lexer du TP2</div><div class="m">IFT-1004 · Réaliser</div><div class="du">2 h</div></div></div><div class="it  done" style="--c:var(--c-labo)"><div class="box ok"></div><div class="x"><div class="t">Relire le rapport labo 3</div><div class="m">GEL-2001 · Relire</div><div class="du">30 min</div></div></div><div class="addc">+ Ajouter</div></div><div class="col"><div class="ch"><span>MER</span><b>2</b><div class="ld"><div class="bar"><i style="width:100%"></i></div><span>5 h / 5 h</span></div></div><div class="pill remise">Remise · Rapport labo 3</div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Fin du ch. 6</div><div class="m">MAT-1900 · Comprendre</div><div class="du">1 h 30</div></div></div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Pratiquer ch. 4</div><div class="m">MAT-1900 · Pratiquer</div><div class="du">1 h</div></div></div><div class="it " style="--c:var(--c-tp)"><div class="box"></div><div class="x"><div class="t">Lexer et parseur</div><div class="m">IFT-1004 · Réaliser</div><div class="du">2 h 30</div></div></div><div class="addc">+ Ajouter</div></div><div class="col"><div class="ch"><span>JEU</span><b>3</b><div class="ld over"><div class="bar"><i style="width:100%"></i></div><span>4.5 h / 3 h</span></div></div><div class="note">Pas dispo en soirée</div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Anciens examens</div><div class="m">MAT-1900 · Pratiquer</div><div class="du">2 h</div></div></div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Exercices ch. 6</div><div class="m">MAT-1900 · Pratiquer</div><div class="du">1 h 30</div></div></div><div class="it " style="--c:var(--c-tp)"><div class="box"></div><div class="x"><div class="t">Parseur du TP2</div><div class="m">IFT-1004 · Réaliser</div><div class="du">1 h</div></div></div><div class="addc">+ Ajouter</div></div><div class="col"><div class="ch"><span>VEN</span><b>4</b><div class="ld"><div class="bar"><i style="width:10%"></i></div><span>0.5 h / 5 h</span></div></div><div class="pill exam">Examen · Partiel 2</div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Revoir les objectifs fragiles</div><div class="m">MAT-1900 · Révision</div><div class="du">30 min</div></div></div><div class="addc">+ Ajouter</div></div><div class="col"><div class="ch"><span>SAM</span><b>5</b><div class="ld"><div class="bar"><i style="width:70%"></i></div><span>3.5 h / 5 h</span></div></div><div class="it " style="--c:var(--c-tp)"><div class="box"></div><div class="x"><div class="t">Réaliser le TP2</div><div class="m">IFT-1004 · Réaliser</div><div class="du">3 h</div></div></div><div class="it " style="--c:var(--c-exam)"><div class="box"></div><div class="x"><div class="t">Rappel : Thévenin AC</div><div class="m">GEL-2001 · Révision</div><div class="du">20 min</div></div></div><div class="addc">+ Ajouter</div></div><div class="col"><div class="ch"><span>DIM</span><b>6</b><div class="ld"><div class="bar"><i style="width:33%"></i></div><span>1 h / 3 h</span></div></div><div class="pill remise">Remise · TP2</div><div class="it " style="--c:var(--c-tp)"><div class="box"></div><div class="x"><div class="t">Vérifier et rendre</div><div class="m">IFT-1004 · Vérifier</div><div class="du">1 h</div></div></div><div class="addc">+ Ajouter</div></div></div>
+<div class="strip"><div>
+  <div class="hint" style="margin-bottom:8px"><b style="color:var(--text)">À placer</b> · Glisse un élément sur un jour. Ceux-ci viennent des jauges et des tâches de projet qui n'ont pas encore de jour.</div>
+  <div class="pc">
+   <div class="pi" style="--c:var(--c-exam)"><div>Ch. 7 · Transformée de Fourier<div class="m">MAT-1900 · Comprendre · Examen final</div><div class="du">1 h 30</div></div></div>
+   <div class="pi" style="--c:var(--c-tp)"><div>Filtrage : choisir les données<div class="m">MAT-1900 · tâche du projet</div><div class="du">1 h</div></div></div>
+   <div class="pi" style="--c:var(--c-labo)"><div>Plan du rapport labo 4<div class="m">GEL-2001 · Rédiger</div><div class="du">45 min</div></div></div>
+  </div>
+  </div><div class="card"><h3>Avec ce plan, à la fin de la semaine</h3>
+   <div class="pj"><span>Partiel 2</span><div class="gauge"><u style="width:100%"></u><i style="width:100%"></i></div><span class="v ok">100 %</span></div>
+   <div class="pj"><span>TP2</span><div class="gauge"><u style="width:100%"></u><i style="width:92%"></i></div><span class="v wn">92 %</span></div>
+   <div class="pj"><span>Rapport labo 3</span><div class="gauge"><u style="width:100%"></u><i style="width:100%"></i></div><span class="v ok">100 %</span></div>
+   <div class="hint" style="margin-top:8px">Il manque ≈ 30 min au TP2 : jeudi est déjà trop chargé (4 h 30 sur 3 h). Déplace un élément vers samedi ou demande à Claude.</div>
+  </div>
+  <div class="card"><h3>Mettre à l'horaire</h3><div class="hint">Un élément peut recevoir une heure quand tu veux protéger un moment. Il devient alors un bloc de l'agenda SchoolDashboard, visible dans Calendrier.</div></div>
+</div>
+</main>
+
+</div></body></html>
