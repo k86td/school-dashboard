@@ -12,6 +12,9 @@ import { renderApercu, renderCours } from "./views/cours.js";
 import { renderEcheances, renderEcheancePanel } from "./views/echeances.js";
 import { renderCoursForm, renderEcheanceForm } from "./views/forms.js";
 import { renderConnaissances, nouveauFlow } from "./views/connaissances.js";
+import { renderAujourdhui } from "./views/aujourdhui.js";
+import { renderMaSemaine } from "./views/masemaine.js";
+import { renderNoteElement, renderElementForm, renderPhasesForm } from "./views/plan.js";
 import { renderEvenementForm } from "./views/evenement.js";
 import { messageErreur } from "./agenda.js";
 
@@ -21,7 +24,7 @@ document.documentElement.lang ||= "fr"; // césure française des titres de bloc
 const state = {
   now: new Date(),
   cours: [], chapitres: [], objectifs: [], echeances: [], sources: [], seances: [],
-  projets: [], tags: [], taches: [], ecarts: [], plansCours: [],
+  projets: [], tags: [], taches: [], ecarts: [], plansCours: [], plan: [], capacite: [],
   dbReady: false, dbError: null,
   weekEvents: [], horizonEvents: [], weekCurrentEvents: [], moisEvents: [],
   agendaLoading: true, agendaError: null, agendaStoredAt: null, agendaRevalidating: false,
@@ -29,7 +32,12 @@ const state = {
 
 const ctx = {
   state,
-  route: { page: "semaine" },
+  route: { page: "aujourdhui" },
+  jaugeSel: null,
+  planSemaine: null,
+  noteItem: null,
+  noteForm: null,
+  capEdit: null,
   semaine: startOfWeek(new Date()),
   vue: ["jour", "semaine", "mois", "agenda"].includes(memo("sd.vue")) ? memo("sd.vue") : "semaine",
   jour: startOfDay(new Date()),
@@ -161,6 +169,8 @@ const ctx = {
     this.go("calendrier");
   },
   annulerPlacement() { this.placement = null; schedule(); },
+  openElementForm(id, prefill) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "element"; this.editId = id || null; this.prefill = prefill || null; this.form = null; this.confirm = false; schedule(); },
+  openPhasesForm(echId) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "phases"; this.editId = echId; this.form = null; this.confirm = false; schedule(); },
   openConnaissances(sigle) { if (!this.store) return toast("La base du dashboard n'est pas disponible dans cette vue.", "bad"); this.drawer = "connaissances"; this.drawerCours = sigle || null; this.flow = nouveauFlow(sigle); schedule(); },
   closeDrawer() { this.drawer = null; this.prefill = null; this.nouveau = null; this.form = null; this.flow = null; this.saving = false; this.editId = null; this.confirm = false; schedule(); },
 };
@@ -172,11 +182,13 @@ function route() {
   const avant = ctx.route.page;
   if (hash.startsWith("c-")) ctx.route = { page: "cours1", sigle: hash.slice(2) };
   else if (hash.startsWith("p-")) ctx.route = { page: "projet", id: decodeURIComponent(hash.slice(2)) };
+  else if (hash === "ma-semaine") ctx.route = { page: "masemaine" };
+  else if (hash === "calendrier" || hash === "semaine") ctx.route = { page: "semaine" };
   else if (hash === "projets") ctx.route = { page: "projets" };
   else if (hash === "estimations") ctx.route = { page: "estimations" };
   else if (hash === "cours") ctx.route = { page: "cours" };
   else if (hash === "echeances") ctx.route = { page: "echeances" };
-  else ctx.route = { page: "semaine" };
+  else ctx.route = { page: "aujourdhui" };
   if (ctx.route.page !== "semaine") { ctx.popover = null; ctx.placement = null; }
   ctx.menuOuvert = false;
   if (ctx.route.page === "estimations" && avant !== "estimations") ctx.selection = null;
@@ -207,6 +219,8 @@ function sidebar() {
   return h("aside", { class: `side ${ctx.menuOuvert ? "ouvert" : ""}`, id: "side" },
     h("div", { class: "brand" }, "Études"),
     h("nav", { class: "nav", "aria-label": "Navigation" },
+      lien("aujourdhui", "aujourdhui", "Aujourd'hui", p === "aujourdhui"),
+      lien("ma-semaine", "masemaine", "Ma semaine", p === "masemaine"),
       lien("calendrier", "calendrier", "Calendrier", p === "semaine"),
       lien("cours", "cours", "Cours", p === "cours"),
       lien("echeances", "echeances", "Échéances", p === "echeances"),
@@ -223,7 +237,7 @@ function sidebar() {
   );
 }
 
-const TITRES = { semaine: "Calendrier", cours: "Cours", cours1: "Cours", echeances: "Échéances", projets: "Projets", projet: "Projets", estimations: "Estimations" };
+const TITRES = { aujourdhui: "Aujourd'hui", masemaine: "Ma semaine", semaine: "Calendrier", cours: "Cours", cours1: "Cours", echeances: "Échéances", projets: "Projets", projet: "Projets", estimations: "Estimations" };
 
 /** Écran étroit : barre du haut compacte, le menu ouvre la barre latérale par-dessus. */
 function barreMobile() {
@@ -278,6 +292,8 @@ function render() {
   const p = ctx.route.page;
   let main, panel = null;
   if (p === "semaine") { main = renderCalendrier(ctx); panel = ctx.placement ? renderPlacementPanel(ctx) || renderCalendrierPanel(ctx) : renderCalendrierPanel(ctx); }
+  else if (p === "aujourdhui") main = renderAujourdhui(ctx);
+  else if (p === "masemaine") main = renderMaSemaine(ctx);
   else if (p === "cours") main = renderApercu(ctx);
   else if (p === "cours1") main = renderCours(ctx, ctx.route.sigle);
   else if (p === "projets") main = renderProjets(ctx);
@@ -297,6 +313,9 @@ function render() {
   else if (ctx.drawer === "connaissances") layers.push(renderConnaissances(ctx));
   else if (ctx.drawer === "projet") layers.push(renderProjetForm(ctx));
   else if (ctx.drawer === "tache") layers.push(renderTacheForm(ctx));
+  else if (ctx.drawer === "element") layers.push(renderElementForm(ctx));
+  else if (ctx.drawer === "phases") layers.push(renderPhasesForm(ctx));
+  if (ctx.noteItem) layers.push(renderNoteElement(ctx));
   root.replaceChildren(app, ...layers.filter(Boolean));
 
   const sc = document.getElementById("cal-scroll");
@@ -331,7 +350,8 @@ function placePopover() {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (ctx.popover) ctx.closePopover();
+  if (ctx.noteItem) { ctx.noteItem = null; ctx.noteForm = null; schedule(); }
+  else if (ctx.popover) ctx.closePopover();
   else if (ctx.drawer) ctx.closeDrawer();
   else if (ctx.menuOuvert) { ctx.menuOuvert = false; schedule(); }
   else if (ctx.panneauOuvert && window.matchMedia("(max-width: 1439px)").matches) { ctx.panneauOuvert = false; schedule(); }

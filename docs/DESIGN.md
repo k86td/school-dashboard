@@ -579,7 +579,7 @@ Captures de la version construite dans [`captures/horaire/construit/`](captures/
 
 ## 13. Jauge « où j'en suis » et plan de la semaine
 
-Conception du 6 décembre 2026 (Tristan) : le calendrier à l'heure demande trop de micro-planification. La vue principale devient **Aujourd'hui** (jauges + liste du jour), appuyée par **Ma semaine** (plan sans heures). Maquettes : [`aujourdhui`](maquettes/aujourdhui.html), [`semaine-plan`](maquettes/semaine-plan.html), [`plan-etude`](maquettes/plan-etude.html) (captures dans [`captures/jauge/`](captures/jauge/)). Pas encore construit.
+Conception du 6 décembre 2026 (Tristan) : le calendrier à l'heure demande trop de micro-planification. La vue principale devient **Aujourd'hui** (jauges + liste du jour), appuyée par **Ma semaine** (plan sans heures). Maquettes : [`aujourdhui`](maquettes/aujourdhui.html), [`semaine-plan`](maquettes/semaine-plan.html), [`plan-etude`](maquettes/plan-etude.html) (captures dans [`captures/jauge/`](captures/jauge/)). Construit le 9 décembre 2026 (§13.8).
 
 ### 13.1 Navigation
 
@@ -634,3 +634,19 @@ Les temps réels des éléments cochés alimentent l'écart prévu/réel (§10.4
 
 - Les formules de cible et d'état (§13.2) : à calibrer à l'usage.
 - Une phase peut-elle être parallèle (ex. Pratiquer commence avant la fin de Comprendre) ?
+
+### 13.8 Construit (9 décembre 2026)
+
+Code : `src/app/jauge.js` (calculs, testés dans `tests/jauge.test.mjs`), `src/app/views/aujourdhui.js`, `masemaine.js`, `plan.js` (actions, tiroirs « élément » et « phases », note de séance). Routes `#aujourdhui` (accueil, au lieu du calendrier) et `#ma-semaine` ; `#calendrier` reste. Collections `plan` et `capacite` ; `echeances` gagne `phases` et `debut`. Captures : [`captures/jauge-construit/`](captures/jauge-construit/).
+
+Précisions par rapport à §13.2 à §13.6 :
+
+- Phase : `id` (slug du nom, stable) ; l'élément du plan la désigne par cet id. Modes de progression : `objectifs`, `temps`, `manuel` (la phase « Réviser » est en mode `temps` : ses éléments sont des rappels ou des révisions du plan).
+- Sans phases, une remise liée à un projet (même cours, même date) prend la progression de ses tâches (réel ou tout l'estimé si terminée, sur le total estimé) ; sinon la ligne propose « Définir les phases » (modèle par défaut étalé d'ici la date).
+- Début du travail : `debut` de l'échéance, sinon 7 jours avant la première limite. La cible est linéaire par jour.
+- Capacité : 4 h en semaine, 5 h la fin de semaine ; un clic sur « 4 h / 5 h » d'une colonne la change (document `capacite/{jour}`).
+- Cocher un élément d'étude (lié à un examen ou à des objectifs) écrit `seances/p-{id}` et la dernière pratique des objectifs, puis ouvre la note facultative ; décocher supprime la séance. Un élément de tâche de projet écrit sa séance sans note, pour le réel de la tâche et l'écart.
+- « Si j'ai le temps » : jusqu'à 2 objectifs à revoir (§5.3) des cours à échéance dans 21 jours, sans élément planifié ; « + Aujourd'hui » crée le rappel de 20 min.
+- Heure facultative : un élément daté peut recevoir une heure ; un bloc `[sd]` (`etude` pour un examen, sinon `tp`) est créé dans l'agenda et son id est gardé dans `eventId`.
+- Pas fait : suggestion automatique des éléments « À placer » depuis les jauges (Claude les crée avec les mêmes opérations).
+- Écran étroit (≤ 900 px) : « À faire aujourd'hui » passe avant les jauges ; dans Ma semaine, les colonnes s'empilent et les jours passés se replient sur leur en-tête ; cases à cocher agrandies. Le glisser-déposer n'existe pas au toucher : on ouvre l'élément et on change sa date. Captures : `captures/jauge-construit/mobile-*.png`.
