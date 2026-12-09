@@ -192,6 +192,11 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .ev.etude.st-manque .t { text-decoration: line-through; }
 .ev.sel { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
 .ev .st-ic { position: absolute; top: 4px; right: 6px; font-size: 11px; color: var(--accent-text); font-weight: 600; }
+/* Bloc trop étroit (blocs qui se chevauchent) : on garde la couleur, le titre reste au survol et dans le panneau. */
+.ev { container-type: inline-size; }
+@container (max-width: 46px) {
+  .ev .t, .ev .m, .ev .tag, .ev .st-ic, .ev .over { display: none; }
+}
 .ev .over { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1.5px solid var(--c-etude); background: repeating-linear-gradient(135deg, rgba(217, 119, 87, .35) 0 5px, transparent 5px 10px); font: 600 10px var(--mono); color: var(--accent-text); text-align: right; padding: 2px 5px; display: flex; align-items: flex-end; justify-content: flex-end; }
 .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
 .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -302,6 +307,14 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .etitle b { font-weight: 500; }
 .eprep { display: flex; flex-direction: column; gap: 5px; }
 .eprep .bar { width: 100%; }
+/* La carte suit la place réelle de la zone principale (pas seulement la largeur de la fenêtre). */
+.main { container: main / inline-size; }
+@container main (max-width: 760px) {
+  .erow { grid-template-columns: 44px 4px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 14px; }
+  .erow .eprep { grid-column: 3 / -1; grid-row: 2; }
+  .erow .status { grid-column: 4; grid-row: 1; align-self: start; }
+  .erow .edate, .erow .stripe { grid-row: 1 / span 2; }
+}
 
 /* ---------- Tiroirs */
 .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; display: flex; justify-content: flex-end; }
@@ -340,30 +353,41 @@ h1, h2, h3, h4, h6, p { margin: 0; }
 .ask { display: flex; gap: 8px; align-items: center; border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 8px 10px 8px 14px; }
 
 /* ---------- Écrans étroits */
-@media (max-width: 1180px) {
-  .app { grid-template-columns: 210px minmax(0, 1fr) 300px; }
-  .app.no-panel { grid-template-columns: 210px minmax(0, 1fr); }
+/* Fenêtre moyenne : le panneau droit passe par-dessus au lieu d'écraser la zone principale. */
+.mbar, .ptoggle, .pfermer, .voile { display: none; }
+@media (max-width: 1439px) {
+  .app, .app.no-panel { grid-template-columns: 220px minmax(0, 1fr); }
+  .panel { position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: min(380px, 100%); border-left: 1px solid var(--border); box-shadow: -20px 0 60px var(--shadow); transform: translateX(105%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
+  .app.panneau-ouvert .panel { transform: none; visibility: visible; }
+  .ptoggle, .pfermer { display: inline-flex; }
+  .ptoggle[aria-pressed="true"] { background: var(--surface-2); }
+  .top .ptoggle { margin-left: auto; }
+  .top .spacer ~ .ptoggle, .top .ptoggle:not(:last-child) { margin-left: 0; }
+  .voile { position: fixed; inset: 0; z-index: 34; background: var(--scrim); }
+  .app.panneau-ouvert .voile, .app.menu-ouvert .voile { display: block; }
 }
+@media (max-width: 1439px) and (min-width: 901px) {
+  /* Assez de place pour garder le contenu visible à côté : voile léger. */
+  .app.panneau-ouvert:not(.menu-ouvert) .voile { background: transparent; }
+}
+/* Téléphone : barre du haut compacte, barre latérale en tiroir, panneau en feuille du bas. */
 @media (max-width: 900px) {
   body { overflow: auto; }
   .app, .app.no-panel { display: flex; flex-direction: column; height: auto; min-height: 100%; }
-  .side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); overflow: visible; border-right: 0; border-bottom: 1px solid var(--border-soft); }
-  .brand { padding: 0 6px 0 0; font-size: 19px; }
-  .nav { flex-direction: row; flex-wrap: wrap; }
-  .nav a { padding: 6px 8px; font-size: 13.5px; }
-  .side-h, .me, .course.add { display: none; }
-  .course .sig { margin-left: 0; }
-  .side-courses { flex-direction: row; flex-wrap: wrap; }
-  .course { padding: 4px 8px; }
-  .course .ell { display: none; }
+  .mbar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 20; background: var(--bg-side); border-bottom: 1px solid var(--border-soft); padding: 8px max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px)); min-height: 52px; }
+  .mbar .brand { padding: 0; font-size: 18px; }
+  .mbar-page { color: var(--text-3); font-size: 13.5px; }
+  .mbar-page::before { content: "·"; margin-right: 8px; }
+  .mbar .ic { width: 19px; height: 19px; }
+  .side { position: fixed; z-index: 36; top: 0; left: 0; bottom: 0; width: min(290px, 86vw); border-right: 1px solid var(--border); box-shadow: 20px 0 60px var(--shadow); padding-top: max(16px, env(safe-area-inset-top, 0px)); padding-left: max(10px, env(safe-area-inset-left, 0px)); transform: translateX(-105%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
+  .side.ouvert { transform: none; visibility: visible; }
   .main { min-height: 70vh; }
   .top, .legend, .filters { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   .top { padding-block: 10px; }
   .content { padding: 16px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); overflow: visible; }
   .cal { max-height: 75vh; }
-  .panel { border-left: 0; border-top: 1px solid var(--border-soft); }
-  .erow { grid-template-columns: 44px 4px minmax(0, 1fr); }
-  .erow .eprep, .erow .status { grid-column: 3; }
+  .panel { top: auto; left: 0; width: 100%; max-height: 82vh; border-left: 0; border-top: 1px solid var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -20px 60px var(--shadow); transform: translateY(105%); }
+  .panel .pbody { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
   .grid2, .grid3 { grid-template-columns: 1fr; }
   .chap-h .bar { width: 90px; }
 }
@@ -656,6 +680,9 @@ a.chip:hover { color: var(--text); }
   .mc .pill.exam { background: var(--c-exam); } .mc .pill.remise { background: var(--c-remise); }
   .load { font-size: 0; gap: 0; padding: 0; }
   .agenda-list { padding: 4px 16px 24px; }
+}
+/* Agenda : l'heure passe au-dessus du titre seulement quand la zone principale est vraiment étroite. */
+@container main (max-width: 600px) {
   .agd { grid-template-columns: 56px minmax(0, 1fr); }
   .agr { grid-template-columns: 14px minmax(0, 1fr); }
   .agr .h, .agr .s { grid-column: 2; }
@@ -722,9 +749,14 @@ a.chip:hover { color: var(--text); }
 .ppr { justify-self: start; font-size: 11.5px; border-radius: 6px; padding: 2px 8px; border: 0; background: var(--surface-2); color: var(--text-3); }
 .ppr.go { background: color-mix(in srgb, var(--k) 22%, transparent); color: var(--text); }
 .ppr:hover { filter: brightness(1.2); }
-@media (max-width: 900px) {
+/* Selon la place réelle de la zone principale : le plan de cours passe sous l'horaire avant d'écraser ses colonnes. */
+@container main (max-width: 1080px) {
   .horaire-grid { grid-template-columns: 1fr; }
+}
+@container main (max-width: 640px) {
   .pr { grid-template-columns: 84px minmax(0, 1fr) auto; }
   .pr > :last-child { display: none; }
+}
+@media (max-width: 900px) {
   .ctabs { padding: 0 16px; }
 }
