@@ -649,3 +649,4 @@ Précisions par rapport à §13.2 à §13.6 :
 - « Si j'ai le temps » : jusqu'à 2 objectifs à revoir (§5.3) des cours à échéance dans 21 jours, sans élément planifié ; « + Aujourd'hui » crée le rappel de 20 min.
 - Heure facultative : un élément daté peut recevoir une heure ; un bloc `[sd]` (`etude` pour un examen, sinon `tp`) est créé dans l'agenda et son id est gardé dans `eventId`.
 - Pas fait : suggestion automatique des éléments « À placer » depuis les jauges (Claude les crée avec les mêmes opérations).
+- Écran étroit (≤ 900 px) : « À faire aujourd'hui » passe avant les jauges ; dans Ma semaine, les colonnes s'empilent et les jours passés se replient sur leur en-tête ; cases à cocher agrandies. Le glisser-déposer n'existe pas au toucher : on ouvre l'élément et on change sa date. Captures : `captures/jauge-construit/mobile-*.png`.

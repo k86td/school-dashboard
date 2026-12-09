@@ -870,3 +870,17 @@ button.box:disabled { opacity: .5; cursor: default; }
   .it .box, .td .box { width: 20px; height: 20px; }
 }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+/* Écran étroit : la liste du jour d'abord, jours passés repliés, cibles lisibles. */
+@media (max-width: 900px) {
+  .ajd { display: flex; flex-direction: column; gap: 22px; }
+  .ajd-jour { order: -1; }
+  .gauge { margin-top: 24px; }
+  .gauge.compact { margin-top: 6px; }
+  .col7.past { opacity: .8; padding-bottom: 6px; }
+  .col7.past .it, .col7.past .addc, .col7.past .pillb { display: none; }
+  .col7.past .ch { padding-bottom: 0; }
+  .td .t, .it .t { overflow-wrap: anywhere; }
+  .notepop { width: min(300px, 92vw); }
+  .opts.four { grid-template-columns: repeat(2, 1fr); }
+  .phhead .input { min-width: 0; }
+}
