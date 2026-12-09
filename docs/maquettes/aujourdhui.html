@@ -1,0 +1,162 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Aujourd'hui</title><link rel="stylesheet" href="style.css">
+<style>
+.body{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:28px;padding:20px 24px 28px}
+h2.sec{font:500 17px var(--serif);margin-bottom:4px}
+.secsub{font-size:12.5px;color:var(--text-3);margin-bottom:14px}
+.sum{display:flex;gap:8px;margin-bottom:14px;font-size:12.5px}
+.gr{display:grid;grid-template-columns:52px minmax(0,1fr) 104px;gap:14px;align-items:start;background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:13px 16px;margin-bottom:8px}
+.gr.sel{border-color:var(--accent)}
+.gr.later{background:transparent}
+.d{text-align:center;line-height:1.1}.d b{display:block;font:500 22px var(--serif)}.d span{font-size:11px;color:var(--text-3);text-transform:uppercase}
+.d small{display:block;font-size:10.5px;color:var(--text-3);margin-top:3px}
+.ti{font-size:14.5px;font-weight:500;margin-bottom:9px}.ti .muted{font-weight:400;font-size:12.5px}
+.gauge{position:relative;display:flex;gap:3px;height:14px}
+.ph{position:relative;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.ph i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.gr.exam .ph i{background:var(--c-exam)} .gr.remise .ph i{background:var(--c-remise)} .gr.tp .ph i{background:var(--c-tp)} .gr.labo .ph i{background:var(--c-labo)}
+.mk{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--text);border-radius:1px;z-index:2}
+.mk b{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font:600 10px var(--mono);color:var(--text);white-space:nowrap;background:var(--bg);padding:0 4px;border-radius:4px}
+.gr.sel .gauge{margin-top:18px}
+.pl{display:flex;gap:3px;margin-top:6px;font-size:11px;color:var(--text-3)}
+.pl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl span.cur{color:var(--text-2);font-weight:600}
+.risk{font-size:12px;border-radius:6px;padding:3px 8px;justify-self:end;white-space:nowrap}
+.risk.ok{background:#2c3a2a;color:#a8d59a}.risk.warn{background:#3a3020;color:#e8c27a}.risk.bad{background:#3a2423;color:#f0948d}
+.delta{font:11px var(--mono);color:var(--text-3);text-align:right;margin-top:6px}
+.num{font:600 13px var(--mono);text-align:right;margin-bottom:6px}
+.num span{color:var(--text-3);font-weight:400}
+.detail{grid-column:1/-1;border-top:1px solid var(--border-soft);margin-top:4px;padding-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dp{background:var(--bg);border:1px solid var(--border-soft);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.dp.cur{border-color:var(--accent)}
+.dp b{display:block;font-size:13px;margin-bottom:2px}
+.dp .muted{font-size:12px}
+.dline{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--text-2)}
+.today{background:var(--surface);border:1px solid var(--border-soft);border-radius:14px;padding:6px 0}
+.td{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 16px;border-bottom:1px solid var(--border-soft)}
+.td:last-child{border:0}
+.td .t{font-size:14px;font-weight:500}
+.td.done .t{text-decoration:line-through;color:var(--text-3)}
+.td .m{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;font-size:11.5px;color:var(--text-3);align-items:center}
+.lk{border-radius:6px;padding:2px 7px;font-size:11px;background:var(--surface-2);color:var(--text-2);border-left:3px solid}
+.td.hl{background:#2b2623}
+.td .r{text-align:right;font-size:12px;color:var(--text-2)}
+.td .r b{display:block;font:600 12px var(--mono);color:#a8d59a;margin-top:3px}
+.hd{font:600 11.5px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;padding:10px 16px 4px}
+.cap{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border-soft);font-size:12.5px;color:var(--text-2)}
+.proj{background:var(--accent-soft);border-radius:10px;padding:10px 14px;margin-top:12px;font-size:12.5px;color:var(--text-2);line-height:1.55}
+.proj b{color:var(--text)}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand">Études</div>
+  <nav class="nav">
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 1.8"/></svg>Aujourd'hui</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Ma semaine</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8.5 3v3.5M15.5 3v3.5"/></svg>Calendrier</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg>Cours</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M5.5 21V4.5"/><path d="M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"/></svg>Échéances</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><path d="M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg>Projets</a>
+    <a href="#" class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3.5h4"/></svg>Estimations</a>
+  </nav>
+  <h6>Session A2026 <svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5"/></svg></h6>
+  <div class="course "><span class="dot" style="background:#6fa8dc"></span>Circuits II<span class="sig">GEL-2001</span></div>
+  <div class="course "><span class="dot" style="background:#c586c0"></span>Maths ingé.<span class="sig">MAT-1900</span></div>
+  <div class="course "><span class="dot" style="background:#9ccc65"></span>Programmation<span class="sig">IFT-1004</span></div>
+  <div class="course add"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Ajouter un cours</div>
+  <div class="me"><span class="avatar">T</span>Tristan</div>
+</aside>
+
+<main class="main">
+  <div class="top">
+    <h1>Aujourd'hui</h1><span class="sub">mardi 1 décembre · semaine 13</span>
+    <div class="spacer"></div>
+    <span class="btn">Demander à Claude…</span><span class="btn primary">+ Échéance</span>
+  </div>
+  <div class="body">
+  <section>
+    <h2 class="sec">Où j'en suis, où je devrais être</h2>
+    <div class="secsub">Le trait blanc est la cible d'aujourd'hui, calculée à partir des phases de chaque échéance.</div>
+    <div class="sum"><span class="risk bad">1 à risque</span><span class="risk warn">1 en retard</span><span class="risk ok">2 dans les temps</span><span class="risk ok">3 en avance</span></div>
+
+    <div class="gr exam sel">
+      <div class="d"><span>ven.</span><b>4</b><small>dans 3 j</small></div>
+      <div>
+        <div class="ti">Partiel 2 <span class="muted">· MAT-1900 · Ch. 4 à 6</span></div>
+        <div class="gauge"><div class="ph" style="flex:50"><i style="width:62%"></i></div><div class="ph" style="flex:40"><i style="width:37%"></i></div><div class="ph" style="flex:10"></div><div class="mk" style="left:55%"><b>cible 55 %</b></div></div>
+        <div class="pl"><span class="cur" style="flex:50">Comprendre</span><span style="flex:40">Pratiquer</span><span style="flex:10"></span></div>
+      </div>
+      <div><div class="num">46 % <span>/ 55 %</span></div><span class="risk warn" style="float:right">En retard</span><div class="delta" style="clear:both">≈ 1 h 05</div></div>
+      <div class="detail">
+        <div class="dp cur"><b>1 · Comprendre</b><div class="muted">19 / 31 objectifs vus · d'ici mer. 2</div><div class="muted">50 % de la préparation</div></div>
+        <div class="dp"><b>2 · Pratiquer</b><div class="muted">2 h / 5 h d'exercices · d'ici jeu. 3</div><div class="muted">40 %</div></div>
+        <div class="dp"><b>3 · Révision</b><div class="muted">0 / 6 objectifs fragiles · ven. matin</div><div class="muted">10 %</div></div>
+        <div class="dline"><span class="btn" style="padding:4px 10px">Modifier les phases</span><span class="muted">Les 2 éléments « Partiel 2 » de la liste du jour comblent le retard.</span></div>
+      </div>
+    </div>
+
+    <div class="gr tp">
+      <div class="d"><span>dim.</span><b>6</b><small>dans 5 j</small></div>
+      <div>
+        <div class="ti">TP2 — Parseur JSON <span class="muted">· IFT-1004 · Remise</span></div>
+        <div class="gauge"><div class="ph" style="flex:15"><i style="width:100%"></i></div><div class="ph" style="flex:65"><i style="width:35%"></i></div><div class="ph" style="flex:20"></div><div class="mk" style="left:60%"></div></div>
+        <div class="pl"><span style="flex:15"></span><span class="cur" style="flex:65">Réaliser</span><span style="flex:20">Vérifier et rendre</span></div>
+      </div>
+      <div><div class="num">38 % <span>/ 60 %</span></div><span class="risk bad" style="float:right">À risque</span><div class="delta" style="clear:both">≈ 1 h 20</div></div>
+    </div>
+
+    <div class="gr labo">
+      <div class="d"><span>mer.</span><b>2</b><small>demain</small></div>
+      <div>
+        <div class="ti">Rapport labo 3 <span class="muted">· GEL-2001 · Remise</span></div>
+        <div class="gauge"><div class="ph" style="flex:70"><i style="width:100%"></i></div><div class="ph" style="flex:30"><i style="width:33%"></i></div><div class="mk" style="left:75%"></div></div>
+        <div class="pl"><span style="flex:70"></span><span class="cur" style="flex:30">Relire</span></div>
+      </div>
+      <div><div class="num">80 % <span>/ 75 %</span></div><span class="risk ok" style="float:right">Dans les temps</span></div>
+    </div>
+
+    <div class="gr tp">
+      <div class="d"><span>ven.</span><b>11</b><small>dans 10 j</small></div>
+      <div>
+        <div class="ti">Mini-projet — Filtrage <span class="muted">· MAT-1900 · Projet</span></div>
+        <div class="gauge"><div class="ph" style="flex:100"><i style="width:25%"></i></div><div class="mk" style="left:20%"></div></div>
+        <div class="pl"><span class="cur">Selon les tâches du projet · 2 / 8 h</span></div>
+      </div>
+      <div><div class="num">25 % <span>/ 20 %</span></div><span class="risk ok" style="float:right">Dans les temps</span></div>
+    </div>
+
+    <h2 class="sec" style="margin-top:22px;font-size:14px;color:var(--text-2)">Examens finaux <span class="muted" style="font-family:var(--sans);font-size:12px">· plus tard</span></h2>
+    <div class="gr exam later" style="padding:10px 16px">
+      <div class="d"><span>lun.</span><b>14</b></div>
+      <div><div class="ti" style="margin-bottom:7px;font-size:13.5px">Examen final <span class="muted">· GEL-2001</span></div><div class="gauge" style="height:10px"><div class="ph" style="flex:60"><i style="width:80%"></i></div><div class="ph" style="flex:30"></div><div class="ph" style="flex:10"></div><div class="mk" style="left:30%"></div></div></div>
+      <div><span class="risk ok" style="float:right">En avance</span></div>
+    </div>
+    <div class="gr exam later" style="padding:10px 16px">
+      <div class="d"><span>mer.</span><b>16</b></div>
+      <div><div class="ti" style="margin-bottom:7px;font-size:13.5px">Examen final <span class="muted">· MAT-1900</span></div><div class="gauge" style="height:10px"><div class="ph" style="flex:60"><i style="width:100%"></i></div><div class="ph" style="flex:30"></div><div class="ph" style="flex:10"></div><div class="mk" style="left:35%"></div></div></div>
+      <div><span class="risk ok" style="float:right">En avance</span></div>
+    </div>
+    <div class="gr exam later" style="padding:10px 16px">
+      <div class="d"><span>ven.</span><b>18</b></div>
+      <div><div class="ti" style="margin-bottom:7px;font-size:13.5px">Examen final <span class="muted">· IFT-1004</span></div><div class="gauge" style="height:10px"><div class="ph" style="flex:60"><i style="width:100%"></i></div><div class="ph" style="flex:30"><i style="width:10%"></i></div><div class="ph" style="flex:10"></div><div class="mk" style="left:40%"></div></div></div>
+      <div><span class="risk ok" style="float:right">En avance</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">À faire aujourd'hui</h2>
+    <div class="secsub">Tiré de ma semaine. Chaque ligne dit ce qu'elle fait avancer.</div>
+    <div class="today">
+      <div class="td hl"><div class="box"></div><div><div class="t">Ch. 6 · Fourier discrète (2 objectifs)</div><div class="m"><span class="dot" style="background:#c586c0"></span>MAT-1900<span class="lk" style="border-color:var(--c-exam)">Comprendre · Partiel 2</span></div></div><div class="r">1 h 30<b>+9 %</b></div></div>
+      <div class="td hl"><div class="box"></div><div><div class="t">Série d'exercices du ch. 5</div><div class="m"><span class="dot" style="background:#c586c0"></span>MAT-1900<span class="lk" style="border-color:var(--c-exam)">Pratiquer · Partiel 2</span></div></div><div class="r">1 h<b>+8 %</b></div></div>
+      <div class="td"><div class="box"></div><div><div class="t">Lexer du TP2</div><div class="m"><span class="dot" style="background:#9ccc65"></span>IFT-1004<span class="lk" style="border-color:var(--c-tp)">Réaliser · TP2</span><span>sous-tâches 1 / 3</span></div></div><div class="r">2 h<b>+17 %</b></div></div>
+      <div class="td done"><div class="box ok"></div><div><div class="t">Relire le rapport labo 3</div><div class="m"><span class="dot" style="background:#6fa8dc"></span>GEL-2001<span class="lk" style="border-color:var(--c-labo)">Relire · Rapport labo 3</span></div></div><div class="r">30 min<b>+10 %</b></div></div>
+      <div class="hd">Si j'ai le temps</div>
+      <div class="td"><div class="box" style="border-style:dashed"></div><div><div class="t">Rappel : Thévenin en régime AC</div><div class="m"><span class="dot" style="background:#6fa8dc"></span>GEL-2001<span class="lk" style="border-color:var(--c-exam)">Révision · Examen final</span><span>25 j sans pratique</span></div></div><div class="r">20 min</div></div>
+      <div class="cap"><div class="bar" style="flex:1"><i style="width:10%"></i></div><span>30 min faites sur 5 h</span></div>
+    </div>
+    <div class="proj"><b>Si tout est fait ce soir :</b> Partiel 2 passe à 63 % (cible demain 72 %), TP2 à 55 %. Le retard du Partiel 2 se comble, celui du TP2 demande encore ≈ 1 h 20 demain.</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><span class="btn">+ Ajouter un élément</span><span class="btn">Ouvrir ma semaine</span></div>
+  </section>
+  </div>
+</main>
+</div></body></html>

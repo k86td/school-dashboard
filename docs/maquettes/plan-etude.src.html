@@ -1,0 +1,76 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette · Plan d'étude</title><link rel="stylesheet" href="style.css">
+<style>
+.conv{flex:1;overflow:auto;padding:26px 0;display:flex;justify-content:center}
+.col{width:760px;display:flex;flex-direction:column;gap:22px}
+.diff{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;overflow:hidden}
+.diff .r{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border-soft);font-size:13.5px}
+.diff .r:last-child{border:0}
+.op{font:600 11px var(--mono);border-radius:5px;padding:2px 6px;text-align:center}
+.op.add{background:#2c3a2a;color:#a8d59a}.op.mv{background:#2a2840;color:#b8b2f5}.op.del{background:#3a2423;color:#f0948d}.op.upd{background:var(--accent-soft);color:#f0a98a}
+.foot{padding:12px 0 20px;display:flex;justify-content:center}
+.md p{margin:0 0 10px}.md ul{margin:0 0 10px 20px}.md li{margin:3px 0}
+.md table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:4px}
+.md th,.md td{border:1px solid var(--border);padding:7px 10px;text-align:left}
+.md th{font-weight:600;background:var(--surface)}
+.md code{background:var(--surface-2);border-radius:4px;padding:1px 5px}
+.decision{border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.decision .q{font-weight:600}
+.decision .o{border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.decision .o.rec{border-color:var(--accent)}
+.decision .o .muted{font-size:12.5px}
+</style></head>
+<body><div class="app no-panel">
+<aside class="side">
+  <div class="brand" style="font-weight:500">Claude</div>
+  <nav class="nav">
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>Search</a>
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3h8"/></svg>Projects</a>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="2"/><rect x="10" y="10" width="10" height="10" rx="2"/></svg>Artifacts</a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Scheduled</a>
+  </nav>
+  <h6>Pinned</h6>
+  <div class="course" style="color:var(--text)">Claude-School-Dashboard</div>
+  <div class="course" style="padding-left:24px">Plan d'étude de la session</div>
+  <div class="me"><span class="avatar">T</span>Tristan <span class="muted" style="font-size:12px">· Pro</span></div>
+</aside>
+<main class="main">
+  <div class="top"><h1>Plan d'étude de la session</h1><span class="sub">conversation dans le projet Claude-School-Dashboard · dimanche 29 novembre</span></div>
+  <div class="conv"><div class="col">
+    <div class="bubble-user">Je suis stressé, j'ai trop de choses. Voici mes 3 plans de cours. <div style="display:flex;gap:8px;margin-top:10px"><span class="chip">📎 plan-GEL2001.pdf</span><span class="chip">📎 plan-MAT1900.pdf</span><span class="chip">📎 plan-IFT1004.pdf</span></div></div>
+    <div class="bubble-claude md">
+      <p>Respire, on le fait ensemble. J'ai lu les trois plans et trouvé <b>7 échéances</b> (j'ai ignoré les dates déjà passées) :</p>
+      <table>
+        <tr><th>Date</th><th>Échéance</th><th>Cours</th><th>Couvre</th></tr>
+        <tr><td>mer. 2 déc.</td><td>Rapport labo 3</td><td><code>GEL-2001</code></td><td>—</td></tr>
+        <tr><td>ven. 4 déc.</td><td>Partiel 2</td><td><code>MAT-1900</code></td><td>Ch. 4 à 6</td></tr>
+        <tr><td>dim. 6 déc.</td><td>TP2 — Parseur JSON</td><td><code>IFT-1004</code></td><td>6 h estimées</td></tr>
+        <tr><td>ven. 11 déc.</td><td>Mini-projet — Filtrage</td><td><code>MAT-1900</code></td><td>8 h estimées</td></tr>
+        <tr><td>14, 16, 18 déc.</td><td>Examens finaux</td><td>les 3 cours</td><td>Tout le cours</td></tr>
+      </table>
+      <p>Deux questions avant de construire le plan : combien d'heures peux-tu étudier par jour de semaine, et y a-t-il des soirs où tu n'es pas disponible ?</p>
+    </div>
+    <div class="bubble-user">Environ 4 h la semaine, 5 h la fin de semaine. Jeudi soir non.</div>
+    <div class="bubble-claude md">
+      <p>Merci. Pour chaque échéance je propose des <b>phases</b>. Chaque phase a une part du travail et une date limite ; c'est ce qui dessine ta jauge « où je devrais être ».</p>
+      <table>
+        <tr><th>Échéance</th><th>Phases (part · date limite)</th></tr>
+        <tr><td>Partiel 2</td><td>Comprendre ch. 4-6 (50 % · mer. 2) → Pratiquer (40 % · jeu. 3) → Réviser les fragiles (10 % · ven. 4)</td></tr>
+        <tr><td>TP2</td><td>Concevoir (15 % · lun. 30) → Réaliser (65 % · sam. 5) → Vérifier et rendre (20 % · dim. 6)</td></tr>
+        <tr><td>Finaux</td><td>Comprendre tout (60 % · 9 déc.) → Pratiquer sur d'anciens examens (30 % · 12 déc.) → Réviser (10 %)</td></tr>
+      </table>
+      <p>Charge totale d'ici le 18 : <b>≈ 68 h</b> pour ≈ 74 h disponibles. C'est serré mais faisable, à condition de ne pas prendre de retard cette semaine. Je remplis ma semaine avec les éléments de la semaine 1 ; tu peux tout déplacer.</p>
+      <div class="diff">
+        <div class="r"><span class="op add">AJOUT</span><span>7 échéances et leurs phases</span><span class="muted">base + agenda</span></div>
+        <div class="r"><span class="op add">AJOUT</span><span>21 éléments dans « Ma semaine » (30 nov. – 6 déc.)</span><span class="muted">base</span></div>
+        <div class="r"><span class="op upd">MAJ</span><span>Jours et heures indisponibles : jeu. soir</span><span class="muted">base</span></div>
+      </div>
+    </div>
+    <div class="decision">
+      <div class="q">Créer les échéances, les phases et le plan de la semaine ?</div>
+      <div class="o rec"><b>Créer</b> <span class="chip" style="font-size:10.5px">Recommandé</span><div class="muted">Les jauges apparaissent dans Aujourd'hui ; tu suis ton plan et on ajuste à la prochaine mise à jour.</div></div>
+      <div class="o"><b>Modifier d'abord</b><div class="muted">Tu changes des phases, des dates ou des heures disponibles.</div></div>
+    </div>
+  </div></div>
+  <div class="foot"><div class="composer" style="width:760px">Répondre à Claude…<span class="spacer"></span><span class="mono">↵</span></div></div>
+</main>
+</div></body></html>

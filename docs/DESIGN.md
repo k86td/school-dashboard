@@ -576,3 +576,61 @@ Captures de la version construite dans [`captures/horaire/construit/`](captures/
 - Semaine et Jour : séances en fond ; un bloc qui chevauche une séance est décalé de 22 px et reçoit un fond opaque. La légende montre « Cours : j'y vais / pas cette fois » dès qu'un cours a un horaire. Agenda (filtre « Tout ») : une ligne par séance où l'on va. Mois : rien.
 - Page du cours : onglets **Objectifs** / **Horaire et plan de cours**. Créneaux modifiables en ligne, dates de session et jours sans cours (date ou plage). Plan : chapitre choisi dans la liste des chapitres du cours, ou matière libre ; clic sur la présence pour la changer (aussi pour une séance passée) ; les semaines passées sont repliées sauf la précédente.
 - « Importer le plan de cours (PDF) » : texte extrait du PDF, Claude associe chaque séance à un chapitre existant ou à une matière libre ; les lignes sont écrites directement, à corriger au besoin.
+
+## 13. Jauge « où j'en suis » et plan de la semaine
+
+Conception du 6 décembre 2026 (Tristan) : le calendrier à l'heure demande trop de micro-planification. La vue principale devient **Aujourd'hui** (jauges + liste du jour), appuyée par **Ma semaine** (plan sans heures). Maquettes : [`aujourdhui`](maquettes/aujourdhui.html), [`semaine-plan`](maquettes/semaine-plan.html), [`plan-etude`](maquettes/plan-etude.html) (captures dans [`captures/jauge/`](captures/jauge/)). Pas encore construit.
+
+### 13.1 Navigation
+
+Barre latérale : **Aujourd'hui** (accueil), **Ma semaine**, Calendrier, Cours, Échéances, Projets, Estimations. Le Calendrier (§11) et l'horaire des cours (§12) restent tels quels : c'est le backend d'événements et la vue des cours. Rien n'est retiré.
+
+### 13.2 Phases et jauge
+
+![Aujourd'hui](captures/jauge/aujourdhui.png)
+
+- Chaque échéance (examen, remise, projet) a des **phases** séquentielles : nom, **part** du travail (somme = 100 %), **date limite**. Modèles proposés par Claude, modifiables à la main : examen = Comprendre → Pratiquer → Réviser les fragiles ; remise = Concevoir → Réaliser → Vérifier et rendre ; projet = pas de phases, la progression vient des tâches (§10).
+- La jauge est une barre segmentée par phase. Remplissage = **où j'en suis** ; trait blanc = **où je devrais être aujourd'hui** ; à droite « 46 % / 55 % », l'écart en temps (≈ 1 h 05) et un état.
+- **Cible du jour** = somme des parts des phases dont la date limite est passée + part de la phase en cours × temps écoulé depuis son début (début = limite de la phase précédente), linéaire en jours **[HYPOTHÈSE]**.
+- **Progression d'une phase** **[HYPOTHÈSE]** : Comprendre = objectifs vus (statut ≠ À faire ou au moins une séance) / objectifs couverts ; Pratiquer et Réaliser = temps fait des éléments du plan liés à la phase / temps prévu ; Réviser = objectifs fragiles (§5.3) revus. Une phase peut aussi se régler à la main en %.
+- **État** : écart = cible − progression. Dans les temps (≤ 3 pts), En retard (3 à 15), À risque (> 15 ou limite à moins de 2 jours avec retard), En avance (progression > cible + 10). Les examens éloignés sont repliés sous « plus tard ».
+- Clic sur une jauge : elle se déplie avec ses phases (progression, limite, part) et « Modifier les phases ».
+
+### 13.3 Liste du jour liée à la jauge
+
+- Colonne « À faire aujourd'hui » = les éléments du plan de la semaine datés d'aujourd'hui, plus « Si j'ai le temps » (rappels §5.3, dans l'ordre de priorité).
+- Chaque ligne affiche son lien (phase · échéance) et ce qu'elle fait gagner (« +9 % ») ; cocher l'élément avance la jauge. Sélectionner une jauge surligne ses lignes.
+- Résumé sous la liste : où seront les jauges si tout est fait ce soir.
+
+### 13.4 Ma semaine : un plan sans heures
+
+![Ma semaine](captures/jauge/semaine-plan.png)
+
+- Sept colonnes lundi → dimanche, chacune avec sa charge (« 5 h / 5 h », en rouge si dépassée ; la capacité se règle par jour, ex. jeudi soir indisponible). **Aucune heure** : un élément a un titre, une durée, un lien phase/échéance (ou tâche de projet). Remises et examens apparaissent en bandeau.
+- Tristan bâtit sa semaine à la main : « À placer » (éléments des jauges et tâches sans jour) se glisse sur un jour ; « + Ajouter » crée un élément libre. Claude utilise les mêmes opérations.
+- Carte « Avec ce plan, à la fin de la semaine » : la jauge de chaque échéance si le plan est suivi, avec un avertissement sur les jours surchargés.
+- **Blocs d'étude (option retenue)** : par défaut, pas de bloc dans l'agenda. Un élément peut recevoir une heure (⏱) seulement pour protéger un moment ; il devient alors un événement `[sd]` lié à l'élément (§4.1), visible dans Calendrier. Les blocs existants (§3.1, §10.3) continuent de fonctionner et comptent pour l'élément qui les référence.
+- **Note de séance (décidé avec Tristan)** : en cochant un élément d'étude, un petit popover facultatif propose Raté / Difficile / Correct / Facile et la durée réelle (« Passer » ignore). La note alimente la maîtrise estimée (§5.3), donc « Réviser les fragiles » et les rappels ; sans note, la mise à jour avec Claude la redemande. Les éléments visant des objectifs (`obj`) mettent à jour leur dernière pratique et alimentent la phase Comprendre.
+- Tâches et projets restent minimaux : une tâche de projet est un élément du plan comme un autre (durée, jour) ; le détail reste dans Projets (§10).
+
+### 13.5 Flow « je dépose mes plans de cours »
+
+![Plan d'étude](captures/jauge/plan-etude.png)
+
+Conversation avec Claude (pas de composant) : Tristan dépose les plans ; Claude liste les échéances trouvées, pose deux questions (heures disponibles par jour, indisponibilités), propose les phases, la charge totale vs le temps disponible et les éléments de la première semaine, puis applique après accord (carte de décision). Ensuite Tristan suit son plan ; la mise à jour récurrente (§3.3) remplace « replanifier des blocs » par « ajuster phases et éléments selon les jauges ».
+
+### 13.6 Données (proposées)
+
+```
+echeances/{id}   + phases: [{ nom, part: 0-100, limite: "AAAA-MM-JJ", mode: objectifs|temps|reviser|manuel, pct? }]
+plan/{id}        { titre, jour?: "AAAA-MM-JJ", dureeMin, echeance?, phase?, projet?, tache?, obj?: [ids],
+                   fait, faitLe?, minutesReelles?, eventId?, ordre }   // sans jour = « À placer »
+capacite/{jour}  { minutes }                                           // défauts par jour de semaine + exceptions
+```
+
+Les temps réels des éléments cochés alimentent l'écart prévu/réel (§10.4) comme les blocs.
+
+### 13.7 Questions ouvertes
+
+- Les formules de cible et d'état (§13.2) : à calibrer à l'usage.
+- Une phase peut-elle être parallèle (ex. Pratiquer commence avant la fin de Comprendre) ?

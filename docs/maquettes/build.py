@@ -7,7 +7,7 @@ for src in here.glob("*.src.html"):
     def repl(m):
         on = m.group(1)
         out = side
-        for k in "scegmipx":
+        for k in "scegmipxaw":
             out = out.replace("{{%s}}" % k, "on" if k == on else "")
         return out
     (here / src.name.replace(".src", "")).write_text(re.sub(r"<!--SIDE:(\w)-->", repl, html))
