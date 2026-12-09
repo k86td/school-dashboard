@@ -1,6 +1,6 @@
 # school-dashboard
 
-Dashboard d'études publié comme artifact Claude : semaine branchée à l'agenda Google
+Dashboard d'études publié comme artifact Claude : jauges par échéance, plan de la semaine, calendrier branché à l'agenda Google
 « SchoolDashboard », cours et objectifs, échéances, ajout de connaissances (PDF ou texte).
 Conception : [docs/DESIGN.md](docs/DESIGN.md).
 

@@ -35,6 +35,8 @@ const ICONS = {
   echeances: ["path:M5.5 21V4.5", "path:M5.5 5c2.5-1.5 5-1.5 7 0s4.5 1.5 6.5 0v8c-2 1.5-4.5 1.5-6.5 0s-4.5-1.5-7 0"],
   projets: ["path:M3.5 8.5a2.5 2.5 0 0 1 2.5-2.5h3.5l2 2h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5z"],
   estimations: ["circle:12,13.5,7", "path:M12 10v3.5l2 1.5M10 3.5h4"],
+  aujourdhui: ["circle:12,12,8", "path:M12 7.5V12l3 1.8"],
+  masemaine: ["path:M5 7h14M5 12h14M5 17h9"],
   chevron: ["path:M7 10l5 5 5-5"],
   poignee: ["path:M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
   gauche: ["path:M15 6l-6 6 6 6"],

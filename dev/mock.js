@@ -184,6 +184,34 @@
   tache("portfolio", "pages", "Pages", { estimeMin: 300, ordre: 1 });
   tache("tp1", "tout", "Tout le TP", { estimeMin: 300, statut: "terminee", ordre: 0 });
   seed["ecarts/MAT-1900"] = { manuel: 18 };
+  // Jauges et plan de la semaine (docs/DESIGN.md §13).
+  const phases = (id, debut, ph) => Object.assign(seed[`echeances/${id}`], { debut, phases: ph.map(([nom, part, limite, mode], i) => ({ id: nom.split(" ")[0].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), nom, part, limite, mode })) });
+  phases("MAT-1900__partiel-2", "2026-11-28", [["Comprendre", 50, "2026-12-02", "objectifs"], ["Pratiquer", 40, "2026-12-03", "temps"], ["Réviser les fragiles", 10, "2026-12-04", "temps"]]);
+  phases("IFT-1004__tp2", "2026-11-28", [["Concevoir", 15, "2026-11-30", "temps"], ["Réaliser", 65, "2026-12-05", "temps"], ["Vérifier et rendre", 20, "2026-12-06", "temps"]]);
+  phases("GEL-2001__rapport-labo-3", "2026-11-28", [["Rédiger", 70, "2026-12-01", "temps"], ["Relire", 30, "2026-12-02", "temps"]]);
+  phases("MAT-1900__final", "2026-12-01", [["Comprendre", 60, "2026-12-09", "objectifs"], ["Pratiquer", 30, "2026-12-13", "temps"], ["Réviser", 10, "2026-12-16", "temps"]]);
+  phases("GEL-2001__final", "2026-12-01", [["Comprendre", 60, "2026-12-09", "objectifs"], ["Pratiquer", 30, "2026-12-12", "temps"], ["Réviser", 10, "2026-12-14", "temps"]]);
+  const el = (id, o) => { seed[`plan/${id}`] = { dureeMin: 60, jour: null, echeance: null, phase: null, obj: [], fait: false, ordre: Object.keys(seed).filter((k) => k.startsWith("plan/")).length, ...o }; };
+  const P2 = "MAT-1900__partiel-2", T2 = "IFT-1004__tp2", L3 = "GEL-2001__rapport-labo-3";
+  el("a1", { titre: "Concevoir le TP2", dureeMin: 60, jour: "2026-11-30", echeance: T2, phase: "concevoir", cours: "IFT-1004", fait: true });
+  el("a2", { titre: "Ch. 4 · Laplace", dureeMin: 90, jour: "2026-11-30", echeance: P2, phase: "comprendre", cours: "MAT-1900", fait: true });
+  el("b1", { titre: "Ch. 6 · EDP (2 objectifs)", dureeMin: 90, jour: "2026-12-01", echeance: P2, phase: "comprendre", cours: "MAT-1900" });
+  el("b2", { titre: "Série d'exercices du ch. 5", dureeMin: 60, jour: "2026-12-01", echeance: P2, phase: "pratiquer", cours: "MAT-1900" });
+  el("b3", { titre: "Lexer du TP2", dureeMin: 120, jour: "2026-12-01", echeance: T2, phase: "realiser", cours: "IFT-1004", tache: "tp2__lexer", projet: "tp2" });
+  el("a3", { titre: "Rédiger le rapport labo 3", dureeMin: 120, jour: "2026-11-30", echeance: L3, phase: "rediger", cours: "GEL-2001", fait: true });
+  el("b4", { titre: "Relire le rapport labo 3", dureeMin: 30, jour: "2026-12-01", echeance: L3, phase: "relire", cours: "GEL-2001", fait: true });
+  el("c1", { titre: "Fin du ch. 6", dureeMin: 90, jour: "2026-12-02", echeance: P2, phase: "comprendre", cours: "MAT-1900" });
+  el("c2", { titre: "Pratiquer le ch. 4", dureeMin: 60, jour: "2026-12-02", echeance: P2, phase: "pratiquer", cours: "MAT-1900" });
+  el("c3", { titre: "Parseur du TP2", dureeMin: 150, jour: "2026-12-02", echeance: T2, phase: "realiser", cours: "IFT-1004" });
+  el("d1", { titre: "Anciens examens", dureeMin: 120, jour: "2026-12-03", echeance: P2, phase: "pratiquer", cours: "MAT-1900" });
+  el("d2", { titre: "Exercices du ch. 6", dureeMin: 90, jour: "2026-12-03", echeance: P2, phase: "pratiquer", cours: "MAT-1900" });
+  el("e1", { titre: "Revoir les objectifs fragiles", dureeMin: 30, jour: "2026-12-04", echeance: P2, phase: "reviser", cours: "MAT-1900" });
+  el("f1", { titre: "Réaliser le TP2", dureeMin: 180, jour: "2026-12-05", echeance: T2, phase: "realiser", cours: "IFT-1004" });
+  el("g1", { titre: "Vérifier et rendre", dureeMin: 60, jour: "2026-12-06", echeance: T2, phase: "verifier", cours: "IFT-1004" });
+  el("z1", { titre: "Plan du rapport labo 4", dureeMin: 45, cours: "GEL-2001" });
+  el("z2", { titre: "Filtrage : choisir les données", dureeMin: 60, cours: "MAT-1900" });
+  seed["capacite/2026-12-03"] = { minutes: 180 };
+  for (const j of ["2026-11-30", "2026-12-01", "2026-12-02"]) seed[`capacite/${j}`] = { minutes: 300 };
   // Blocs terminés pour l'écart prévu / réel (prévu → réel).
   const hist = (cat, titres) => titres.forEach(([titre, prevu, reel], i) => {
     seed[`seances/h-${cat}-${i}`] = { ...(cat.startsWith("tag:") ? { tag: cat.slice(4) } : { cours: cat }), obj: [], statut: reel > prevu ? "depasse" : "complet", minutes: reel, prevuMin: prevu, note: null, titre,
