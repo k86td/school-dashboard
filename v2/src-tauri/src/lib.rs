@@ -6,12 +6,14 @@
 //! - [`learnharness`] : progression lue dans LearnHarness (lecture seule).
 //! - [`calendar`] : échéances et séances de l'agenda Google « SchoolDashboard ».
 //! - [`google`] : la connexion à Google (jeton dans le trousseau du système).
+//! - [`priorities`] : le calcul des priorités (score et règle d'examen).
 //! - [`settings`] : le fichier de réglages local.
 //! - [`today`] : la liste « Aujourd'hui » envoyée à l'écran.
 
 pub mod calendar;
 pub mod google;
 pub mod learnharness;
+pub mod priorities;
 pub mod settings;
 pub mod today;
 
@@ -28,7 +30,8 @@ pub fn run() {
             google::etat_google,
             google::connecter_google,
             google::deconnecter_google,
-            calendar::echeances_schooldashboard
+            calendar::echeances_schooldashboard,
+            priorities::priorites
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");

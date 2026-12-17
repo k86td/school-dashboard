@@ -48,6 +48,12 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
   `jeton_d_acces_app` donne un jeton valide (rafraîchi au besoin) aux tâches qui liront
   l'agenda. Portées demandées : liste des agendas (lecture) et événements (lecture et écriture).
   Commandes `etat_google`, `connecter_google`, `deconnecter_google` (révoque aussi le jeton).
+- `src-tauri/src/priorities.rs` : le calcul des priorités. Travail restant = effort × (1 −
+  progression) × écart du cours ; pression = travail restant ÷ heures d'école d'ici l'échéance ;
+  score = poids × pression. Un examen propose la matière non vue tant que tout n'est pas vu ;
+  les TP et projets d'équipe sont dans la même liste. Poids ou effort absent : 30 % et 10 h
+  pour un examen, 10 % et 5 h pour une remise, signalé sur la ligne. Commande `priorites`
+  (l'écran donne la date du jour) ; `today::repartir` range la liste dans le temps dispo.
 - `src-tauri/src/settings.rs` : fichier de réglages local, `reglages.json` dans le dossier de
   config de l'app (`~/.config/ca.k86td.dashboard-etude/` sous Linux) : heures d'école par semaine
   et dossier LearnHarness. Fichier absent = valeurs par défaut. Panneau « Réglages » sous l'écran
