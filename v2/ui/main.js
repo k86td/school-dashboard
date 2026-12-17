@@ -1,87 +1,106 @@
 // Écran « Aujourd'hui » : demande la liste au côté Rust et l'affiche.
 const { invoke } = window.__TAURI__.core;
 
+// Date du jour à l'heure locale, AAAA-MM-JJ.
+function dateDuJour() {
+  const d = new Date();
+  const deux = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+}
+
+// « 1 h 10 », « 45 min », « 2 h ».
+function duree(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}
+
+function jours(n) {
+  return n === 0 ? "aujourd'hui" : `J-${n}`;
+}
+
+// Une ligne : « MAT-1900 · Partiel 2 » en titre, puis quoi faire et les
+// chiffres (« 1 h 10 · J-6 · 7/12 vus »).
+function ligne(l) {
+  const li = document.createElement("li");
+  const titre = document.createElement("div");
+  titre.className = "titre";
+  titre.textContent = `${l.cours} · ${l.echeance}`;
+  const quoi = document.createElement("div");
+  quoi.textContent = l.quoi;
+  const details = document.createElement("div");
+  details.className = "discret";
+  const morceaux = [duree(l.minutes), jours(l.jours_restants)];
+  if (l.progression) morceaux.push(`${l.progression.vus}/${l.progression.total} vus`);
+  details.textContent = morceaux.join(" · ");
+  li.append(titre, quoi, details);
+  if (l.estimation_par_defaut) {
+    const note = document.createElement("div");
+    note.className = "note";
+    note.textContent = "Poids ou effort absent : valeur par défaut.";
+    li.append(note);
+  }
+  return li;
+}
+
+// Un avis (Google ou LearnHarness manquant), avec son bouton s'il en a un.
+function avis(a) {
+  const li = document.createElement("li");
+  const texte = document.createElement("span");
+  texte.textContent = a.texte;
+  li.append(texte);
+  if (a.action === "ouvrir_reglages") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Réglages";
+    b.addEventListener("click", ouvrirReglages);
+    li.append(b);
+  } else if (a.action === "connecter_google") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Se connecter à Google";
+    b.addEventListener("click", () => connecterGoogle(b));
+    li.append(b);
+  }
+  return li;
+}
+
+function ouvrirReglages() {
+  const panneau = document.getElementById("reglages");
+  panneau.open = true;
+  panneau.scrollIntoView({ behavior: "smooth" });
+}
+
+async function connecterGoogle(bouton) {
+  bouton.disabled = true;
+  bouton.textContent = "Termine la connexion dans ton navigateur…";
+  try {
+    montrerGoogle(await invoke("connecter_google"));
+  } catch (erreur) {
+    bouton.textContent = String(erreur);
+    return;
+  }
+  afficher();
+}
+
+// L'écran : temps dispo, liste du jour, « Si j'ai le temps », avis.
 async function afficher() {
-  const a = await invoke("today");
-  const lignes = document.getElementById("lignes");
-  lignes.replaceChildren(
-    ...a.lignes.map((l) => {
-      const li = document.createElement("li");
-      li.textContent = `${l.cours} · ${l.echeance} · ${l.quoi}, ${l.minutes} min`;
-      return li;
-    }),
-  );
+  let a;
+  try {
+    a = await invoke("today", { aujourdhui: dateDuJour() });
+  } catch (erreur) {
+    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, avis: [{ texte: String(erreur), action: null }] };
+  }
   document.getElementById("dispo").textContent =
-    a.minutes_dispo > 0 ? `${a.minutes_dispo} min dispo` : "";
-  document.getElementById("vide").hidden = a.lignes.length > 0;
-}
-
-// « 7/12 vus », ou pourquoi il n'y a pas de chiffre.
-function texteProgression(p, genre) {
-  if (p) return `${p.vus}/${p.total} vus`;
-  return genre === "pratique" ? "exercices" : "pas de plan";
-}
-
-// Progression par cours, puis par session, lue dans LearnHarness.
-async function afficherProgression() {
-  const liste = document.getElementById("cours");
-  const info = document.getElementById("progression-info");
-  let cours;
-  try {
-    cours = await invoke("progression_learnharness");
-  } catch (erreur) {
-    liste.replaceChildren();
-    info.textContent = String(erreur);
-    return;
-  }
-  liste.replaceChildren(
-    ...cours.map((c) => {
-      const li = document.createElement("li");
-      li.textContent = `${c.sigle} · ${texteProgression(c.progression)}`;
-      const sessions = document.createElement("ul");
-      sessions.replaceChildren(
-        ...c.sessions.map((s) => {
-          const ls = document.createElement("li");
-          ls.textContent = `${s.titre} · ${texteProgression(s.progression, s.genre)}`;
-          return ls;
-        }),
-      );
-      li.append(sessions);
-      return li;
-    }),
-  );
-  info.textContent =
-    cours.length > 0 ? "" : "Aucune session dans un dossier de cours LearnHarness.";
-}
-
-// « 25 % · 10 h », ou ce qui manque à la balise.
-function texteEcheance(e) {
-  const quand = e.heure ? `${e.date} ${e.heure}` : e.date;
-  const poids = e.poids != null ? `${e.poids} %` : "poids ?";
-  const effort = e.effort != null ? `${e.effort} h` : "effort ?";
-  return `${quand} · ${e.cours ?? "sans cours"} · ${e.titre} · ${poids} · ${effort}`;
-}
-
-// Échéances à venir, lues dans l'agenda Google « SchoolDashboard ».
-async function afficherEcheances() {
-  const liste = document.getElementById("echeances");
-  const info = document.getElementById("echeances-info");
-  let echeances;
-  try {
-    echeances = await invoke("echeances_schooldashboard");
-  } catch (erreur) {
-    liste.replaceChildren();
-    info.textContent = String(erreur);
-    return;
-  }
-  liste.replaceChildren(
-    ...echeances.map((e) => {
-      const li = document.createElement("li");
-      li.textContent = texteEcheance(e);
-      return li;
-    }),
-  );
-  info.textContent = echeances.length > 0 ? "" : "Aucune échéance à venir dans SchoolDashboard.";
+    a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
+  document.getElementById("avis").replaceChildren(...a.avis.map(avis));
+  document.getElementById("lignes").replaceChildren(...a.lignes.map(ligne));
+  document.getElementById("si-temps").replaceChildren(...a.si_jai_le_temps.map(ligne));
+  document.getElementById("plus-tard").hidden = a.si_jai_le_temps.length === 0;
+  const vide = document.getElementById("vide");
+  vide.textContent = a.vide ?? "";
+  vide.hidden = !a.vide;
 }
 
 // Panneau « Réglages » : heures d'école par semaine et dossier LearnHarness.
@@ -122,8 +141,8 @@ document.getElementById("form-reglages").addEventListener("submit", async (e) =>
       }),
     );
     info.textContent = "Enregistré.";
-    afficherProgression();
     afficherGoogle();
+    afficher();
   } catch (erreur) {
     info.textContent = String(erreur);
   }
@@ -165,7 +184,7 @@ document.getElementById("google-bouton").addEventListener("click", async (e) => 
   texte.textContent = connecte ? "Déconnexion…" : "Termine la connexion dans ton navigateur…";
   try {
     montrerGoogle(await invoke(connecte ? "deconnecter_google" : "connecter_google"));
-    afficherEcheances();
+    afficher();
   } catch (erreur) {
     bouton.disabled = false;
     texte.textContent = String(erreur);
@@ -173,7 +192,5 @@ document.getElementById("google-bouton").addEventListener("click", async (e) => 
 });
 
 afficher();
-afficherProgression();
-afficherEcheances();
 chargerReglages();
 afficherGoogle();

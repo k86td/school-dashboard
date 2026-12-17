@@ -24,11 +24,29 @@ cargo test     # tests
 
 Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `cargo tauri build`.
 
+## Comment l'essayer
+
+1. **LearnHarness** : range tes sessions dans un dossier par cours, nommé par son sigle
+   (ex. `MAT-1900`). L'app lit `~/.config/LearnHarness/data` ; si tes données sont ailleurs,
+   mets le dossier dans Réglages (en bas de l'écran).
+2. **Client OAuth Google** : crée ton client « Application de bureau » une fois (marche à suivre
+   plus bas), puis colle son ID et son secret dans Réglages et clique sur « Se connecter à Google ».
+3. **Trousseau sous NixOS** : le jeton Google est gardé dans un service de secrets, il en faut un
+   qui tourne, par ex. `services.gnome.gnome-keyring.enable = true;` dans ta config, puis une
+   nouvelle session.
+4. **Échéances** : ajoute la balise `[sd]` dans tes événements SchoolDashboard (format plus bas).
+   Sans `poids` ni `effort`, la ligne prend une valeur par défaut et le signale.
+5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : le temps dispo
+   en haut (heures d'école par semaine ÷ 7, réglable), la liste triée, puis « Si j'ai le temps ».
+   Si Google ou LearnHarness manque, un avis en haut le dit, avec le bouton pour régler ça.
+
 ## Structure
 
 - `ui/` : l'écran, en HTML, CSS et JS simples, sans build.
 - `src-tauri/src/lib.rs` : point d'entrée commun au bureau et au futur mobile.
-- `src-tauri/src/today.rs` : la liste « Aujourd'hui » envoyée à l'écran (commande `today`).
+- `src-tauri/src/today.rs` : l'écran « Aujourd'hui » (commande `today`) : le temps dispo (heures
+  d'école par jour, en attendant le vrai temps libre), la liste triée qui le remplit, « Si j'ai le
+  temps », et un avis simple quand Google ou LearnHarness manque.
 - `src-tauri/src/learnharness/` : lecture seule de LearnHarness derrière le trait `Source` ;
   `fichiers.rs` lit les sessions (`chats/*.json`) et leur cours (dossier LearnHarness nommé
   par son sigle, ex. `MAT-1900`), avec leur progression « 7/12 vus » : notions du plan

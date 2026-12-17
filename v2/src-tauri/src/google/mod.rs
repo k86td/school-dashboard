@@ -57,11 +57,13 @@ pub fn client(reglages: &Reglages) -> Result<Client, String> {
     })
 }
 
-/// L'état de la connexion.
+/// L'état de la connexion. Sans ID client, le trousseau n'est pas ouvert :
+/// il peut manquer (Linux sans service de secrets) et rien ne s'en sert.
 pub fn etat(reglages: &Reglages, coffre: &dyn Coffre) -> Result<Etat, String> {
+    let configure = reglages.google_client_id.is_some();
     Ok(Etat {
-        configure: reglages.google_client_id.is_some(),
-        connecte: coffre.lire()?.is_some(),
+        configure,
+        connecte: configure && coffre.lire()?.is_some(),
     })
 }
 

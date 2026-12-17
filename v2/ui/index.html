@@ -8,19 +8,16 @@
   </head>
   <body>
     <main>
-      <h1>Aujourd'hui</h1>
-      <p id="dispo"></p>
-      <ol id="lignes"></ol>
-      <p id="vide">Rien à faire pour l'instant.</p>
-      <section>
-        <h2>Progression</h2>
-        <ul id="cours"></ul>
-        <p id="progression-info" class="discret"></p>
-      </section>
-      <section>
-        <h2>Échéances</h2>
-        <ul id="echeances"></ul>
-        <p id="echeances-info" class="discret"></p>
+      <header>
+        <h1>Aujourd'hui</h1>
+        <p id="dispo"></p>
+      </header>
+      <ul id="avis"></ul>
+      <ol id="lignes" class="lignes"></ol>
+      <p id="vide" class="discret" hidden></p>
+      <section id="plus-tard" hidden>
+        <h2>Si j'ai le temps</h2>
+        <ol id="si-temps" class="lignes"></ol>
       </section>
       <details id="reglages">
         <summary>Réglages</summary>
