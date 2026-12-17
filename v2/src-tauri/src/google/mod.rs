@@ -140,7 +140,7 @@ fn connecter(_: &Client, _: &dyn Coffre) -> Result<(), String> {
 
 /// Lance un travail bloquant (réseau, attente du navigateur) hors du fil
 /// principal, pour que l'écran reste réactif.
-async fn hors_du_fil<T: Send + 'static>(
+pub(crate) async fn hors_du_fil<T: Send + 'static>(
     travail: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(travail)

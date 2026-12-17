@@ -54,6 +54,36 @@ async function afficherProgression() {
     cours.length > 0 ? "" : "Aucune session dans un dossier de cours LearnHarness.";
 }
 
+// « 25 % · 10 h », ou ce qui manque à la balise.
+function texteEcheance(e) {
+  const quand = e.heure ? `${e.date} ${e.heure}` : e.date;
+  const poids = e.poids != null ? `${e.poids} %` : "poids ?";
+  const effort = e.effort != null ? `${e.effort} h` : "effort ?";
+  return `${quand} · ${e.cours ?? "sans cours"} · ${e.titre} · ${poids} · ${effort}`;
+}
+
+// Échéances à venir, lues dans l'agenda Google « SchoolDashboard ».
+async function afficherEcheances() {
+  const liste = document.getElementById("echeances");
+  const info = document.getElementById("echeances-info");
+  let echeances;
+  try {
+    echeances = await invoke("echeances_schooldashboard");
+  } catch (erreur) {
+    liste.replaceChildren();
+    info.textContent = String(erreur);
+    return;
+  }
+  liste.replaceChildren(
+    ...echeances.map((e) => {
+      const li = document.createElement("li");
+      li.textContent = texteEcheance(e);
+      return li;
+    }),
+  );
+  info.textContent = echeances.length > 0 ? "" : "Aucune échéance à venir dans SchoolDashboard.";
+}
+
 // Panneau « Réglages » : heures d'école par semaine et dossier LearnHarness.
 // Vide = valeur par défaut (pas de plafond ; dossier montré en indice).
 function remplirReglages(p) {
@@ -135,6 +165,7 @@ document.getElementById("google-bouton").addEventListener("click", async (e) => 
   texte.textContent = connecte ? "Déconnexion…" : "Termine la connexion dans ton navigateur…";
   try {
     montrerGoogle(await invoke(connecte ? "deconnecter_google" : "connecter_google"));
+    afficherEcheances();
   } catch (erreur) {
     bouton.disabled = false;
     texte.textContent = String(erreur);
@@ -143,5 +174,6 @@ document.getElementById("google-bouton").addEventListener("click", async (e) => 
 
 afficher();
 afficherProgression();
+afficherEcheances();
 chargerReglages();
 afficherGoogle();

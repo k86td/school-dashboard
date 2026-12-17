@@ -36,7 +36,12 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
   `par_cours` en fait la somme par cours (commande `progression_learnharness`). Dossier lu : celui des réglages, sinon `LH_DATA_DIR`,
   sinon celui de l'app de bureau (`~/.config/LearnHarness/data` sous Linux).
   Une version réseau pourra remplacer `fichiers.rs` plus tard.
-- `src-tauri/src/calendar.rs` : agenda Google « SchoolDashboard » (à venir).
+- `src-tauri/src/calendar/` : échéances de l'agenda Google « SchoolDashboard », derrière le
+  trait `Agenda`. On garde la balise de la V1 sur la première ligne de la description ; les
+  événements `type=examen` et `type=remise` (TP, labo, projet d'équipe) sont les échéances.
+  `api_google.rs` trouve l'agenda par son nom et lit ses événements à partir d'hier
+  (commande `echeances_schooldashboard`). Les tests passent par une réponse écrite à la main
+  (`tests/donnees-agenda/`).
 - `src-tauri/src/google/` : connexion à Google. `oauth.rs` fait le flux OAuth d'une app de
   bureau (le navigateur s'ouvre, Google renvoie un code à une écoute locale `127.0.0.1`, avec
   PKCE) ; `coffre.rs` garde le jeton dans le trousseau du système, jamais dans un fichier.
@@ -47,6 +52,22 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
   config de l'app (`~/.config/ca.k86td.dashboard-etude/` sous Linux) : heures d'école par semaine
   et dossier LearnHarness. Fichier absent = valeurs par défaut. Panneau « Réglages » sous l'écran
   (commandes `reglages` et `enregistrer_reglages`).
+
+## Balise des échéances dans SchoolDashboard
+
+Comme en V1, plus trois clés facultatives :
+
+```
+[sd] type=examen cours=MAT-1900 echeance=MAT-1900/partiel2 poids=25 effort=10 chapitres=c4,c5
+----
+Texte libre.
+```
+
+- `poids` : % de la note (`25` ou `25%`).
+- `effort` : heures estimées (`10`, `10h` ou `2,5`).
+- `chapitres` : chapitres couverts par un examen ; sans liste, tout le cours.
+
+Une échéance de la V1 sans ces clés est lue quand même, sans poids ni effort.
 
 ## Connexion Google : créer ton client OAuth
 

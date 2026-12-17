@@ -27,7 +27,8 @@ pub fn run() {
             settings::enregistrer_reglages,
             google::etat_google,
             google::connecter_google,
-            google::deconnecter_google
+            google::deconnecter_google,
+            calendar::echeances_schooldashboard
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");
