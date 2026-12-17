@@ -3,7 +3,54 @@
 	"title": "Chapitre 5 : séries de Fourier",
 	"createdAt": "2026-12-12T18:00:00.000Z",
 	"updatedAt": "2026-12-15T20:10:00.000Z",
-	"messages": [],
-	"tree": { "nodes": [], "edges": [], "version": 1 },
+	"messages": [
+		{ "role": "user", "content": [{ "type": "text", "text": "On commence ?" }] },
+		{
+			"role": "assistant",
+			"id": "m1",
+			"content": [
+				{ "type": "text", "text": "D'abord, ce que tu sais déjà." },
+				{ "type": "toolCall", "id": "t1", "name": "probe", "arguments": { "question": "…", "nodeId": "c" } },
+				{ "type": "toolCall", "id": "t2", "name": "plan_init", "arguments": { "mermaid": "graph TD" } }
+			]
+		},
+		{
+			"role": "assistant",
+			"id": "m2",
+			"content": [
+				{ "type": "toolCall", "id": "t3", "name": "quiz", "arguments": { "nodeId": "a", "question": "…" } },
+				{ "type": "toolCall", "id": "t4", "name": "quiz", "arguments": { "nodeId": "a", "question": "…" } },
+				{ "type": "toolCall", "id": "t5", "name": "explain", "arguments": { "nodeId": "b" } },
+				{ "type": "toolCall", "id": "t6", "name": "quiz", "arguments": { "nodeId": "zz" } }
+			]
+		},
+		{
+			"role": "assistant",
+			"id": "m3",
+			"content": [
+				{ "type": "toolCall", "id": "t7", "name": "carte_mentale", "arguments": { "nodeId": "c" } },
+				{ "type": "toolCall", "id": "t8", "name": "carte_mentale", "arguments": { "nodeId": "d" } }
+			],
+			"lhQuestions": {
+				"0": { "protocolVersion": 1, "pluginId": "cartes", "typeId": "carte", "label": "Carte", "variant": "probe", "input": { "nodeId": "c" } },
+				"1": { "protocolVersion": 1, "pluginId": "cartes", "typeId": "carte", "label": "Carte", "variant": "teach", "input": { "nodeId": "d" } }
+			}
+		},
+		{
+			"role": "user",
+			"content": [{ "type": "toolCall", "id": "t9", "name": "quiz", "arguments": { "nodeId": "e" } }]
+		}
+	],
+	"tree": {
+		"nodes": [
+			{ "id": "a", "title": "Fonctions périodiques" },
+			{ "id": "b", "title": "Coefficients de Fourier" },
+			{ "id": "c", "title": "Convergence" },
+			{ "id": "d", "title": "Phénomène de Gibbs" },
+			{ "id": "e", "title": "Égalité de Parseval" }
+		],
+		"edges": [{ "from": "a", "to": "b" }],
+		"version": 3
+	},
 	"version": 2
 }

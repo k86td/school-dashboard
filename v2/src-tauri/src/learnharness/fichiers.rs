@@ -4,19 +4,23 @@
 //! - `chats/<id>.json` : une session (id, title, kind, updatedAt, version…).
 //!   LearnHarness écrit chaque fichier à côté puis le renomme, donc un fichier
 //!   en cours d'écriture s'appelle `<id>.json.tmp-…` et n'est pas lu.
+//! - Dans une session, `tree.nodes` est le plan (les notions) et `messages`
+//!   la conversation. LearnHarness ne garde aucun compteur de progression :
+//!   il la déduit des appels de question (voir [`noeuds_vus`]).
 //! - `graph/source-organization.json` : dossiers (`folders`, avec `parentId`)
 //!   et rangement des sessions (`placements[id].folderId`).
 //!
 //! Rien n'est gardé en mémoire : chaque appel relit les fichiers, donc l'app
 //! voit toujours l'état actuel de LearnHarness.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use serde_json::Value;
 
-use super::{sigle, Genre, Session, Source};
+use super::{sigle, Genre, Progression, Session, Source};
 
 /// Version la plus récente du format des sessions que l'app comprend.
 /// Une session plus récente est ignorée plutôt que mal lue (comme LearnHarness).
@@ -87,6 +91,21 @@ struct FicheSession {
     updated_at: String,
     kind: Option<String>,
     version: Option<u64>,
+    /// Gardé brut : seuls quelques champs des appels de question servent.
+    #[serde(default)]
+    messages: Value,
+    tree: Option<Plan>,
+}
+
+#[derive(Deserialize)]
+struct Plan {
+    #[serde(default)]
+    nodes: Vec<Notion>,
+}
+
+#[derive(Deserialize)]
+struct Notion {
+    id: String,
 }
 
 /// Lit `chats/*.json`. Un fichier illisible ou d'un format plus récent est
@@ -129,13 +148,73 @@ fn lire_session(chemin: &Path, id: &str) -> Option<Session> {
         // Un kind absent se lit « teach » dans LearnHarness.
         _ => Genre::Theorie,
     };
+    let progression = fiche
+        .tree
+        .and_then(|plan| progression(&plan, &fiche.messages));
     Some(Session {
         id: fiche.id,
         titre: fiche.title,
         genre,
         cours: None,
         modifiee: fiche.updated_at,
+        progression,
     })
+}
+
+/// Notions vues sur notions du plan ; `None` si le plan est vide.
+fn progression(plan: &Plan, messages: &Value) -> Option<Progression> {
+    let notions: HashSet<&str> = plan.nodes.iter().map(|n| n.id.as_str()).collect();
+    if notions.is_empty() {
+        return None;
+    }
+    let vus = noeuds_vus(messages)
+        .iter()
+        .filter(|id| notions.contains(id.as_str()))
+        .count();
+    Some(Progression {
+        vus: vus as u32,
+        total: notions.len() as u32,
+    })
+}
+
+/// Les notions citées par un appel de question de théorie, comme LearnHarness
+/// les déduit (`derivePlanStatusesLh`, `src/core/contracts/plan.ts`) :
+/// - dans un message `assistant`, chaque bloc `toolCall` nommé `quiz` ou
+///   `explain` porte la notion dans `arguments.nodeId` ;
+/// - une question de plugin est décrite dans `lhQuestions[<index du bloc>]` ;
+///   elle compte si sa `variant` est `teach`, avec `input.nodeId`.
+///
+/// Seul l'appel compte, jamais la réponse : une question ratée suivie d'une
+/// autre notion laisse la première vue. La notion en cours (celle de la
+/// dernière question) compte aussi comme vue, comme le veut la conception ;
+/// le panneau de LearnHarness, lui, la montre « en cours ».
+fn noeuds_vus(messages: &Value) -> HashSet<String> {
+    let mut vus = HashSet::new();
+    for m in messages.as_array().into_iter().flatten() {
+        if m["role"] != "assistant" {
+            continue;
+        }
+        let Some(blocs) = m["content"].as_array() else {
+            continue;
+        };
+        for (i, bloc) in blocs.iter().enumerate() {
+            if bloc["type"] != "toolCall" {
+                continue;
+            }
+            let noeud = match m["lhQuestions"].get(i.to_string()) {
+                Some(q) if q["variant"] == "teach" => &q["input"]["nodeId"],
+                Some(_) => continue,
+                None if matches!(bloc["name"].as_str(), Some("quiz" | "explain")) => {
+                    &bloc["arguments"]["nodeId"]
+                }
+                None => continue,
+            };
+            if let Some(id) = noeud.as_str() {
+                vus.insert(id.to_string());
+            }
+        }
+    }
+    vus
 }
 
 #[derive(Deserialize)]
@@ -245,6 +324,49 @@ mod tests {
 
         assert_eq!(par_id(&sessions, "chat_sans_dossier").cours, None);
         assert_eq!(par_id(&sessions, "chat_hors_cours").cours, None);
+    }
+
+    #[test]
+    fn progression_par_session() {
+        let sessions = exemple().sessions().unwrap();
+        let p = |id| par_id(&sessions, id).progression;
+        // 5 notions ; vues : a (quiz), b (explain), d (question de plugin teach).
+        // Pas vues : c (seulement dans un probe et une question de plugin probe),
+        // e (seulement dans un message de l'utilisateur). « zz » n'est pas au plan.
+        assert_eq!(p("chat_mat_ch5"), Some(Progression { vus: 3, total: 5 }));
+        assert_eq!(p("chat_mat_ch4"), Some(Progression { vus: 1, total: 3 }));
+        // Exercices sans plan, et plan vide.
+        assert_eq!(p("chat_gel_exos"), None);
+        assert_eq!(p("chat_sans_dossier"), None);
+    }
+
+    #[test]
+    fn progression_par_cours() {
+        let cours = super::super::par_cours(exemple().sessions().unwrap());
+        let mat = cours.iter().find(|c| c.sigle == "MAT-1900").unwrap();
+        assert_eq!(mat.progression, Some(Progression { vus: 4, total: 8 }));
+        let gel = cours.iter().find(|c| c.sigle == "GEL-1001").unwrap();
+        assert_eq!(gel.progression, None);
+    }
+
+    #[test]
+    fn messages_inattendus() {
+        let plan = Plan {
+            nodes: vec![Notion { id: "a".into() }],
+        };
+        let rien = Some(Progression { vus: 0, total: 1 });
+        assert_eq!(progression(&plan, &Value::Null), rien);
+        assert_eq!(progression(&plan, &serde_json::json!({"x": 1})), rien);
+        let bizarre = serde_json::json!([
+            "texte",
+            {"role": "assistant", "content": "pas une liste"},
+            {"role": "assistant", "content": [{"type": "toolCall", "name": "quiz", "arguments": {"nodeId": 3}}]},
+            {"role": "assistant", "content": [{"type": "toolCall", "name": "quiz", "arguments": {"nodeId": "a"}}]}
+        ]);
+        assert_eq!(
+            progression(&plan, &bizarre),
+            Some(Progression { vus: 1, total: 1 })
+        );
     }
 
     #[test]
