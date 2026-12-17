@@ -1,0 +1,16 @@
+{
+	"version": 1,
+	"folders": [
+		{ "id": "folder_mat", "name": "MAT-1900", "parentId": null, "createdAt": "2026-12-01T00:00:00.000Z" },
+		{ "id": "folder_gel", "name": "GEL-1001 Circuits", "parentId": null, "createdAt": "2026-12-01T00:00:00.000Z" },
+		{ "id": "folder_gel_exos", "name": "Exercices", "parentId": "folder_gel", "createdAt": "2026-12-01T00:00:00.000Z" },
+		{ "id": "folder_revisions", "name": "Révisions", "parentId": null, "createdAt": "2026-12-01T00:00:00.000Z" }
+	],
+	"placements": {
+		"chat_mat_ch5": { "folderId": "folder_mat" },
+		"chat_mat_ch4": { "folderId": "folder_mat" },
+		"chat_gel_exos": { "folderId": "folder_gel_exos" },
+		"chat_hors_cours": { "folderId": "folder_revisions" },
+		"src_0123456789ab": { "folderId": "folder_mat", "name": "Notes importées" }
+	}
+}

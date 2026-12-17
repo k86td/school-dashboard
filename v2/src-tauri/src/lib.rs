@@ -17,7 +17,10 @@ pub mod today;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![today::today])
+        .invoke_handler(tauri::generate_handler![
+            today::today,
+            learnharness::sessions_learnharness
+        ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");
 }

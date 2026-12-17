@@ -30,7 +30,10 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
 - `src-tauri/src/lib.rs` : point d'entrée commun au bureau et au futur mobile.
 - `src-tauri/src/today.rs` : la liste « Aujourd'hui » envoyée à l'écran (commande `today`).
 - `src-tauri/src/learnharness/` : lecture seule de LearnHarness derrière le trait `Source` ;
-  `fichiers.rs` lira le dossier de données local, une version réseau pourra la remplacer.
+  `fichiers.rs` lit les sessions (`chats/*.json`) et leur cours (dossier LearnHarness nommé
+  par son sigle, ex. `MAT-1900`). Dossier lu : celui des réglages, sinon `LH_DATA_DIR`,
+  sinon celui de l'app de bureau (`~/.config/LearnHarness/data` sous Linux).
+  Une version réseau pourra remplacer `fichiers.rs` plus tard.
 - `src-tauri/src/calendar.rs` : agenda Google « SchoolDashboard » (à venir).
 - `src-tauri/src/settings.rs` : fichier de réglages local (à venir).
 
