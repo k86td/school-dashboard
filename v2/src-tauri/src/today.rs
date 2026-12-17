@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use crate::calendar::{Echeance, Genre};
-use crate::learnharness::{Cours, Progression};
+use crate::learnharness::{par_cours, Progression, Session};
 use crate::priorities::{self, Entrees, Priorite};
 use crate::settings::Reglages;
 
@@ -88,7 +88,7 @@ pub fn assembler(
     aujourdhui: &str,
     reglages: &Reglages,
     echeances: Echeances,
-    cours: Result<Vec<Cours>, String>,
+    sessions: Result<Vec<Session>, String>,
 ) -> Aujourdhui {
     let mut avis = Vec::new();
     let liste = match echeances {
@@ -115,17 +115,29 @@ pub fn assembler(
         }
         Echeances::Lues(liste) => Some(liste),
     };
-    let cours = match cours {
-        Ok(c) if c.is_empty() => {
+    let cours = match sessions {
+        Ok(s) if s.is_empty() => {
             avis.push(Avis {
-                texte: "Aucune session LearnHarness dans un dossier de cours : \
-                        les examens comptent comme rien vu."
+                texte: "Aucune session LearnHarness dans ce dossier : vérifie-le dans les \
+                        réglages. En attendant, les examens comptent comme rien vu."
                     .into(),
                 action: Some(Action::OuvrirReglages),
             });
             Vec::new()
         }
-        Ok(c) => c,
+        Ok(s) => {
+            let c = par_cours(s);
+            if c.is_empty() {
+                avis.push(Avis {
+                    texte: "Tes sessions LearnHarness ne sont dans aucun dossier de cours. \
+                            Dans la barre latérale de LearnHarness, range-les dans un \
+                            dossier dont le nom contient le sigle (ex. MAT-1900)."
+                        .into(),
+                    action: None,
+                });
+            }
+            c
+        }
         Err(e) => {
             avis.push(Avis {
                 texte: format!("{e}. Les examens comptent comme rien vu."),
@@ -231,9 +243,9 @@ async fn lire_echeances(app: &tauri::AppHandle, reglages: &Reglages) -> Echeance
 #[tauri::command]
 pub async fn today(app: tauri::AppHandle, aujourdhui: String) -> Result<Aujourdhui, String> {
     let reglages = crate::settings::de_l_app(&app)?;
-    let cours = crate::learnharness::progression_learnharness(app.clone());
+    let sessions = crate::learnharness::sessions_learnharness(app.clone());
     let echeances = lire_echeances(&app, &reglages).await;
-    Ok(assembler(&aujourdhui, &reglages, echeances, cours))
+    Ok(assembler(&aujourdhui, &reglages, echeances, sessions))
 }
 
 #[cfg(test)]
@@ -308,12 +320,19 @@ mod tests {
         echeance("MAT-1900/partiel2", Genre::Examen, "MAT-1900", "2027-02-12")
     }
 
-    fn mat(vus: u32, total: u32) -> Vec<Cours> {
-        vec![Cours {
-            sigle: "MAT-1900".into(),
-            progression: Some(Progression { vus, total }),
-            sessions: Vec::new(),
-        }]
+    fn session(cours: Option<&str>, p: Option<Progression>) -> Session {
+        Session {
+            id: "s1".into(),
+            titre: "Séance".into(),
+            genre: crate::learnharness::Genre::Theorie,
+            cours: cours.map(Into::into),
+            modifiee: "2027-02-01T10:00:00Z".into(),
+            progression: p,
+        }
+    }
+
+    fn mat(vus: u32, total: u32) -> Vec<Session> {
+        vec![session(Some("MAT-1900"), Some(Progression { vus, total }))]
     }
 
     /// 14 h par semaine : 2 h par jour.
@@ -324,8 +343,8 @@ mod tests {
         }
     }
 
-    fn ecran(echeances: Echeances, cours: Result<Vec<Cours>, String>) -> Aujourdhui {
-        assembler("2027-02-06", &reglages(), echeances, cours)
+    fn ecran(echeances: Echeances, sessions: Result<Vec<Session>, String>) -> Aujourdhui {
+        assembler("2027-02-06", &reglages(), echeances, sessions)
     }
 
     #[test]
@@ -400,6 +419,18 @@ mod tests {
         // Rien vu : 10 h sur 6 jours, part du jour 100 min.
         assert_eq!(a.lignes.len(), 1);
         assert_eq!(a.lignes[0].minutes, 100);
+        assert_eq!(a.lignes[0].progression, None);
+    }
+
+    #[test]
+    fn sessions_hors_dossier_de_cours() {
+        let a = ecran(
+            Echeances::Lues(vec![partiel()]),
+            Ok(vec![session(None, Some(Progression { vus: 3, total: 5 }))]),
+        );
+        assert_eq!(a.avis.len(), 1);
+        assert!(a.avis[0].texte.contains("aucun dossier de cours"));
+        assert_eq!(a.avis[0].action, None);
         assert_eq!(a.lignes[0].progression, None);
     }
 
