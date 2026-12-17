@@ -85,7 +85,12 @@ impl FichiersLocaux {
         }
         sessions.sort_by(|a, b| b.modifiee.cmp(&a.modifiee).then_with(|| a.id.cmp(&b.id)));
         a_nommer.sort_by(|a, b| a.chemin.cmp(&b.chemin));
-        Ok(Lecture { sessions, a_nommer })
+        Ok(Lecture {
+            sessions,
+            a_nommer,
+            dossier: self.dossier.clone(),
+            nb_dossiers: org.as_ref().map_or(0, |o| o.folders.len()),
+        })
     }
 }
 

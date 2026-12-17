@@ -110,6 +110,10 @@ pub struct Lecture {
     pub sessions: Vec<Session>,
     /// Les dossiers dont il faut demander le sigle.
     pub a_nommer: Vec<DossierANommer>,
+    /// Le dossier de données lu, et combien de dossiers de la barre
+    /// latérale il contient : pour voir tout de suite si c'est le bon.
+    pub dossier: std::path::PathBuf,
+    pub nb_dossiers: usize,
 }
 
 /// Ce que le reste de l'app attend de LearnHarness.

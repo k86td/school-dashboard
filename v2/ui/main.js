@@ -256,3 +256,9 @@ document.getElementById("google-bouton").addEventListener("click", async (e) => 
 afficher();
 chargerReglages();
 afficherGoogle();
+
+// Relit LearnHarness quand on revient sur l'app (ex. après avoir rangé une
+// session), sauf si on est en train d'écrire un sigle.
+window.addEventListener("focus", () => {
+  if (!document.querySelector("#a-nommer input:focus, #a-nommer input:not(:placeholder-shown)")) afficher();
+});

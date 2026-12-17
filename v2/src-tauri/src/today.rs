@@ -130,15 +130,29 @@ pub fn assembler(
         }
         Ok(l) => {
             a_nommer = l.a_nommer;
+            let nb_sessions = l.sessions.len();
             let c = par_cours(l.sessions);
             // Des dossiers à nommer : l'écran demande leur sigle à la place.
             if c.is_empty() && a_nommer.is_empty() {
-                avis.push(Avis {
-                    texte: "Tes sessions LearnHarness ne sont dans aucun dossier de cours. \
-                            Dans la barre latérale de LearnHarness, range-les dans un \
-                            dossier dont le nom contient le sigle (ex. MAT-1900)."
-                        .into(),
-                    action: None,
+                avis.push(if l.nb_dossiers == 0 {
+                    Avis {
+                        texte: format!(
+                            "Aucun dossier de la barre latérale dans {} ({nb_sessions} \
+                             session(s) lue(s)). Si tes dossiers de cours n'y sont pas, \
+                             ce n'est pas le dossier de données de ton LearnHarness : \
+                             corrige-le dans les réglages.",
+                            l.dossier.display()
+                        ),
+                        action: Some(Action::OuvrirReglages),
+                    }
+                } else {
+                    Avis {
+                        texte: "Tes sessions LearnHarness ne sont dans aucun dossier de cours. \
+                                Dans la barre latérale de LearnHarness, range-les dans un \
+                                dossier dont le nom contient le sigle (ex. MAT-1900)."
+                            .into(),
+                        action: None,
+                    }
                 });
             }
             c
@@ -355,7 +369,8 @@ mod tests {
     fn ecran(echeances: Echeances, sessions: Result<Vec<Session>, String>) -> Aujourdhui {
         let lecture = sessions.map(|sessions| Lecture {
             sessions,
-            a_nommer: Vec::new(),
+            nb_dossiers: 1,
+            ..Lecture::default()
         });
         assembler("2027-02-06", &reglages(), echeances, lecture)
     }
@@ -448,6 +463,25 @@ mod tests {
     }
 
     #[test]
+    fn aucun_dossier_dans_les_donnees() {
+        let lecture = Lecture {
+            sessions: vec![session(None, None)],
+            dossier: "/home/t/lh/data".into(),
+            ..Lecture::default()
+        };
+        let a = assembler(
+            "2027-02-06",
+            &reglages(),
+            Echeances::Lues(Vec::new()),
+            Ok(lecture),
+        );
+        assert!(a.avis[0].texte.starts_with(
+            "Aucun dossier de la barre latérale dans /home/t/lh/data (1 session(s) lue(s))"
+        ));
+        assert_eq!(a.avis[0].action, Some(Action::OuvrirReglages));
+    }
+
+    #[test]
     fn dossiers_a_nommer_remplacent_l_avis() {
         let lecture = Lecture {
             sessions: vec![session(None, None)],
@@ -456,6 +490,7 @@ mod tests {
                 nom: "Math2".into(),
                 chemin: "Automne 2026 / Math2".into(),
             }],
+            ..Lecture::default()
         };
         let a = assembler(
             "2027-02-06",
