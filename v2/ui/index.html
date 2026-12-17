@@ -28,9 +28,21 @@
             Dossier LearnHarness
             <input id="dossier" type="text" spellcheck="false" />
           </label>
+          <label>
+            ID client Google
+            <input id="google-id" type="text" spellcheck="false" placeholder="….apps.googleusercontent.com" />
+          </label>
+          <label>
+            Secret client Google
+            <input id="google-secret" type="text" spellcheck="false" />
+          </label>
           <button type="submit">Enregistrer</button>
           <p id="reglages-info" class="discret"></p>
         </form>
+        <div id="google">
+          <p id="google-etat" class="discret"></p>
+          <button id="google-bouton" type="button" hidden></button>
+        </div>
       </details>
     </main>
     <script src="main.js"></script>

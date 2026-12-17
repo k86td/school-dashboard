@@ -27,6 +27,13 @@ pub struct Reglages {
     /// Dossier de données de LearnHarness. `None` : LH_DATA_DIR, sinon le
     /// dossier de l'app de bureau LearnHarness.
     pub dossier_learnharness: Option<PathBuf>,
+    /// ID du client OAuth Google (type « Application de bureau »), créé par
+    /// Tristan dans sa console Google. `None` : pas de connexion Google.
+    pub google_client_id: Option<String>,
+    /// Secret de ce client. Google le demande pour un client de bureau, tout
+    /// en disant qu'il n'est pas vraiment secret ; le jeton, lui, est dans
+    /// le trousseau du système.
+    pub google_client_secret: Option<String>,
 }
 
 impl Reglages {
@@ -43,8 +50,24 @@ impl Reglages {
         self.dossier_learnharness = self
             .dossier_learnharness
             .and_then(|d| developper_tilde(&d, dirs::home_dir()));
+        self.google_client_id = nettoyer(self.google_client_id);
+        self.google_client_secret = nettoyer(self.google_client_secret);
+        if let Some(id) = &self.google_client_id {
+            if !id.ends_with(".apps.googleusercontent.com") {
+                return Err(
+                    "ID client Google : il se termine par .apps.googleusercontent.com.".into(),
+                );
+            }
+        }
         Ok(self)
     }
+}
+
+/// Enlève les espaces autour ; un texte vide devient `None`.
+fn nettoyer(texte: Option<String>) -> Option<String> {
+    texte
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
 }
 
 /// Rend un chemin vide en `None` et remplace un `~` de tête par le dossier
@@ -164,6 +187,8 @@ mod tests {
         let r = Reglages {
             heures_par_semaine: Some(20.5),
             dossier_learnharness: Some(PathBuf::from("/donnees/lh")),
+            google_client_id: Some("123-abc.apps.googleusercontent.com".into()),
+            google_client_secret: Some("GOCSPX-test".into()),
         };
         sauver(&f, &r).unwrap();
         assert_eq!(charger(&f), Ok(r));
@@ -181,7 +206,7 @@ mod tests {
             charger(&f),
             Ok(Reglages {
                 heures_par_semaine: Some(15.0),
-                dossier_learnharness: None,
+                ..Default::default()
             })
         );
         let _ = fs::remove_dir_all(&d);
@@ -210,6 +235,25 @@ mod tests {
         assert!(avec(200.0).valider().is_err());
         assert!(avec(f64::NAN).valider().is_err());
         assert!(Reglages::default().valider().is_ok());
+    }
+
+    #[test]
+    fn client_google_nettoye() {
+        let avec = |id: &str, secret: &str| Reglages {
+            google_client_id: Some(id.into()),
+            google_client_secret: Some(secret.into()),
+            ..Default::default()
+        };
+        let r = avec(" 1-a.apps.googleusercontent.com ", "  ")
+            .valider()
+            .unwrap();
+        assert_eq!(
+            r.google_client_id.as_deref(),
+            Some("1-a.apps.googleusercontent.com")
+        );
+        assert_eq!(r.google_client_secret, None);
+        assert_eq!(avec("", "s").valider().unwrap().google_client_id, None);
+        assert!(avec("mon-projet", "s").valider().is_err());
     }
 
     #[test]

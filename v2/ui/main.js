@@ -61,6 +61,8 @@ function remplirReglages(p) {
   const dossier = document.getElementById("dossier");
   dossier.value = p.reglages.dossier_learnharness ?? "";
   dossier.placeholder = p.dossier_par_defaut ?? "";
+  document.getElementById("google-id").value = p.reglages.google_client_id ?? "";
+  document.getElementById("google-secret").value = p.reglages.google_client_secret ?? "";
 }
 
 async function chargerReglages() {
@@ -76,22 +78,70 @@ document.getElementById("form-reglages").addEventListener("submit", async (e) =>
   const info = document.getElementById("reglages-info");
   const heures = document.getElementById("heures").value.trim();
   const dossier = document.getElementById("dossier").value.trim();
+  const googleId = document.getElementById("google-id").value.trim();
+  const googleSecret = document.getElementById("google-secret").value.trim();
   try {
     remplirReglages(
       await invoke("enregistrer_reglages", {
         reglages: {
           heures_par_semaine: heures === "" ? null : Number(heures),
           dossier_learnharness: dossier === "" ? null : dossier,
+          google_client_id: googleId === "" ? null : googleId,
+          google_client_secret: googleSecret === "" ? null : googleSecret,
         },
       }),
     );
     info.textContent = "Enregistré.";
     afficherProgression();
+    afficherGoogle();
   } catch (erreur) {
     info.textContent = String(erreur);
+  }
+});
+
+// Connexion Google : un texte d'état et un seul bouton (connecter ou déconnecter).
+function montrerGoogle(etat) {
+  const texte = document.getElementById("google-etat");
+  const bouton = document.getElementById("google-bouton");
+  bouton.disabled = false;
+  if (!etat.configure) {
+    texte.textContent = "Google : ajoute l'ID client ci-dessus (voir le README).";
+    bouton.hidden = true;
+  } else if (etat.connecte) {
+    texte.textContent = "Google : connecté.";
+    bouton.textContent = "Se déconnecter de Google";
+    bouton.hidden = false;
+  } else {
+    texte.textContent = "Google : pas connecté.";
+    bouton.textContent = "Se connecter à Google";
+    bouton.hidden = false;
+  }
+  bouton.dataset.connecte = etat.connecte ? "oui" : "non";
+}
+
+async function afficherGoogle() {
+  try {
+    montrerGoogle(await invoke("etat_google"));
+  } catch (erreur) {
+    document.getElementById("google-etat").textContent = String(erreur);
+  }
+}
+
+document.getElementById("google-bouton").addEventListener("click", async (e) => {
+  const bouton = e.currentTarget;
+  const texte = document.getElementById("google-etat");
+  const connecte = bouton.dataset.connecte === "oui";
+  bouton.disabled = true;
+  texte.textContent = connecte ? "Déconnexion…" : "Termine la connexion dans ton navigateur…";
+  try {
+    montrerGoogle(await invoke(connecte ? "deconnecter_google" : "connecter_google"));
+  } catch (erreur) {
+    bouton.disabled = false;
+    texte.textContent = String(erreur);
   }
 });
 
 afficher();
 afficherProgression();
 chargerReglages();
+afficherGoogle();
