@@ -77,6 +77,52 @@ button {
   flex: 1 1 14rem;
 }
 
+/* Un dossier LearnHarness dont on demande le sigle. */
+#a-nommer {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+#a-nommer li {
+  margin-bottom: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: #fef3c7;
+}
+#a-nommer form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+#a-nommer label {
+  flex: 1 1 100%;
+}
+#a-nommer input {
+  display: block;
+  width: 100%;
+  max-width: 12rem;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+#a-nommer p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+#sigles-liste {
+  list-style: none;
+  padding: 0;
+}
+#sigles-liste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.25rem 0;
+}
+
 #reglages {
   margin-top: 2rem;
 }
@@ -103,5 +149,6 @@ button {
   .discret { color: #9ca3af; }
   .lignes li { background: #26262b; border-color: #3a3a40; }
   .lignes .note { color: #fbbf24; }
-  #avis li { background: #3b2f12; }
+  #avis li,
+  #a-nommer li { background: #3b2f12; }
 }

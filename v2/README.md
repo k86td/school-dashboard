@@ -26,11 +26,13 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
 
 ## Comment l'essayer
 
-1. **LearnHarness** : dans la barre latérale de LearnHarness, crée un dossier par cours, nommé
-   par son sigle (ex. `MAT-1900`), et glisse-y les sessions du cours. Ce ne sont pas des dossiers
-   sur le disque : LearnHarness les garde dans `graph/source-organization.json`, dans son seul
-   dossier de données. L'app lit ce dossier de données (`~/.config/LearnHarness/data` par
-   défaut) ; s'il est ailleurs, mets son chemin dans Réglages (en bas de l'écran).
+1. **LearnHarness** : range tes sessions dans des dossiers de la barre latérale de LearnHarness,
+   comme tu veux (ex. `Automne 2026` > `Math2`). Ce ne sont pas des dossiers sur le disque :
+   LearnHarness les garde dans `graph/source-organization.json`, dans son seul dossier de données.
+   Si un dossier a un sigle dans son nom (`MAT-1900`, `Circuits GEL-1001`), l'app le reconnaît ;
+   sinon elle te demande une seule fois son sigle (ou « Pas un cours »), et le garde dans ses
+   réglages. L'app lit le dossier de données (`~/.config/LearnHarness/data` par défaut) ; s'il
+   est ailleurs, mets son chemin dans Réglages (en bas de l'écran).
 2. **Client OAuth Google** : crée ton client « Application de bureau » une fois (marche à suivre
    plus bas), puis colle son ID et son secret dans Réglages et clique sur « Se connecter à Google ».
 3. **Trousseau sous NixOS** : le jeton Google est gardé dans un service de secrets, il en faut un

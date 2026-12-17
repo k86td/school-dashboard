@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use crate::calendar::{Echeance, Genre};
-use crate::learnharness::{par_cours, Progression, Session};
+use crate::learnharness::{par_cours, DossierANommer, Lecture, Progression};
 use crate::priorities::{self, Entrees, Priorite};
 use crate::settings::Reglages;
 
@@ -62,6 +62,8 @@ pub struct Aujourdhui {
     /// Texte à montrer quand la liste est vide et qu'aucun avis ne
     /// l'explique déjà.
     pub vide: Option<String>,
+    /// Dossiers LearnHarness dont l'écran demande le sigle.
+    pub a_nommer: Vec<DossierANommer>,
 }
 
 /// Les échéances de SchoolDashboard, ou pourquoi elles manquent.
@@ -88,7 +90,7 @@ pub fn assembler(
     aujourdhui: &str,
     reglages: &Reglages,
     echeances: Echeances,
-    sessions: Result<Vec<Session>, String>,
+    learnharness: Result<Lecture, String>,
 ) -> Aujourdhui {
     let mut avis = Vec::new();
     let liste = match echeances {
@@ -115,8 +117,9 @@ pub fn assembler(
         }
         Echeances::Lues(liste) => Some(liste),
     };
-    let cours = match sessions {
-        Ok(s) if s.is_empty() => {
+    let mut a_nommer = Vec::new();
+    let cours = match learnharness {
+        Ok(l) if l.sessions.is_empty() => {
             avis.push(Avis {
                 texte: "Aucune session LearnHarness dans ce dossier : vérifie-le dans les \
                         réglages. En attendant, les examens comptent comme rien vu."
@@ -125,9 +128,11 @@ pub fn assembler(
             });
             Vec::new()
         }
-        Ok(s) => {
-            let c = par_cours(s);
-            if c.is_empty() {
+        Ok(l) => {
+            a_nommer = l.a_nommer;
+            let c = par_cours(l.sessions);
+            // Des dossiers à nommer : l'écran demande leur sigle à la place.
+            if c.is_empty() && a_nommer.is_empty() {
                 avis.push(Avis {
                     texte: "Tes sessions LearnHarness ne sont dans aucun dossier de cours. \
                             Dans la barre latérale de LearnHarness, range-les dans un \
@@ -155,6 +160,7 @@ pub fn assembler(
             si_jai_le_temps: Vec::new(),
             avis,
             vide: None,
+            a_nommer,
         };
     };
     let classees = priorities::calculer(&Entrees {
@@ -166,6 +172,7 @@ pub fn assembler(
     });
     let mut ecran = repartir(&classees, dispo);
     ecran.avis = avis;
+    ecran.a_nommer = a_nommer;
     if classees.is_empty() {
         ecran.vide = Some(if echeances.is_empty() {
             "Aucune échéance à venir dans SchoolDashboard.".into()
@@ -208,6 +215,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
         si_jai_le_temps,
         avis: Vec::new(),
         vide: None,
+        a_nommer: Vec::new(),
     }
 }
 
@@ -243,14 +251,15 @@ async fn lire_echeances(app: &tauri::AppHandle, reglages: &Reglages) -> Echeance
 #[tauri::command]
 pub async fn today(app: tauri::AppHandle, aujourdhui: String) -> Result<Aujourdhui, String> {
     let reglages = crate::settings::de_l_app(&app)?;
-    let sessions = crate::learnharness::sessions_learnharness(app.clone());
+    let learnharness = crate::learnharness::lire_learnharness(&app);
     let echeances = lire_echeances(&app, &reglages).await;
-    Ok(assembler(&aujourdhui, &reglages, echeances, sessions))
+    Ok(assembler(&aujourdhui, &reglages, echeances, learnharness))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::learnharness::Session;
 
     fn priorite(titre: &str, minutes_du_jour: u32) -> Priorite {
         Priorite {
@@ -344,7 +353,11 @@ mod tests {
     }
 
     fn ecran(echeances: Echeances, sessions: Result<Vec<Session>, String>) -> Aujourdhui {
-        assembler("2027-02-06", &reglages(), echeances, sessions)
+        let lecture = sessions.map(|sessions| Lecture {
+            sessions,
+            a_nommer: Vec::new(),
+        });
+        assembler("2027-02-06", &reglages(), echeances, lecture)
     }
 
     #[test]
@@ -432,6 +445,27 @@ mod tests {
         assert!(a.avis[0].texte.contains("aucun dossier de cours"));
         assert_eq!(a.avis[0].action, None);
         assert_eq!(a.lignes[0].progression, None);
+    }
+
+    #[test]
+    fn dossiers_a_nommer_remplacent_l_avis() {
+        let lecture = Lecture {
+            sessions: vec![session(None, None)],
+            a_nommer: vec![DossierANommer {
+                id: "f_math".into(),
+                nom: "Math2".into(),
+                chemin: "Automne 2026 / Math2".into(),
+            }],
+        };
+        let a = assembler(
+            "2027-02-06",
+            &reglages(),
+            Echeances::Lues(vec![partiel()]),
+            Ok(lecture),
+        );
+        assert!(a.avis.is_empty());
+        assert_eq!(a.a_nommer.len(), 1);
+        assert_eq!(a.lignes.len(), 1);
     }
 
     #[test]

@@ -5,13 +5,14 @@
 //! donne ce dossier sur chaque plateforme, mobile compris. Un fichier absent
 //! veut dire « réglages par défaut » : rien à configurer pour commencer.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
-use crate::learnharness::fichiers;
+use crate::learnharness::{fichiers, sigle};
 
 /// Nom du fichier dans le dossier de config de l'app.
 pub const NOM_DU_FICHIER: &str = "reglages.json";
@@ -34,6 +35,18 @@ pub struct Reglages {
     /// en disant qu'il n'est pas vraiment secret ; le jeton, lui, est dans
     /// le trousseau du système.
     pub google_client_secret: Option<String>,
+    /// Sigle donné dans l'app aux dossiers LearnHarness qui n'en ont pas dans
+    /// leur nom, par id de dossier (ex. « Math2 » → MAT-1900).
+    pub sigles_dossiers: BTreeMap<String, SigleDossier>,
+}
+
+/// Le sigle d'un dossier LearnHarness, donné une seule fois dans l'app.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SigleDossier {
+    /// Nom du dossier au moment où le sigle a été donné, pour l'afficher.
+    pub nom: String,
+    /// Sigle, ex. « MAT-1900 ». Vide : ce dossier n'est pas un cours.
+    pub sigle: String,
 }
 
 impl Reglages {
@@ -52,6 +65,9 @@ impl Reglages {
             .and_then(|d| developper_tilde(&d, dirs::home_dir()));
         self.google_client_id = nettoyer(self.google_client_id);
         self.google_client_secret = nettoyer(self.google_client_secret);
+        for d in self.sigles_dossiers.values_mut() {
+            d.sigle = normaliser_sigle(&d.sigle)?;
+        }
         if let Some(id) = &self.google_client_id {
             if !id.ends_with(".apps.googleusercontent.com") {
                 return Err(
@@ -61,6 +77,15 @@ impl Reglages {
         }
         Ok(self)
     }
+}
+
+/// « mat 1900 » → « MAT-1900 » ; vide reste vide (pas un cours).
+fn normaliser_sigle(texte: &str) -> Result<String, String> {
+    let texte = texte.trim();
+    if texte.is_empty() {
+        return Ok(String::new());
+    }
+    sigle(texte).ok_or_else(|| format!("« {texte} » n'est pas un sigle (ex. MAT-1900)."))
 }
 
 /// Enlève les espaces autour ; un texte vide devient `None`.
@@ -155,7 +180,50 @@ pub fn reglages(app: tauri::AppHandle) -> Result<Panneau, String> {
 /// Commande appelée par l'écran : vérifie, enregistre et rend les réglages.
 #[tauri::command]
 pub fn enregistrer_reglages(app: tauri::AppHandle, reglages: Reglages) -> Result<Panneau, String> {
-    let reglages = reglages.valider()?;
+    let mut reglages = reglages.valider()?;
+    // Le formulaire ne montre pas les sigles des dossiers : on garde ceux du fichier.
+    reglages.sigles_dossiers = de_l_app(&app)?.sigles_dossiers;
+    sauver(&chemin(&app)?, &reglages)?;
+    Ok(panneau(reglages))
+}
+
+/// Donne un sigle à un dossier LearnHarness (`None` : pas un cours).
+pub fn nommer(
+    mut reglages: Reglages,
+    id: String,
+    nom: String,
+    sigle: Option<String>,
+) -> Result<Reglages, String> {
+    let sigle = match sigle {
+        Some(s) if !s.trim().is_empty() => normaliser_sigle(&s)?,
+        Some(_) => return Err("Écris le sigle du cours (ex. MAT-1900).".into()),
+        None => String::new(),
+    };
+    reglages
+        .sigles_dossiers
+        .insert(id, SigleDossier { nom, sigle });
+    Ok(reglages)
+}
+
+/// Commande appelée par l'écran : le sigle d'un dossier, demandé une fois.
+#[tauri::command]
+pub fn nommer_dossier(
+    app: tauri::AppHandle,
+    id: String,
+    nom: String,
+    sigle: Option<String>,
+) -> Result<Panneau, String> {
+    let reglages = nommer(de_l_app(&app)?, id, nom, sigle)?;
+    sauver(&chemin(&app)?, &reglages)?;
+    Ok(panneau(reglages))
+}
+
+/// Commande appelée par l'écran : oublie le sigle d'un dossier, pour que
+/// l'app le redemande.
+#[tauri::command]
+pub fn oublier_dossier(app: tauri::AppHandle, id: String) -> Result<Panneau, String> {
+    let mut reglages = de_l_app(&app)?;
+    reglages.sigles_dossiers.remove(&id);
     sauver(&chemin(&app)?, &reglages)?;
     Ok(panneau(reglages))
 }
@@ -189,6 +257,13 @@ mod tests {
             dossier_learnharness: Some(PathBuf::from("/donnees/lh")),
             google_client_id: Some("123-abc.apps.googleusercontent.com".into()),
             google_client_secret: Some("GOCSPX-test".into()),
+            sigles_dossiers: BTreeMap::from([(
+                "folder_1".into(),
+                SigleDossier {
+                    nom: "Math2".into(),
+                    sigle: "MAT-1900".into(),
+                },
+            )]),
         };
         sauver(&f, &r).unwrap();
         assert_eq!(charger(&f), Ok(r));
@@ -266,5 +341,34 @@ mod tests {
         assert_eq!(d("~/lh/data"), Some(PathBuf::from("/home/t/lh/data")));
         assert_eq!(d(" /donnees/lh "), Some(PathBuf::from("/donnees/lh")));
         assert_eq!(d("~autre/lh"), Some(PathBuf::from("~autre/lh")));
+    }
+
+    #[test]
+    fn sigle_d_un_dossier() {
+        let r = nommer(
+            Reglages::default(),
+            "f1".into(),
+            "Math2".into(),
+            Some(" mat 1900 ".into()),
+        )
+        .unwrap();
+        assert_eq!(r.sigles_dossiers["f1"].sigle, "MAT-1900");
+        assert_eq!(r.sigles_dossiers["f1"].nom, "Math2");
+        let r = nommer(r, "f2".into(), "Automne 2026".into(), None).unwrap();
+        assert_eq!(r.sigles_dossiers["f2"].sigle, "");
+        assert!(nommer(
+            Reglages::default(),
+            "f".into(),
+            "x".into(),
+            Some("Maths".into())
+        )
+        .is_err());
+        assert!(nommer(
+            Reglages::default(),
+            "f".into(),
+            "x".into(),
+            Some(" ".into())
+        )
+        .is_err());
     }
 }

@@ -92,6 +92,26 @@ pub fn par_cours(sessions: Vec<Session>) -> Vec<Cours> {
     cours
 }
 
+/// Un dossier de la barre latérale de LearnHarness qui range des sessions
+/// sans cours : l'app demande son sigle une seule fois.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DossierANommer {
+    pub id: String,
+    /// Nom du dossier, ex. « Math2 ».
+    pub nom: String,
+    /// Avec ses parents, ex. « Automne 2026 / Math2 ».
+    pub chemin: String,
+}
+
+/// Ce que l'écran lit de LearnHarness.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Lecture {
+    /// Toutes les sessions, la plus récente d'abord.
+    pub sessions: Vec<Session>,
+    /// Les dossiers dont il faut demander le sigle.
+    pub a_nommer: Vec<DossierANommer>,
+}
+
 /// Ce que le reste de l'app attend de LearnHarness.
 pub trait Source {
     /// Toutes les sessions connues, la plus récente d'abord.
@@ -116,7 +136,17 @@ fn source_du_bureau(app: &tauri::AppHandle) -> Result<fichiers::FichiersLocaux, 
     let reglages = crate::settings::de_l_app(app)?;
     let dossier = fichiers::dossier_de_donnees(reglages.dossier_learnharness.as_deref())
         .ok_or("Impossible de trouver le dossier LearnHarness.")?;
-    Ok(fichiers::FichiersLocaux::new(dossier))
+    let sigles = reglages
+        .sigles_dossiers
+        .into_iter()
+        .map(|(id, d)| (id, d.sigle))
+        .collect();
+    Ok(fichiers::FichiersLocaux::new(dossier).avec_sigles(sigles))
+}
+
+/// Les sessions et les dossiers à nommer, pour l'écran « Aujourd'hui ».
+pub fn lire_learnharness(app: &tauri::AppHandle) -> Result<Lecture, String> {
+    source_du_bureau(app)?.lire()
 }
 
 /// Commande appelée par l'écran : les sessions du dossier LearnHarness.

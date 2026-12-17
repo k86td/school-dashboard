@@ -27,6 +27,8 @@ pub fn run() {
             learnharness::progression_learnharness,
             settings::reglages,
             settings::enregistrer_reglages,
+            settings::nommer_dossier,
+            settings::oublier_dossier,
             google::etat_google,
             google::connecter_google,
             google::deconnecter_google,

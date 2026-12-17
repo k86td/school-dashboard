@@ -66,6 +66,44 @@ function avis(a) {
   return li;
 }
 
+// Un dossier LearnHarness sans sigle : on demande une seule fois son cours.
+function aNommer(d) {
+  const li = document.createElement("li");
+  const form = document.createElement("form");
+  const question = document.createElement("label");
+  question.textContent = `Quel cours est le dossier « ${d.chemin} » ?`;
+  const champ = document.createElement("input");
+  champ.type = "text";
+  champ.placeholder = "MAT-1900";
+  champ.spellcheck = false;
+  champ.autocapitalize = "characters";
+  question.append(champ);
+  const ok = document.createElement("button");
+  ok.type = "submit";
+  ok.textContent = "OK";
+  const pasUnCours = document.createElement("button");
+  pasUnCours.type = "button";
+  pasUnCours.textContent = "Pas un cours";
+  const info = document.createElement("p");
+  info.className = "discret";
+  const nommer = async (sigle) => {
+    try {
+      remplirReglages(await invoke("nommer_dossier", { id: d.id, nom: d.nom, sigle }));
+      afficher();
+    } catch (erreur) {
+      info.textContent = String(erreur);
+    }
+  };
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    nommer(champ.value);
+  });
+  pasUnCours.addEventListener("click", () => nommer(null));
+  form.append(question, ok, pasUnCours, info);
+  li.append(form);
+  return li;
+}
+
 function ouvrirReglages() {
   const panneau = document.getElementById("reglages");
   panneau.open = true;
@@ -95,6 +133,7 @@ async function afficher() {
   document.getElementById("dispo").textContent =
     a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
   document.getElementById("avis").replaceChildren(...a.avis.map(avis));
+  document.getElementById("a-nommer").replaceChildren(...(a.a_nommer ?? []).map(aNommer));
   document.getElementById("lignes").replaceChildren(...a.lignes.map(ligne));
   document.getElementById("si-temps").replaceChildren(...a.si_jai_le_temps.map(ligne));
   document.getElementById("plus-tard").hidden = a.si_jai_le_temps.length === 0;
@@ -112,6 +151,29 @@ function remplirReglages(p) {
   dossier.placeholder = p.dossier_par_defaut ?? "";
   document.getElementById("google-id").value = p.reglages.google_client_id ?? "";
   document.getElementById("google-secret").value = p.reglages.google_client_secret ?? "";
+  // Sigles donnés aux dossiers : « Changer » les oublie, l'écran les redemande.
+  const sigles = Object.entries(p.reglages.sigles_dossiers ?? {});
+  document.getElementById("sigles").hidden = sigles.length === 0;
+  document.getElementById("sigles-liste").replaceChildren(
+    ...sigles.map(([id, d]) => {
+      const li = document.createElement("li");
+      const texte = document.createElement("span");
+      texte.textContent = `${d.nom} : ${d.sigle || "pas un cours"}`;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Changer";
+      b.addEventListener("click", async () => {
+        try {
+          remplirReglages(await invoke("oublier_dossier", { id }));
+          afficher();
+        } catch (erreur) {
+          texte.textContent = String(erreur);
+        }
+      });
+      li.append(texte, b);
+      return li;
+    }),
+  );
 }
 
 async function chargerReglages() {
