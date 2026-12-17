@@ -16,6 +16,18 @@ main {
 #cours ul {
   color: #4b5563;
 }
+#form-reglages label {
+  display: block;
+  margin: 0.75rem 0;
+}
+#form-reglages input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.4rem;
+  font: inherit;
+}
 @media (prefers-color-scheme: dark) {
   body { color: #e6e6e6; background: #1b1b1f; }
   #vide, .discret { color: #9ca3af; }

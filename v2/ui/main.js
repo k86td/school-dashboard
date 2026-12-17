@@ -54,5 +54,44 @@ async function afficherProgression() {
     cours.length > 0 ? "" : "Aucune session dans un dossier de cours LearnHarness.";
 }
 
+// Panneau « Réglages » : heures d'école par semaine et dossier LearnHarness.
+// Vide = valeur par défaut (pas de plafond ; dossier montré en indice).
+function remplirReglages(p) {
+  document.getElementById("heures").value = p.reglages.heures_par_semaine ?? "";
+  const dossier = document.getElementById("dossier");
+  dossier.value = p.reglages.dossier_learnharness ?? "";
+  dossier.placeholder = p.dossier_par_defaut ?? "";
+}
+
+async function chargerReglages() {
+  try {
+    remplirReglages(await invoke("reglages"));
+  } catch (erreur) {
+    document.getElementById("reglages-info").textContent = String(erreur);
+  }
+}
+
+document.getElementById("form-reglages").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const info = document.getElementById("reglages-info");
+  const heures = document.getElementById("heures").value.trim();
+  const dossier = document.getElementById("dossier").value.trim();
+  try {
+    remplirReglages(
+      await invoke("enregistrer_reglages", {
+        reglages: {
+          heures_par_semaine: heures === "" ? null : Number(heures),
+          dossier_learnharness: dossier === "" ? null : dossier,
+        },
+      }),
+    );
+    info.textContent = "Enregistré.";
+    afficherProgression();
+  } catch (erreur) {
+    info.textContent = String(erreur);
+  }
+});
+
 afficher();
 afficherProgression();
+chargerReglages();

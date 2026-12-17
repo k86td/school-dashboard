@@ -17,6 +17,21 @@
         <ul id="cours"></ul>
         <p id="progression-info" class="discret"></p>
       </section>
+      <details id="reglages">
+        <summary>Réglages</summary>
+        <form id="form-reglages">
+          <label>
+            Heures d'école par semaine
+            <input id="heures" type="number" min="0.5" max="168" step="0.5" inputmode="decimal" />
+          </label>
+          <label>
+            Dossier LearnHarness
+            <input id="dossier" type="text" spellcheck="false" />
+          </label>
+          <button type="submit">Enregistrer</button>
+          <p id="reglages-info" class="discret"></p>
+        </form>
+      </details>
     </main>
     <script src="main.js"></script>
   </body>

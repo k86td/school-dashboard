@@ -110,25 +110,26 @@ pub trait Source {
     }
 }
 
-/// La source de l'app de bureau. Le dossier choisi dans les réglages
-/// viendra avec eux.
-fn source_du_bureau() -> Result<fichiers::FichiersLocaux, String> {
-    let dossier = fichiers::dossier_de_donnees(None)
+/// La source de l'app de bureau : le dossier choisi dans les réglages, sinon
+/// LH_DATA_DIR, sinon celui de l'app de bureau LearnHarness.
+fn source_du_bureau(app: &tauri::AppHandle) -> Result<fichiers::FichiersLocaux, String> {
+    let reglages = crate::settings::de_l_app(app)?;
+    let dossier = fichiers::dossier_de_donnees(reglages.dossier_learnharness.as_deref())
         .ok_or("Impossible de trouver le dossier LearnHarness.")?;
     Ok(fichiers::FichiersLocaux::new(dossier))
 }
 
 /// Commande appelée par l'écran : les sessions du dossier LearnHarness.
 #[tauri::command]
-pub fn sessions_learnharness() -> Result<Vec<Session>, String> {
-    source_du_bureau()?.sessions()
+pub fn sessions_learnharness(app: tauri::AppHandle) -> Result<Vec<Session>, String> {
+    source_du_bureau(&app)?.sessions()
 }
 
 /// Commande appelée par l'écran : la progression par cours, avec celle de
 /// chaque session.
 #[tauri::command]
-pub fn progression_learnharness() -> Result<Vec<Cours>, String> {
-    Ok(par_cours(source_du_bureau()?.sessions()?))
+pub fn progression_learnharness(app: tauri::AppHandle) -> Result<Vec<Cours>, String> {
+    Ok(par_cours(source_du_bureau(&app)?.sessions()?))
 }
 
 /// Trouve un sigle de cours de l'Université Laval dans un nom de dossier :

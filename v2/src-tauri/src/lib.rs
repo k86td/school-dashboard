@@ -20,7 +20,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             today::today,
             learnharness::sessions_learnharness,
-            learnharness::progression_learnharness
+            learnharness::progression_learnharness,
+            settings::reglages,
+            settings::enregistrer_reglages
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");

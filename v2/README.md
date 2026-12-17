@@ -37,6 +37,9 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
   sinon celui de l'app de bureau (`~/.config/LearnHarness/data` sous Linux).
   Une version réseau pourra remplacer `fichiers.rs` plus tard.
 - `src-tauri/src/calendar.rs` : agenda Google « SchoolDashboard » (à venir).
-- `src-tauri/src/settings.rs` : fichier de réglages local (à venir).
+- `src-tauri/src/settings.rs` : fichier de réglages local, `reglages.json` dans le dossier de
+  config de l'app (`~/.config/ca.k86td.dashboard-etude/` sous Linux) : heures d'école par semaine
+  et dossier LearnHarness. Fichier absent = valeurs par défaut. Panneau « Réglages » sous l'écran
+  (commandes `reglages` et `enregistrer_reglages`).
 
 Conception : le Claude Doc « Dashboard d'étude V2 : conception ».
