@@ -1,0 +1,196 @@
+// Écran « Aujourd'hui » : demande la liste au côté Rust et l'affiche.
+const { invoke } = window.__TAURI__.core;
+
+// Date du jour à l'heure locale, AAAA-MM-JJ.
+function dateDuJour() {
+  const d = new Date();
+  const deux = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+}
+
+// « 1 h 10 », « 45 min », « 2 h ».
+function duree(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}
+
+function jours(n) {
+  return n === 0 ? "aujourd'hui" : `J-${n}`;
+}
+
+// Une ligne : « MAT-1900 · Partiel 2 » en titre, puis quoi faire et les
+// chiffres (« 1 h 10 · J-6 · 7/12 vus »).
+function ligne(l) {
+  const li = document.createElement("li");
+  const titre = document.createElement("div");
+  titre.className = "titre";
+  titre.textContent = `${l.cours} · ${l.echeance}`;
+  const quoi = document.createElement("div");
+  quoi.textContent = l.quoi;
+  const details = document.createElement("div");
+  details.className = "discret";
+  const morceaux = [duree(l.minutes), jours(l.jours_restants)];
+  if (l.progression) morceaux.push(`${l.progression.vus}/${l.progression.total} vus`);
+  details.textContent = morceaux.join(" · ");
+  li.append(titre, quoi, details);
+  if (l.estimation_par_defaut) {
+    const note = document.createElement("div");
+    note.className = "note";
+    note.textContent = "Poids ou effort absent : valeur par défaut.";
+    li.append(note);
+  }
+  return li;
+}
+
+// Un avis (Google ou LearnHarness manquant), avec son bouton s'il en a un.
+function avis(a) {
+  const li = document.createElement("li");
+  const texte = document.createElement("span");
+  texte.textContent = a.texte;
+  li.append(texte);
+  if (a.action === "ouvrir_reglages") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Réglages";
+    b.addEventListener("click", ouvrirReglages);
+    li.append(b);
+  } else if (a.action === "connecter_google") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Se connecter à Google";
+    b.addEventListener("click", () => connecterGoogle(b));
+    li.append(b);
+  }
+  return li;
+}
+
+function ouvrirReglages() {
+  const panneau = document.getElementById("reglages");
+  panneau.open = true;
+  panneau.scrollIntoView({ behavior: "smooth" });
+}
+
+async function connecterGoogle(bouton) {
+  bouton.disabled = true;
+  bouton.textContent = "Termine la connexion dans ton navigateur…";
+  try {
+    montrerGoogle(await invoke("connecter_google"));
+  } catch (erreur) {
+    bouton.textContent = String(erreur);
+    return;
+  }
+  afficher();
+}
+
+// L'écran : temps dispo, liste du jour, « Si j'ai le temps », avis.
+async function afficher() {
+  let a;
+  try {
+    a = await invoke("today", { aujourdhui: dateDuJour() });
+  } catch (erreur) {
+    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, avis: [{ texte: String(erreur), action: null }] };
+  }
+  document.getElementById("dispo").textContent =
+    a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
+  document.getElementById("avis").replaceChildren(...a.avis.map(avis));
+  document.getElementById("lignes").replaceChildren(...a.lignes.map(ligne));
+  document.getElementById("si-temps").replaceChildren(...a.si_jai_le_temps.map(ligne));
+  document.getElementById("plus-tard").hidden = a.si_jai_le_temps.length === 0;
+  const vide = document.getElementById("vide");
+  vide.textContent = a.vide ?? "";
+  vide.hidden = !a.vide;
+}
+
+// Panneau « Réglages » : heures d'école par semaine et dossier LearnHarness.
+// Vide = valeur par défaut (pas de plafond ; dossier montré en indice).
+function remplirReglages(p) {
+  document.getElementById("heures").value = p.reglages.heures_par_semaine ?? "";
+  const dossier = document.getElementById("dossier");
+  dossier.value = p.reglages.dossier_learnharness ?? "";
+  dossier.placeholder = p.dossier_par_defaut ?? "";
+  document.getElementById("google-id").value = p.reglages.google_client_id ?? "";
+  document.getElementById("google-secret").value = p.reglages.google_client_secret ?? "";
+}
+
+async function chargerReglages() {
+  try {
+    remplirReglages(await invoke("reglages"));
+  } catch (erreur) {
+    document.getElementById("reglages-info").textContent = String(erreur);
+  }
+}
+
+document.getElementById("form-reglages").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const info = document.getElementById("reglages-info");
+  const heures = document.getElementById("heures").value.trim();
+  const dossier = document.getElementById("dossier").value.trim();
+  const googleId = document.getElementById("google-id").value.trim();
+  const googleSecret = document.getElementById("google-secret").value.trim();
+  try {
+    remplirReglages(
+      await invoke("enregistrer_reglages", {
+        reglages: {
+          heures_par_semaine: heures === "" ? null : Number(heures),
+          dossier_learnharness: dossier === "" ? null : dossier,
+          google_client_id: googleId === "" ? null : googleId,
+          google_client_secret: googleSecret === "" ? null : googleSecret,
+        },
+      }),
+    );
+    info.textContent = "Enregistré.";
+    afficherGoogle();
+    afficher();
+  } catch (erreur) {
+    info.textContent = String(erreur);
+  }
+});
+
+// Connexion Google : un texte d'état et un seul bouton (connecter ou déconnecter).
+function montrerGoogle(etat) {
+  const texte = document.getElementById("google-etat");
+  const bouton = document.getElementById("google-bouton");
+  bouton.disabled = false;
+  if (!etat.configure) {
+    texte.textContent = "Google : ajoute l'ID client ci-dessus (voir le README).";
+    bouton.hidden = true;
+  } else if (etat.connecte) {
+    texte.textContent = "Google : connecté.";
+    bouton.textContent = "Se déconnecter de Google";
+    bouton.hidden = false;
+  } else {
+    texte.textContent = "Google : pas connecté.";
+    bouton.textContent = "Se connecter à Google";
+    bouton.hidden = false;
+  }
+  bouton.dataset.connecte = etat.connecte ? "oui" : "non";
+}
+
+async function afficherGoogle() {
+  try {
+    montrerGoogle(await invoke("etat_google"));
+  } catch (erreur) {
+    document.getElementById("google-etat").textContent = String(erreur);
+  }
+}
+
+document.getElementById("google-bouton").addEventListener("click", async (e) => {
+  const bouton = e.currentTarget;
+  const texte = document.getElementById("google-etat");
+  const connecte = bouton.dataset.connecte === "oui";
+  bouton.disabled = true;
+  texte.textContent = connecte ? "Déconnexion…" : "Termine la connexion dans ton navigateur…";
+  try {
+    montrerGoogle(await invoke(connecte ? "deconnecter_google" : "connecter_google"));
+    afficher();
+  } catch (erreur) {
+    bouton.disabled = false;
+    texte.textContent = String(erreur);
+  }
+});
+
+afficher();
+chargerReglages();
+afficherGoogle();

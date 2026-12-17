@@ -1,0 +1,38 @@
+//! Dashboard d'étude V2.
+//!
+//! Un seul écran, « Aujourd'hui ». Le code est rangé par source de données,
+//! chacune derrière une petite couche, pour que le reste n'en dépende pas :
+//!
+//! - [`learnharness`] : progression lue dans LearnHarness (lecture seule).
+//! - [`calendar`] : échéances et séances de l'agenda Google « SchoolDashboard ».
+//! - [`google`] : la connexion à Google (jeton dans le trousseau du système).
+//! - [`priorities`] : le calcul des priorités (score et règle d'examen).
+//! - [`settings`] : le fichier de réglages local.
+//! - [`today`] : la liste « Aujourd'hui » envoyée à l'écran.
+
+pub mod calendar;
+pub mod google;
+pub mod learnharness;
+pub mod priorities;
+pub mod settings;
+pub mod today;
+
+/// Point d'entrée commun au bureau et, plus tard, au mobile.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            today::today,
+            learnharness::sessions_learnharness,
+            learnharness::progression_learnharness,
+            settings::reglages,
+            settings::enregistrer_reglages,
+            google::etat_google,
+            google::connecter_google,
+            google::deconnecter_google,
+            calendar::echeances_schooldashboard,
+            priorities::priorites
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement de l'app");
+}

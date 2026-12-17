@@ -1,0 +1,18 @@
+{
+	"id": "chat_mat_ch4",
+	"title": "Chapitre 4 : équations différentielles",
+	"createdAt": "2026-12-08T14:00:00.000Z",
+	"updatedAt": "2026-12-10T16:30:00.000Z",
+	"messages": [
+		{
+			"role": "assistant",
+			"content": [{ "type": "toolCall", "id": "t1", "name": "explain", "arguments": { "nodeId": "x" } }]
+		}
+	],
+	"tree": {
+		"nodes": [{ "id": "x", "title": "Ordre 1" }, { "id": "y", "title": "Ordre 2" }, { "id": "z", "title": "Laplace" }],
+		"edges": [],
+		"version": 1
+	},
+	"kind": "teach"
+}

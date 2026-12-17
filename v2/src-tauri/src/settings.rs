@@ -1,0 +1,270 @@
+//! Le fichier de réglages local (pas de base de données).
+//!
+//! Un petit fichier JSON, `reglages.json`, dans le dossier de config de l'app
+//! (ex. `~/.config/ca.k86td.dashboard-etude/reglages.json` sous Linux). Tauri
+//! donne ce dossier sur chaque plateforme, mobile compris. Un fichier absent
+//! veut dire « réglages par défaut » : rien à configurer pour commencer.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use tauri::Manager;
+
+use crate::learnharness::fichiers;
+
+/// Nom du fichier dans le dossier de config de l'app.
+pub const NOM_DU_FICHIER: &str = "reglages.json";
+
+/// Réglages de l'app. Chaque champ est facultatif ; un champ absent du
+/// fichier prend sa valeur par défaut, un champ inconnu est ignoré.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Reglages {
+    /// Heures d'école par semaine : le plafond du temps disponible.
+    /// `None` : pas de plafond.
+    pub heures_par_semaine: Option<f64>,
+    /// Dossier de données de LearnHarness. `None` : LH_DATA_DIR, sinon le
+    /// dossier de l'app de bureau LearnHarness.
+    pub dossier_learnharness: Option<PathBuf>,
+    /// ID du client OAuth Google (type « Application de bureau »), créé par
+    /// Tristan dans sa console Google. `None` : pas de connexion Google.
+    pub google_client_id: Option<String>,
+    /// Secret de ce client. Google le demande pour un client de bureau, tout
+    /// en disant qu'il n'est pas vraiment secret ; le jeton, lui, est dans
+    /// le trousseau du système.
+    pub google_client_secret: Option<String>,
+}
+
+impl Reglages {
+    /// Vérifie et nettoie les réglages avant de les garder : heures entre 0
+    /// et 168 (une semaine), dossier vide = pas de dossier, `~/` développé.
+    pub fn valider(mut self) -> Result<Reglages, String> {
+        if let Some(h) = self.heures_par_semaine {
+            if !h.is_finite() || h <= 0.0 || h > 168.0 {
+                return Err(format!(
+                    "Heures par semaine : {h} n'est pas entre 0 et 168."
+                ));
+            }
+        }
+        self.dossier_learnharness = self
+            .dossier_learnharness
+            .and_then(|d| developper_tilde(&d, dirs::home_dir()));
+        self.google_client_id = nettoyer(self.google_client_id);
+        self.google_client_secret = nettoyer(self.google_client_secret);
+        if let Some(id) = &self.google_client_id {
+            if !id.ends_with(".apps.googleusercontent.com") {
+                return Err(
+                    "ID client Google : il se termine par .apps.googleusercontent.com.".into(),
+                );
+            }
+        }
+        Ok(self)
+    }
+}
+
+/// Enlève les espaces autour ; un texte vide devient `None`.
+fn nettoyer(texte: Option<String>) -> Option<String> {
+    texte
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+}
+
+/// Rend un chemin vide en `None` et remplace un `~` de tête par le dossier
+/// personnel.
+fn developper_tilde(chemin: &Path, maison: Option<PathBuf>) -> Option<PathBuf> {
+    let texte = chemin.to_string_lossy();
+    let texte = texte.trim();
+    if texte.is_empty() {
+        return None;
+    }
+    let reste = if texte == "~" {
+        Some("")
+    } else {
+        texte.strip_prefix("~/")
+    };
+    match (reste, maison) {
+        (Some(""), Some(maison)) => Some(maison),
+        (Some(reste), Some(maison)) => Some(maison.join(reste)),
+        _ => Some(PathBuf::from(texte)),
+    }
+}
+
+/// Lit les réglages. Un fichier absent donne les réglages par défaut ; un
+/// fichier illisible est une erreur, pour ne pas l'écraser sans prévenir.
+pub fn charger(chemin: &Path) -> Result<Reglages, String> {
+    let texte = match fs::read_to_string(chemin) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Reglages::default()),
+        Err(e) => return Err(format!("Lecture de {} impossible : {e}", chemin.display())),
+    };
+    serde_json::from_str(&texte)
+        .map_err(|e| format!("Réglages illisibles dans {} : {e}", chemin.display()))
+}
+
+/// Écrit les réglages d'un coup : dans un fichier temporaire, puis renommé,
+/// pour qu'un arrêt brutal ne laisse jamais un fichier à moitié écrit.
+pub fn sauver(chemin: &Path, reglages: &Reglages) -> Result<(), String> {
+    let erreur = |e: std::io::Error| format!("Écriture de {} impossible : {e}", chemin.display());
+    if let Some(parent) = chemin.parent() {
+        fs::create_dir_all(parent).map_err(erreur)?;
+    }
+    let mut texte = serde_json::to_string_pretty(reglages).map_err(|e| e.to_string())?;
+    texte.push('\n');
+    let temporaire = chemin.with_extension("json.tmp");
+    fs::write(&temporaire, texte).map_err(erreur)?;
+    fs::rename(&temporaire, chemin).map_err(erreur)
+}
+
+/// Chemin du fichier de réglages de l'app.
+pub fn chemin(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dossier = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("Dossier de config introuvable : {e}"))?;
+    Ok(dossier.join(NOM_DU_FICHIER))
+}
+
+/// Les réglages de l'app, lus sur le disque.
+pub fn de_l_app(app: &tauri::AppHandle) -> Result<Reglages, String> {
+    charger(&chemin(app)?)
+}
+
+/// Ce que le panneau « Réglages » affiche.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Panneau {
+    pub reglages: Reglages,
+    /// Dossier LearnHarness lu quand le réglage est vide (LH_DATA_DIR ou le
+    /// dossier de l'app de bureau), montré en indice.
+    pub dossier_par_defaut: Option<PathBuf>,
+}
+
+fn panneau(reglages: Reglages) -> Panneau {
+    Panneau {
+        reglages,
+        dossier_par_defaut: fichiers::dossier_de_donnees(None),
+    }
+}
+
+/// Commande appelée par l'écran : les réglages actuels.
+#[tauri::command]
+pub fn reglages(app: tauri::AppHandle) -> Result<Panneau, String> {
+    Ok(panneau(de_l_app(&app)?))
+}
+
+/// Commande appelée par l'écran : vérifie, enregistre et rend les réglages.
+#[tauri::command]
+pub fn enregistrer_reglages(app: tauri::AppHandle, reglages: Reglages) -> Result<Panneau, String> {
+    let reglages = reglages.valider()?;
+    sauver(&chemin(&app)?, &reglages)?;
+    Ok(panneau(reglages))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un dossier temporaire neuf, propre à chaque test.
+    fn dossier_de_test(nom: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "dashboard-etude-reglages-{nom}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn fichier_absent_donne_le_defaut() {
+        let d = dossier_de_test("absent");
+        assert_eq!(charger(&d.join(NOM_DU_FICHIER)), Ok(Reglages::default()));
+    }
+
+    #[test]
+    fn aller_retour() {
+        let d = dossier_de_test("aller-retour");
+        let f = d.join("sous-dossier").join(NOM_DU_FICHIER);
+        let r = Reglages {
+            heures_par_semaine: Some(20.5),
+            dossier_learnharness: Some(PathBuf::from("/donnees/lh")),
+            google_client_id: Some("123-abc.apps.googleusercontent.com".into()),
+            google_client_secret: Some("GOCSPX-test".into()),
+        };
+        sauver(&f, &r).unwrap();
+        assert_eq!(charger(&f), Ok(r));
+        assert!(!f.with_extension("json.tmp").exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn champs_absents_ou_inconnus() {
+        let d = dossier_de_test("partiel");
+        fs::create_dir_all(&d).unwrap();
+        let f = d.join(NOM_DU_FICHIER);
+        fs::write(&f, r#"{ "heures_par_semaine": 15, "plus_tard": true }"#).unwrap();
+        assert_eq!(
+            charger(&f),
+            Ok(Reglages {
+                heures_par_semaine: Some(15.0),
+                ..Default::default()
+            })
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn fichier_abime_est_une_erreur() {
+        let d = dossier_de_test("abime");
+        fs::create_dir_all(&d).unwrap();
+        let f = d.join(NOM_DU_FICHIER);
+        fs::write(&f, "{ pas du json").unwrap();
+        assert!(charger(&f).is_err());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn heures_validees() {
+        let avec = |h: f64| Reglages {
+            heures_par_semaine: Some(h),
+            ..Default::default()
+        };
+        assert!(avec(20.0).valider().is_ok());
+        assert!(avec(168.0).valider().is_ok());
+        assert!(avec(0.0).valider().is_err());
+        assert!(avec(-3.0).valider().is_err());
+        assert!(avec(200.0).valider().is_err());
+        assert!(avec(f64::NAN).valider().is_err());
+        assert!(Reglages::default().valider().is_ok());
+    }
+
+    #[test]
+    fn client_google_nettoye() {
+        let avec = |id: &str, secret: &str| Reglages {
+            google_client_id: Some(id.into()),
+            google_client_secret: Some(secret.into()),
+            ..Default::default()
+        };
+        let r = avec(" 1-a.apps.googleusercontent.com ", "  ")
+            .valider()
+            .unwrap();
+        assert_eq!(
+            r.google_client_id.as_deref(),
+            Some("1-a.apps.googleusercontent.com")
+        );
+        assert_eq!(r.google_client_secret, None);
+        assert_eq!(avec("", "s").valider().unwrap().google_client_id, None);
+        assert!(avec("mon-projet", "s").valider().is_err());
+    }
+
+    #[test]
+    fn dossier_nettoye() {
+        let maison = Some(PathBuf::from("/home/t"));
+        let d = |s: &str| developper_tilde(Path::new(s), maison.clone());
+        assert_eq!(d(""), None);
+        assert_eq!(d("   "), None);
+        assert_eq!(d("~"), Some(PathBuf::from("/home/t")));
+        assert_eq!(d("~/lh/data"), Some(PathBuf::from("/home/t/lh/data")));
+        assert_eq!(d(" /donnees/lh "), Some(PathBuf::from("/donnees/lh")));
+        assert_eq!(d("~autre/lh"), Some(PathBuf::from("~autre/lh")));
+    }
+}

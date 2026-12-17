@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard d'étude</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Aujourd'hui</h1>
+        <p id="dispo"></p>
+      </header>
+      <ul id="avis"></ul>
+      <ol id="lignes" class="lignes"></ol>
+      <p id="vide" class="discret" hidden></p>
+      <section id="plus-tard" hidden>
+        <h2>Si j'ai le temps</h2>
+        <ol id="si-temps" class="lignes"></ol>
+      </section>
+      <details id="reglages">
+        <summary>Réglages</summary>
+        <form id="form-reglages">
+          <label>
+            Heures d'école par semaine
+            <input id="heures" type="number" min="0.5" max="168" step="0.5" inputmode="decimal" />
+          </label>
+          <label>
+            Dossier LearnHarness
+            <input id="dossier" type="text" spellcheck="false" />
+          </label>
+          <label>
+            ID client Google
+            <input id="google-id" type="text" spellcheck="false" placeholder="….apps.googleusercontent.com" />
+          </label>
+          <label>
+            Secret client Google
+            <input id="google-secret" type="text" spellcheck="false" />
+          </label>
+          <button type="submit">Enregistrer</button>
+          <p id="reglages-info" class="discret"></p>
+        </form>
+        <div id="google">
+          <p id="google-etat" class="discret"></p>
+          <button id="google-bouton" type="button" hidden></button>
+        </div>
+      </details>
+    </main>
+    <script src="main.js"></script>
+  </body>
+</html>

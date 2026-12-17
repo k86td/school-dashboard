@@ -1,0 +1,107 @@
+/* Un écran étroit d'abord (téléphone), centré sur grand écran. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.4;
+  color: #1f2328;
+  background: #fafafa;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+#dispo {
+  font-weight: 600;
+}
+h2 {
+  font-size: 1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.discret {
+  color: #6b7280;
+}
+button {
+  font: inherit;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+}
+
+/* Lignes de la liste : une carte par ligne, numérotée. */
+.lignes {
+  margin: 0;
+  padding-left: 1.6rem;
+}
+.lignes li {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+}
+.lignes .titre {
+  font-weight: 600;
+}
+.lignes .note {
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  color: #92400e;
+}
+#plus-tard .lignes li {
+  background: transparent;
+}
+
+/* Avis : une source manque (Google, LearnHarness). */
+#avis {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+#avis li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: #fef3c7;
+}
+#avis span {
+  flex: 1 1 14rem;
+}
+
+#reglages {
+  margin-top: 2rem;
+}
+#reglages summary {
+  min-height: 2.5rem;
+  line-height: 2.5rem;
+  cursor: pointer;
+}
+#form-reglages label {
+  display: block;
+  margin: 0.75rem 0;
+}
+#form-reglages input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  body { color: #e6e6e6; background: #1b1b1f; }
+  .discret { color: #9ca3af; }
+  .lignes li { background: #26262b; border-color: #3a3a40; }
+  .lignes .note { color: #fbbf24; }
+  #avis li { background: #3b2f12; }
+}

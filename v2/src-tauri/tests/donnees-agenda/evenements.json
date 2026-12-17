@@ -1,0 +1,74 @@
+{
+  "kind": "calendar#events",
+  "summary": "SchoolDashboard",
+  "items": [
+    {
+      "id": "ev_partiel2",
+      "status": "confirmed",
+      "summary": "Partiel 2",
+      "description": "[sd] type=examen cours=MAT-1900 echeance=MAT-1900/partiel2 poids=25 effort=10 chapitres=c4,c5\n----\nLocal PLT-2551.",
+      "start": { "dateTime": "2027-02-12T09:00:00-05:00", "timeZone": "America/Toronto" },
+      "end": { "dateTime": "2027-02-12T11:50:00-05:00", "timeZone": "America/Toronto" }
+    },
+    {
+      "id": "ev_tp3",
+      "status": "confirmed",
+      "summary": "TP 3 : filtres",
+      "description": "[sd] type=remise cours=GEL-1001 echeance=GEL-1001/tp3 poids=10% effort=6h",
+      "start": { "date": "2027-01-29" },
+      "end": { "date": "2027-01-30" }
+    },
+    {
+      "id": "ev_projet",
+      "status": "confirmed",
+      "summary": "Projet d'équipe : remise finale",
+      "description": "<b>[sd] type=remise cours=IFT1004 echeance=IFT-1004/projet poids=30 effort=2,5</b><br>Avec l'équipe.",
+      "start": { "dateTime": "2027-04-20T23:59:00-04:00" },
+      "end": { "dateTime": "2027-04-21T00:00:00-04:00" }
+    },
+    {
+      "id": "ev_sans_id",
+      "status": "confirmed",
+      "summary": "Examen final",
+      "description": "[sd] type=examen cours=MAT-1900",
+      "start": { "date": "2027-04-26" },
+      "end": { "date": "2027-04-27" }
+    },
+    {
+      "id": "ev_bloc",
+      "status": "confirmed",
+      "summary": "Ch. 5 Séries de Fourier",
+      "description": "[sd] type=etude cours=MAT-1900 obj=MAT-1900/c5/o3,o4 statut=planifie",
+      "start": { "dateTime": "2027-01-20T18:00:00-05:00" },
+      "end": { "dateTime": "2027-01-20T19:30:00-05:00" }
+    },
+    {
+      "id": "ev_labo",
+      "status": "confirmed",
+      "summary": "Labo GEL-1001",
+      "description": "[sd] type=labo cours=GEL-1001",
+      "start": { "dateTime": "2027-01-21T13:30:00-05:00" },
+      "end": { "dateTime": "2027-01-21T16:20:00-05:00" }
+    },
+    {
+      "id": "ev_annule",
+      "status": "cancelled",
+      "summary": "Quiz annulé",
+      "description": "[sd] type=examen cours=MAT-1900 poids=5",
+      "start": { "date": "2027-02-01" }
+    },
+    {
+      "id": "ev_perso",
+      "status": "confirmed",
+      "summary": "Souper",
+      "description": "Chez Alex",
+      "start": { "dateTime": "2027-01-22T18:00:00-05:00" }
+    },
+    {
+      "id": "ev_sans_description",
+      "status": "confirmed",
+      "summary": "Rappel",
+      "start": { "date": "2027-01-23" }
+    }
+  ]
+}
