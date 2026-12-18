@@ -53,6 +53,11 @@ button {
   font-size: 0.85rem;
   color: #92400e;
 }
+/* Cours lus dans LearnHarness : des cartes, sans numéro. */
+#cours {
+  list-style: none;
+  padding-left: 0;
+}
 #plus-tard .lignes li {
   background: transparent;
 }

@@ -1,0 +1,294 @@
+{
+	"id": "chat_mxsmnfi9_1c310e75",
+	"title": "Exos intégrales doubles",
+	"createdAt": "2026-09-11T10:32:00.000Z",
+	"updatedAt": "2026-09-11T10:48:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfi917",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Exercices : Exos intégrales doubles"
+				}
+			],
+			"timestamp": 1789122780000
+		},
+		{
+			"id": "msg_mxsmnfi91a",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi918",
+					"name": "problem",
+					"arguments": {
+						"statement": "Exercice 1"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789122840000
+		},
+		{
+			"id": "msg_mxsmnfi91b",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi918",
+			"toolName": "problem",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {},
+			"isError": false,
+			"timestamp": 1789122900000
+		},
+		{
+			"id": "msg_mxsmnfi91c",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "réponse"
+				}
+			],
+			"timestamp": 1789122960000
+		},
+		{
+			"id": "msg_mxsmnfi91d",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi919",
+					"name": "conclude",
+					"arguments": {
+						"outcome": "solved"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789123020000
+		},
+		{
+			"id": "msg_mxsmnfi91e",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi919",
+			"toolName": "conclude",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {},
+			"isError": false,
+			"timestamp": 1789123080000
+		},
+		{
+			"id": "msg_mxsmnfi91h",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi91f",
+					"name": "problem",
+					"arguments": {
+						"statement": "Exercice 2"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789123140000
+		},
+		{
+			"id": "msg_mxsmnfi91i",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi91f",
+			"toolName": "problem",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {},
+			"isError": false,
+			"timestamp": 1789123200000
+		},
+		{
+			"id": "msg_mxsmnfi91j",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "réponse"
+				}
+			],
+			"timestamp": 1789123260000
+		},
+		{
+			"id": "msg_mxsmnfi91k",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi91g",
+					"name": "conclude",
+					"arguments": {
+						"outcome": "solvedWithHints"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789123320000
+		},
+		{
+			"id": "msg_mxsmnfi91l",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi91g",
+			"toolName": "conclude",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {},
+			"isError": false,
+			"timestamp": 1789123380000
+		},
+		{
+			"id": "msg_mxsmnfi91o",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi91m",
+					"name": "problem",
+					"arguments": {
+						"statement": "Exercice 3"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789123440000
+		},
+		{
+			"id": "msg_mxsmnfi91p",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi91m",
+			"toolName": "problem",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {},
+			"isError": false,
+			"timestamp": 1789123500000
+		},
+		{
+			"id": "msg_mxsmnfi91q",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "réponse"
+				}
+			],
+			"timestamp": 1789123560000
+		},
+		{
+			"id": "msg_mxsmnfi91r",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi91n",
+					"name": "conclude",
+					"arguments": {
+						"outcome": "solved"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789123620000
+		},
+		{
+			"id": "msg_mxsmnfi91s",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi91n",
+			"toolName": "conclude",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {},
+			"isError": false,
+			"timestamp": 1789123680000
+		}
+	],
+	"kind": "practice",
+	"version": 2
+}

@@ -114,6 +114,8 @@ pub struct Lecture {
     /// latérale il contient : pour voir tout de suite si c'est le bon.
     pub dossier: std::path::PathBuf,
     pub nb_dossiers: usize,
+    /// Nom du dossier de chaque cours (sigle → « Math2 »), pour l'affichage.
+    pub noms_cours: std::collections::HashMap<String, String>,
 }
 
 /// Ce que le reste de l'app attend de LearnHarness.

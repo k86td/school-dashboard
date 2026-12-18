@@ -64,6 +64,19 @@ pub struct Aujourdhui {
     pub vide: Option<String>,
     /// Dossiers LearnHarness dont l'écran demande le sigle.
     pub a_nommer: Vec<DossierANommer>,
+    /// La progression de chaque cours lue dans LearnHarness, montrée quand la
+    /// liste est vide (pas encore d'échéances) : on voit que la lecture marche.
+    pub cours: Vec<ApercuCours>,
+}
+
+/// Un cours lu dans LearnHarness : « GEL-1001 · Circuits · 7/11 vus · 3 sessions ».
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ApercuCours {
+    pub sigle: String,
+    /// Nom du dossier du cours dans LearnHarness, ex. « Circuits ».
+    pub nom: Option<String>,
+    pub progression: Option<Progression>,
+    pub sessions: usize,
 }
 
 /// Les échéances de SchoolDashboard, ou pourquoi elles manquent.
@@ -118,6 +131,7 @@ pub fn assembler(
         Echeances::Lues(liste) => Some(liste),
     };
     let mut a_nommer = Vec::new();
+    let mut noms_cours = HashMap::new();
     let cours = match learnharness {
         Ok(l) if l.sessions.is_empty() => {
             avis.push(Avis {
@@ -130,6 +144,7 @@ pub fn assembler(
         }
         Ok(l) => {
             a_nommer = l.a_nommer;
+            noms_cours = l.noms_cours;
             let nb_sessions = l.sessions.len();
             let c = par_cours(l.sessions);
             // Des dossiers à nommer : l'écran demande leur sigle à la place.
@@ -166,6 +181,15 @@ pub fn assembler(
         }
     };
 
+    let apercu: Vec<ApercuCours> = cours
+        .iter()
+        .map(|c| ApercuCours {
+            sigle: c.sigle.clone(),
+            nom: noms_cours.get(&c.sigle).filter(|n| **n != c.sigle).cloned(),
+            progression: c.progression,
+            sessions: c.sessions.len(),
+        })
+        .collect();
     let dispo = minutes_dispo(reglages);
     let Some(echeances) = liste else {
         return Aujourdhui {
@@ -175,6 +199,7 @@ pub fn assembler(
             avis,
             vide: None,
             a_nommer,
+            cours: apercu,
         };
     };
     let classees = priorities::calculer(&Entrees {
@@ -187,6 +212,9 @@ pub fn assembler(
     let mut ecran = repartir(&classees, dispo);
     ecran.avis = avis;
     ecran.a_nommer = a_nommer;
+    if ecran.lignes.is_empty() && ecran.si_jai_le_temps.is_empty() {
+        ecran.cours = apercu;
+    }
     if classees.is_empty() {
         ecran.vide = Some(if echeances.is_empty() {
             "Aucune échéance à venir dans SchoolDashboard.".into()
@@ -230,6 +258,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
         avis: Vec::new(),
         vide: None,
         a_nommer: Vec::new(),
+        cours: Vec::new(),
     }
 }
 
@@ -533,5 +562,122 @@ mod tests {
         e.poids = None;
         let a = ecran(Echeances::Lues(vec![e]), Ok(mat(4, 10)));
         assert!(a.lignes[0].estimation_par_defaut);
+    }
+
+    /// Données faites avec le code de LearnHarness, rangées comme chez Tristan :
+    /// « Automne 2026 » > Math2, Circuits, Mesures, OSA, Logique, un dossier
+    /// « Hiver 2027 » vide et une session hors dossier
+    /// (`tests/donnees-learnharness-reelles/README.md`).
+    fn reelles() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/donnees-learnharness-reelles")
+    }
+
+    /// Id du dossier LearnHarness qui porte ce nom.
+    fn id_du_dossier(nom: &str) -> String {
+        let texte =
+            std::fs::read_to_string(reelles().join("graph/source-organization.json")).unwrap();
+        let org: serde_json::Value = serde_json::from_str(&texte).unwrap();
+        org["folders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["name"] == nom)
+            .map(|d| d["id"].as_str().unwrap().to_string())
+            .expect(nom)
+    }
+
+    fn lecture_reelle(sigles: &[(&str, &str)]) -> Result<Lecture, String> {
+        let sigles = sigles
+            .iter()
+            .map(|(nom, sigle)| (id_du_dossier(nom), sigle.to_string()))
+            .collect();
+        crate::learnharness::fichiers::FichiersLocaux::new(reelles())
+            .avec_sigles(sigles)
+            .lire()
+    }
+
+    const SIGLES: [(&str, &str); 5] = [
+        ("Math2", "MAT-1910"),
+        ("Circuits", "GEL-1001"),
+        ("Mesures", "GEL-1004"),
+        ("OSA", "GEL-1005"),
+        ("Logique", "GIF-1002"),
+    ];
+
+    #[test]
+    fn premier_lancement_sur_une_vraie_structure() {
+        let l = lecture_reelle(&[]).unwrap();
+        assert_eq!(l.sessions.len(), 11);
+        let e = assembler("2026-12-18", &reglages(), Echeances::PasConfigure, Ok(l));
+        // Un sigle demandé par cours ; ni le semestre, ni « Hiver 2027 » (vide),
+        // ni la session hors dossier.
+        let chemins: Vec<&str> = e.a_nommer.iter().map(|d| d.chemin.as_str()).collect();
+        assert_eq!(
+            chemins,
+            [
+                "Automne 2026 / Circuits",
+                "Automne 2026 / Logique",
+                "Automne 2026 / Math2",
+                "Automne 2026 / Mesures",
+                "Automne 2026 / OSA",
+            ]
+        );
+        assert!(e.cours.is_empty());
+        assert_eq!(e.avis.len(), 1, "{:?}", e.avis);
+    }
+
+    #[test]
+    fn progression_par_cours_sans_google() {
+        let e = assembler(
+            "2026-12-18",
+            &reglages(),
+            Echeances::PasConfigure,
+            lecture_reelle(&SIGLES),
+        );
+        assert!(e.a_nommer.is_empty());
+        let p = |vus, total| Some(Progression { vus, total });
+        let vu: Vec<(&str, Option<&str>, Option<Progression>, usize)> = e
+            .cours
+            .iter()
+            .map(|c| {
+                (
+                    c.sigle.as_str(),
+                    c.nom.as_deref(),
+                    c.progression,
+                    c.sessions,
+                )
+            })
+            .collect();
+        // Notions vues selon les appels quiz/explain, plan réécrit compris
+        // (« Séries » : seul le dernier plan compte).
+        assert_eq!(
+            vu,
+            [
+                ("GEL-1001", Some("Circuits"), p(7, 11), 3),
+                ("GEL-1004", Some("Mesures"), p(1, 4), 2),
+                ("GEL-1005", Some("OSA"), p(0, 5), 1),
+                ("GIF-1002", Some("Logique"), p(3, 5), 1),
+                ("MAT-1910", Some("Math2"), p(7, 14), 3),
+            ]
+        );
+    }
+
+    #[test]
+    fn liste_avec_echeances_sur_une_vraie_structure() {
+        let examen = echeance("MAT-1910/final", Genre::Examen, "MAT-1910", "2026-12-21");
+        let e = assembler(
+            "2026-12-18",
+            &reglages(),
+            Echeances::Lues(vec![examen]),
+            lecture_reelle(&SIGLES),
+        );
+        assert_eq!(e.lignes.len(), 1, "{e:?}");
+        assert_eq!(e.lignes[0].cours, "MAT-1910");
+        assert_eq!(
+            e.lignes[0].progression,
+            Some(Progression { vus: 7, total: 14 })
+        );
+        // La liste a des lignes : pas besoin de montrer les cours en plus.
+        assert!(e.cours.is_empty());
     }
 }

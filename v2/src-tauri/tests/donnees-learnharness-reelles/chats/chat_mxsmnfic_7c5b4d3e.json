@@ -1,0 +1,152 @@
+{
+	"id": "chat_mxsmnfic_7c5b4d3e",
+	"title": "Signaux et systèmes LTI",
+	"createdAt": "2026-09-17T13:33:00.000Z",
+	"updatedAt": "2026-09-17T13:36:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfic3h",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Signaux et systèmes LTI"
+				}
+			],
+			"timestamp": 1789652040000
+		},
+		{
+			"id": "msg_mxsmnfic3j",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfic3i",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  signaux[Signaux continus et discrets] --> lti[Systèmes LTI] --> convolution[Convolution] --> reponse[Réponse impulsionnelle]\n  lti --> stabilite[Stabilité BIBO]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789652100000
+		},
+		{
+			"id": "msg_mxsmnfic3k",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfic3i",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "signaux",
+							"title": "Signaux continus et discrets"
+						},
+						{
+							"id": "lti",
+							"title": "Systèmes LTI"
+						},
+						{
+							"id": "convolution",
+							"title": "Convolution"
+						},
+						{
+							"id": "reponse",
+							"title": "Réponse impulsionnelle"
+						},
+						{
+							"id": "stabilite",
+							"title": "Stabilité BIBO"
+						}
+					],
+					"edges": [
+						{
+							"from": "signaux",
+							"to": "lti"
+						},
+						{
+							"from": "lti",
+							"to": "convolution"
+						},
+						{
+							"from": "convolution",
+							"to": "reponse"
+						},
+						{
+							"from": "lti",
+							"to": "stabilite"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789652160000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "signaux",
+				"title": "Signaux continus et discrets"
+			},
+			{
+				"id": "lti",
+				"title": "Systèmes LTI"
+			},
+			{
+				"id": "convolution",
+				"title": "Convolution"
+			},
+			{
+				"id": "reponse",
+				"title": "Réponse impulsionnelle"
+			},
+			{
+				"id": "stabilite",
+				"title": "Stabilité BIBO"
+			}
+		],
+		"edges": [
+			{
+				"from": "signaux",
+				"to": "lti"
+			},
+			{
+				"from": "lti",
+				"to": "convolution"
+			},
+			{
+				"from": "convolution",
+				"to": "reponse"
+			},
+			{
+				"from": "lti",
+				"to": "stabilite"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

@@ -24,10 +24,6 @@ use serde_json::Value;
 
 use super::{sigle, DossierANommer, Genre, Lecture, Progression, Session, Source};
 
-/// Version la plus récente du format des sessions que l'app comprend.
-/// Une session plus récente est ignorée plutôt que mal lue (comme LearnHarness).
-const VERSION_SESSION_MAX: u64 = 2;
-
 /// Lit le dossier de données de LearnHarness (celui de LH_DATA_DIR).
 pub struct FichiersLocaux {
     pub dossier: PathBuf,
@@ -55,13 +51,17 @@ impl FichiersLocaux {
     pub fn lire(&self) -> Result<Lecture, String> {
         if !self.dossier.is_dir() {
             return Err(format!(
-                "Dossier LearnHarness introuvable : {}",
+                "Dossier LearnHarness introuvable : {}. Si tu lances LearnHarness depuis \
+                 son code (npm run dev), ses données sont dans le dossier data du dépôt : \
+                 mets ce chemin dans les réglages",
                 self.dossier.display()
             ));
         }
-        let org = lire_organisation(&self.dossier)?;
-        let mut sessions = lire_sessions(&self.dossier.join("chats"))?;
+        let dossier = dossier_reel(&self.dossier);
+        let org = lire_organisation(&dossier)?;
+        let mut sessions = lire_sessions(&dossier.join("chats"))?;
         let mut a_nommer: Vec<DossierANommer> = Vec::new();
+        let mut noms_cours = HashMap::new();
         if let Some(org) = &org {
             let dossiers: HashMap<&str, &Dossier> =
                 org.folders.iter().map(|d| (d.id.as_str(), d)).collect();
@@ -71,7 +71,10 @@ impl FichiersLocaux {
                     .get(&s.id)
                     .and_then(|p| p.folder_id.as_deref());
                 match ranger(&dossiers, &self.sigles, depart) {
-                    Some(Rangement::Cours(c)) => s.cours = Some(c),
+                    Some(Rangement::Cours(c, nom)) => {
+                        noms_cours.entry(c.clone()).or_insert(nom);
+                        s.cours = Some(c);
+                    }
                     Some(Rangement::ANommer(id)) if !a_nommer.iter().any(|d| d.id == id) => {
                         a_nommer.push(DossierANommer {
                             chemin: chemin_du_dossier(&dossiers, &id),
@@ -88,8 +91,9 @@ impl FichiersLocaux {
         Ok(Lecture {
             sessions,
             a_nommer,
-            dossier: self.dossier.clone(),
+            dossier,
             nb_dossiers: org.as_ref().map_or(0, |o| o.folders.len()),
+            noms_cours,
         })
     }
 }
@@ -116,7 +120,31 @@ fn choisir_dossier(
         .map(Path::to_path_buf)
         .filter(non_vide)
         .or(variable.filter(non_vide))
+        .map(|p| sans_tilde(&p, dirs::home_dir()))
         .or_else(|| config.map(|c| c.join("LearnHarness").join("data")))
+}
+
+/// « ~/LearnHarness/data » écrit dans les réglages : le `~` est le dossier
+/// personnel (le système ne le remplace pas tout seul).
+fn sans_tilde(chemin: &Path, maison: Option<PathBuf>) -> PathBuf {
+    match (chemin.strip_prefix("~"), maison) {
+        (Ok(reste), Some(maison)) => maison.join(reste),
+        _ => chemin.to_path_buf(),
+    }
+}
+
+/// Le dossier de données dans le dossier donné. On accepte aussi le dossier
+/// qui le contient : celui de l'app de bureau (`~/.config/LearnHarness`) ou
+/// le dépôt quand LearnHarness est lancé depuis son code. Leurs données sont
+/// dans `data/`.
+fn dossier_reel(dossier: &Path) -> PathBuf {
+    let a_des_donnees = |d: &Path| d.join("chats").is_dir() || d.join("graph").is_dir();
+    let data = dossier.join("data");
+    if !a_des_donnees(dossier) && a_des_donnees(&data) {
+        data
+    } else {
+        dossier.to_path_buf()
+    }
 }
 
 impl Source for FichiersLocaux {
@@ -133,7 +161,6 @@ struct FicheSession {
     title: String,
     updated_at: String,
     kind: Option<String>,
-    version: Option<u64>,
     /// Gardé brut : seuls quelques champs des appels de question servent.
     #[serde(default)]
     messages: Value,
@@ -183,7 +210,10 @@ fn lire_sessions(dossier: &Path) -> Result<Vec<Session>, String> {
 fn lire_session(chemin: &Path, id: &str) -> Option<Session> {
     let texte = fs::read_to_string(chemin).ok()?;
     let fiche: FicheSession = serde_json::from_str(&texte).ok()?;
-    if fiche.id != id || fiche.version.is_some_and(|v| v > VERSION_SESSION_MAX) {
+    // Une version plus récente que la 2 (LearnHarness 0.9) est lue quand même :
+    // l'app ne fait que lire, et une mise à jour de LearnHarness ne doit pas
+    // vider la liste. Si un champ lu change de forme, la session est sautée.
+    if fiche.id != id {
         return None;
     }
     let genre = match fiche.kind.as_deref() {
@@ -262,8 +292,9 @@ fn noeuds_vus(messages: &Value) -> HashSet<String> {
 
 #[derive(Deserialize)]
 struct Organisation {
-    version: u32,
+    #[serde(default)]
     folders: Vec<Dossier>,
+    #[serde(default)]
     placements: HashMap<String, Placement>,
 }
 
@@ -296,19 +327,15 @@ fn lire_organisation(donnees: &Path) -> Result<Option<Organisation>, String> {
             chemin.display()
         )
     })?;
-    if org.version != 1 {
-        return Err(format!(
-            "Dossiers LearnHarness d'une version plus récente ({}) que celle que l'app comprend (1).",
-            org.version
-        ));
-    }
+    // Comme pour les sessions, une version plus récente est lue si ses champs
+    // n'ont pas changé de forme.
     Ok(Some(org))
 }
 
 #[derive(Debug, PartialEq)]
 enum Rangement {
-    /// La session est dans ce cours.
-    Cours(String),
+    /// La session est dans ce cours (sigle, nom du dossier du cours).
+    Cours(String, String),
     /// Aucun cours trouvé : l'app demande le sigle de ce dossier.
     ANommer(String),
 }
@@ -332,9 +359,9 @@ fn ranger(
         };
         match sigles.get(&d.id) {
             Some(s) if s.is_empty() => {}
-            Some(s) => return Some(Rangement::Cours(s.clone())),
+            Some(s) => return Some(Rangement::Cours(s.clone(), d.name.clone())),
             None => match sigle(&d.name) {
-                Some(s) => return Some(Rangement::Cours(s)),
+                Some(s) => return Some(Rangement::Cours(s, d.name.clone())),
                 None => {
                     a_nommer.get_or_insert_with(|| d.id.clone());
                 }
@@ -379,10 +406,12 @@ mod tests {
     fn lit_les_sessions_et_leur_cours() {
         let sessions = exemple().sessions().unwrap();
         let ids: Vec<&str> = sessions.iter().map(|s| s.id.as_str()).collect();
-        // La plus récente d'abord ; les fichiers abîmés, temporaires ou trop récents sont sautés.
+        // La plus récente d'abord ; les fichiers abîmés ou temporaires sont sautés.
+        // Une session d'un format plus récent est lue quand même.
         assert_eq!(
             ids,
             [
+                "chat_futur",
                 "chat_mat_ch5",
                 "chat_gel_exos",
                 "chat_mat_ch4",
@@ -490,6 +519,32 @@ mod tests {
         assert_eq!(choisir_dossier(None, None, None), None);
     }
 
+    #[test]
+    fn tilde_et_dossier_parent() {
+        let maison = Some(PathBuf::from("/home/t"));
+        assert_eq!(
+            sans_tilde(Path::new("~/.config/LearnHarness/data"), maison.clone()),
+            PathBuf::from("/home/t/.config/LearnHarness/data")
+        );
+        assert_eq!(
+            sans_tilde(Path::new("~"), maison.clone()),
+            PathBuf::from("/home/t")
+        );
+        assert_eq!(
+            sans_tilde(Path::new("/srv/~lh"), maison),
+            PathBuf::from("/srv/~lh")
+        );
+
+        // Le dossier qui contient data/ (dépôt, ou dossier de l'app de bureau).
+        let racine = std::env::temp_dir().join(format!("lh-racine-{}", std::process::id()));
+        fs::create_dir_all(racine.join("data/chats")).unwrap();
+        assert_eq!(dossier_reel(&racine), racine.join("data"));
+        assert_eq!(dossier_reel(&racine.join("data")), racine.join("data"));
+        let l = FichiersLocaux::new(&racine).lire().unwrap();
+        assert_eq!(l.dossier, racine.join("data"));
+        fs::remove_dir_all(&racine).unwrap();
+    }
+
     fn dossier(id: &str, nom: &str, parent: Option<&str>) -> Dossier {
         Dossier {
             id: id.into(),
@@ -516,7 +571,13 @@ mod tests {
         let rien = HashMap::new();
         let r = |sigles: &HashMap<String, String>, depart| ranger(&d, sigles, Some(depart));
         // Sigle dans le nom, même sous un dossier de session.
-        assert_eq!(r(&rien, "f_gel"), Some(Rangement::Cours("GEL-1001".into())));
+        assert_eq!(
+            r(&rien, "f_gel"),
+            Some(Rangement::Cours(
+                "GEL-1001".into(),
+                "GEL-1001 Circuits".into()
+            ))
+        );
         // Sans sigle : on demande le dossier le plus proche de la session.
         assert_eq!(
             r(&rien, "f_math"),
@@ -532,11 +593,11 @@ mod tests {
         let math = HashMap::from([("f_math".to_string(), "MAT-1900".to_string())]);
         assert_eq!(
             r(&math, "f_math"),
-            Some(Rangement::Cours("MAT-1900".into()))
+            Some(Rangement::Cours("MAT-1900".into(), "Math2".into()))
         );
         assert_eq!(
             r(&math, "f_exos"),
-            Some(Rangement::Cours("MAT-1900".into()))
+            Some(Rangement::Cours("MAT-1900".into(), "Math2".into()))
         );
 
         // « Exercices » n'est pas un cours : on demande alors son parent.

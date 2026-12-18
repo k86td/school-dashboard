@@ -14,6 +14,7 @@ sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev
 ```
 
 (Sous NixOS : `webkitgtk_4_1`, `gtk3`, `libsoup_3`, `librsvg`, `dbus`, `pkg-config` dans un `nix-shell`.
+Si la fenêtre reste blanche, lance avec `WEBKIT_DISABLE_DMABUF_RENDERER=1 cargo run`.
 macOS et Windows n'ont besoin que de Rust.)
 
 ```sh
@@ -31,8 +32,12 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    LearnHarness les garde dans `graph/source-organization.json`, dans son seul dossier de données.
    Si un dossier a un sigle dans son nom (`MAT-1900`, `Circuits GEL-1001`), l'app le reconnaît ;
    sinon elle te demande une seule fois son sigle (ou « Pas un cours »), et le garde dans ses
-   réglages. L'app lit le dossier de données (`~/.config/LearnHarness/data` par défaut) ; s'il
-   est ailleurs, mets son chemin dans Réglages (en bas de l'écran).
+   réglages. L'app lit le dossier de données (`~/.config/LearnHarness/data` par défaut, celui
+   de l'AppImage et du .deb) ; s'il est ailleurs, mets son chemin dans Réglages (en bas de
+   l'écran). Si tu lances LearnHarness depuis son code (`npm run dev`), c'est le dossier `data`
+   du dépôt ; le dossier du dépôt lui-même marche aussi, et `~` est accepté.
+   Tant que Google n'est pas connecté, l'écran montre la progression de chaque cours : si tes
+   cours y sont avec leurs « X/Y vus », la lecture de LearnHarness marche.
 2. **Client OAuth Google** : crée ton client « Application de bureau » une fois (marche à suivre
    plus bas), puis colle son ID et son secret dans Réglages et clique sur « Se connecter à Google ».
 3. **Trousseau sous NixOS** : le jeton Google est gardé dans un service de secrets, il en faut un

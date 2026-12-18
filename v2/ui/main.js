@@ -44,6 +44,20 @@ function ligne(l) {
   return li;
 }
 
+// Un cours lu dans LearnHarness : « GEL-1001 · Circuits », puis « 7/11 vus · 3 sessions ».
+function cours(c) {
+  const li = document.createElement("li");
+  const titre = document.createElement("div");
+  titre.className = "titre";
+  titre.textContent = c.nom ? `${c.sigle} · ${c.nom}` : c.sigle;
+  const details = document.createElement("div");
+  details.className = "discret";
+  const vus = c.progression ? `${c.progression.vus}/${c.progression.total} vus` : "pas encore de plan";
+  details.textContent = `${vus} · ${c.sessions} session${c.sessions > 1 ? "s" : ""}`;
+  li.append(titre, details);
+  return li;
+}
+
 // Un avis (Google ou LearnHarness manquant), avec son bouton s'il en a un.
 function avis(a) {
   const li = document.createElement("li");
@@ -128,7 +142,7 @@ async function afficher() {
   try {
     a = await invoke("today", { aujourdhui: dateDuJour() });
   } catch (erreur) {
-    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, avis: [{ texte: String(erreur), action: null }] };
+    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, cours: [], avis: [{ texte: String(erreur), action: null }] };
   }
   document.getElementById("dispo").textContent =
     a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
@@ -137,6 +151,9 @@ async function afficher() {
   document.getElementById("lignes").replaceChildren(...a.lignes.map(ligne));
   document.getElementById("si-temps").replaceChildren(...a.si_jai_le_temps.map(ligne));
   document.getElementById("plus-tard").hidden = a.si_jai_le_temps.length === 0;
+  const lesCours = a.cours ?? [];
+  document.getElementById("cours").replaceChildren(...lesCours.map(cours));
+  document.getElementById("mes-cours").hidden = lesCours.length === 0;
   const vide = document.getElementById("vide");
   vide.textContent = a.vide ?? "";
   vide.hidden = !a.vide;

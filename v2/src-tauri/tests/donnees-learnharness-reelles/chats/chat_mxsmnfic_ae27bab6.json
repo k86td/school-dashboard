@@ -1,0 +1,20 @@
+{
+	"id": "chat_mxsmnfic_ae27bab6",
+	"title": "Oscilloscope",
+	"createdAt": "2026-09-16T13:32:00.000Z",
+	"updatedAt": "2026-09-16T13:32:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfic3g",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Salut"
+				}
+			],
+			"timestamp": 1789565580000
+		}
+	],
+	"version": 2
+}
