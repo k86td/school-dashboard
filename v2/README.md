@@ -1,7 +1,8 @@
 # Dashboard d'étude V2
 
-App de bureau Rust + Tauri v2. Un seul écran, « Aujourd'hui », qui dit quoi étudier,
-dans quel ordre et combien de temps. L'étude se fait dans LearnHarness.
+App de bureau Rust + Tauri v2. Deux pages : « Aujourd'hui » dit quoi étudier, dans quel ordre
+et combien de temps, avec la bande « À venir » (prochaines remises et examens, jours restants) ;
+« Organiser » lit tes plans de cours et PDF de projet. L'étude se fait dans LearnHarness.
 La V1 (artifact Claude) reste dans `../src/` et n'est pas touchée.
 
 ## Lancer
@@ -48,6 +49,15 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
 5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : le temps dispo
    en haut (heures d'école par semaine ÷ 7, réglable), la liste triée, puis « Si j'ai le temps ».
    Si Google ou LearnHarness manque, un avis en haut le dit, avec le bouton pour régler ça.
+6. **Organiser** : dépose un plan de cours ou un PDF de projet (glisser-déposer ou « Choisir des
+   fichiers »). L'app en garde une copie (`~/.local/share/ca.k86td.dashboard-etude/organiser/`
+   sous Linux) et la fait lire en arrière-plan par Claude Code (`claude -p`, lecture seule,
+   compte dans ton forfait Claude). Il faut `claude` dans le PATH de l'app ; sinon mets le chemin
+   de la commande dans Réglages (ex. `/run/current-system/sw/bin/claude`). Elle propose les
+   échéances (date, heure, poids, chapitres), les chapitres et ce qui n'est pas encore vu dans
+   LearnHarness. Rien n'est écrit avant ton clic sur « Confirmer » : avec Google connecté,
+   l'échéance va dans SchoolDashboard (sans doublon) ; sinon elle est gardée dans l'app et
+   compte quand même dans « Aujourd'hui ».
 
 ## Structure
 
@@ -81,6 +91,11 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
   les TP et projets d'équipe sont dans la même liste. Poids ou effort absent : 30 % et 10 h
   pour un examen, 10 % et 5 h pour une remise, signalé sur la ligne. Commande `priorites`
   (l'écran donne la date du jour) ; `today::repartir` range la liste dans le temps dispo.
+- `src-tauri/src/organiser/` : la page « Organiser ». `mod.rs` garde les documents, les
+  propositions et les échéances gardées dans l'app (`organiser.json`), et fait tourner la file
+  d'analyse dans un fil à part. `claude.rs` cache Claude Code derrière le trait `Analyseur` :
+  consigne en français, `--allowedTools Read`, résultat JSON vérifié (vraies dates, poids 0–100).
+  Les tests passent par un faux analyseur et un faux script `claude`.
 - `src-tauri/src/settings.rs` : fichier de réglages local, `reglages.json` dans le dossier de
   config de l'app (`~/.config/ca.k86td.dashboard-etude/` sous Linux) : heures d'école par semaine
   et dossier LearnHarness. Fichier absent = valeurs par défaut. Panneau « Réglages » sous l'écran

@@ -67,6 +67,49 @@ pub struct Aujourdhui {
     /// La progression de chaque cours lue dans LearnHarness, montrée quand la
     /// liste est vide (pas encore d'échéances) : on voit que la lecture marche.
     pub cours: Vec<ApercuCours>,
+    /// La bande « À venir » : les prochaines remises et les examens.
+    pub a_venir: Vec<AVenir>,
+}
+
+/// Nombre d'échéances montrées dans « À venir ».
+const A_VENIR_MAX: usize = 8;
+
+/// Une échéance de la bande « À venir » : « MAT-1910 · Partiel 1 · 26 févr. · J-70 ».
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct AVenir {
+    pub cours: Option<String>,
+    pub titre: String,
+    pub genre: Genre,
+    pub date: String,
+    pub heure: Option<String>,
+    pub jours_restants: u32,
+    pub poids: Option<f32>,
+    /// Vrai si elle est gardée dans l'app, pas encore dans SchoolDashboard.
+    pub dans_l_app: bool,
+}
+
+/// Les prochaines échéances, à partir d'aujourd'hui.
+pub fn a_venir(aujourdhui: &str, echeances: &[Echeance]) -> Vec<AVenir> {
+    let Some(jour) = priorities::jour(aujourdhui) else {
+        return Vec::new();
+    };
+    echeances
+        .iter()
+        .filter_map(|e| {
+            let n = priorities::jour(&e.date)? - jour;
+            (n >= 0).then(|| AVenir {
+                cours: e.cours.clone(),
+                titre: e.titre.clone(),
+                genre: e.genre,
+                date: e.date.clone(),
+                heure: e.heure.clone(),
+                jours_restants: n as u32,
+                poids: e.poids,
+                dans_l_app: e.evenement.is_empty(),
+            })
+        })
+        .take(A_VENIR_MAX)
+        .collect()
 }
 
 /// Un cours lu dans LearnHarness : « GEL-1001 · Circuits · 7/11 vus · 3 sessions ».
@@ -105,6 +148,18 @@ pub fn assembler(
     echeances: Echeances,
     learnharness: Result<Lecture, String>,
 ) -> Aujourdhui {
+    assembler_avec(aujourdhui, reglages, echeances, learnharness, Vec::new())
+}
+
+/// Comme [`assembler`], avec les échéances confirmées dans « Organiser » et
+/// gardées dans l'app (Google pas connecté). Elles comptent comme les autres.
+pub fn assembler_avec(
+    aujourdhui: &str,
+    reglages: &Reglages,
+    echeances: Echeances,
+    learnharness: Result<Lecture, String>,
+    locales: Vec<Echeance>,
+) -> Aujourdhui {
     let mut avis = Vec::new();
     let liste = match echeances {
         Echeances::PasConfigure => {
@@ -129,6 +184,23 @@ pub fn assembler(
             None
         }
         Echeances::Lues(liste) => Some(liste),
+    };
+    let liste = match liste {
+        Some(mut l) => {
+            for e in locales {
+                if !l.iter().any(|x| x.id == e.id) {
+                    l.push(e);
+                }
+            }
+            crate::calendar::trier(&mut l);
+            Some(l)
+        }
+        None if !locales.is_empty() => {
+            let mut l = locales;
+            crate::calendar::trier(&mut l);
+            Some(l)
+        }
+        None => None,
     };
     let mut a_nommer = Vec::new();
     let mut noms_cours = HashMap::new();
@@ -200,6 +272,7 @@ pub fn assembler(
             vide: None,
             a_nommer,
             cours: apercu,
+            a_venir: Vec::new(),
         };
     };
     let classees = priorities::calculer(&Entrees {
@@ -210,6 +283,7 @@ pub fn assembler(
         ecarts: &HashMap::new(),
     });
     let mut ecran = repartir(&classees, dispo);
+    ecran.a_venir = a_venir(aujourdhui, &echeances);
     ecran.avis = avis;
     ecran.a_nommer = a_nommer;
     if ecran.lignes.is_empty() && ecran.si_jai_le_temps.is_empty() {
@@ -259,6 +333,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
         vide: None,
         a_nommer: Vec::new(),
         cours: Vec::new(),
+        a_venir: Vec::new(),
     }
 }
 
@@ -296,11 +371,21 @@ pub async fn today(app: tauri::AppHandle, aujourdhui: String) -> Result<Aujourdh
     let reglages = crate::settings::de_l_app(&app)?;
     let learnharness = crate::learnharness::lire_learnharness(&app);
     let echeances = lire_echeances(&app, &reglages).await;
-    Ok(assembler(&aujourdhui, &reglages, echeances, learnharness))
+    let locales = crate::organiser::echeances_locales(&app)
+        .iter()
+        .map(crate::calendar::NouvelleEcheance::en_echeance)
+        .collect();
+    Ok(assembler_avec(
+        &aujourdhui,
+        &reglages,
+        echeances,
+        learnharness,
+        locales,
+    ))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::learnharness::Session;
 
@@ -380,6 +465,7 @@ mod tests {
             cours: cours.map(Into::into),
             modifiee: "2027-02-01T10:00:00Z".into(),
             progression: p,
+            notions: Vec::new(),
         }
     }
 
@@ -586,7 +672,7 @@ mod tests {
             .expect(nom)
     }
 
-    fn lecture_reelle(sigles: &[(&str, &str)]) -> Result<Lecture, String> {
+    pub(crate) fn lecture_reelle(sigles: &[(&str, &str)]) -> Result<Lecture, String> {
         let sigles = sigles
             .iter()
             .map(|(nom, sigle)| (id_du_dossier(nom), sigle.to_string()))
@@ -596,7 +682,7 @@ mod tests {
             .lire()
     }
 
-    const SIGLES: [(&str, &str); 5] = [
+    pub(crate) const SIGLES: [(&str, &str); 5] = [
         ("Math2", "MAT-1910"),
         ("Circuits", "GEL-1001"),
         ("Mesures", "GEL-1004"),
@@ -679,5 +765,69 @@ mod tests {
         );
         // La liste a des lignes : pas besoin de montrer les cours en plus.
         assert!(e.cours.is_empty());
+    }
+
+    /// Échéances confirmées dans « Organiser » sans Google : elles font la
+    /// liste du jour et la bande « À venir », avec l'avis Google en plus.
+    #[test]
+    fn echeances_gardees_dans_l_app_sans_google() {
+        let locale = |id: &str, date: &str| {
+            crate::calendar::NouvelleEcheance {
+                id: id.into(),
+                genre: Genre::Examen,
+                titre: "Examen partiel 1".into(),
+                cours: Some("MAT-1910".into()),
+                date: date.into(),
+                heure: Some("09:30".into()),
+                poids: Some(30.0),
+                chapitres: Vec::new(),
+            }
+            .en_echeance()
+        };
+        let e = assembler_avec(
+            "2026-12-18",
+            &reglages(),
+            Echeances::PasConfigure,
+            lecture_reelle(&SIGLES),
+            vec![
+                locale("MAT-1910/final", "2027-04-20"),
+                locale("MAT-1910/passe", "2026-12-01"),
+                locale("MAT-1910/partiel-1", "2026-12-21"),
+            ],
+        );
+        assert_eq!(e.avis.len(), 1);
+        assert_eq!(e.lignes[0].cours, "MAT-1910");
+        let a: Vec<(&str, u32, bool)> = e
+            .a_venir
+            .iter()
+            .map(|a| (a.date.as_str(), a.jours_restants, a.dans_l_app))
+            .collect();
+        // Triées, sans celle qui est passée.
+        assert_eq!(a, [("2026-12-21", 3, true), ("2027-04-20", 123, true)]);
+    }
+
+    #[test]
+    fn a_venir_avec_l_agenda_sans_doublon() {
+        let agenda = echeance("MAT-1910/final", Genre::Examen, "MAT-1910", "2027-04-20");
+        let doublon = crate::calendar::NouvelleEcheance {
+            id: "MAT-1910/final".into(),
+            genre: Genre::Examen,
+            titre: "Final".into(),
+            cours: Some("MAT-1910".into()),
+            date: "2027-04-20".into(),
+            heure: None,
+            poids: None,
+            chapitres: Vec::new(),
+        }
+        .en_echeance();
+        let e = assembler_avec(
+            "2026-12-18",
+            &reglages(),
+            Echeances::Lues(vec![agenda]),
+            lecture_reelle(&SIGLES),
+            vec![doublon],
+        );
+        assert_eq!(e.a_venir.len(), 1);
+        assert!(!e.a_venir[0].dans_l_app);
     }
 }

@@ -38,6 +38,9 @@ pub struct Reglages {
     /// Sigle donné dans l'app aux dossiers LearnHarness qui n'en ont pas dans
     /// leur nom, par id de dossier (ex. « Math2 » → MAT-1900).
     pub sigles_dossiers: BTreeMap<String, SigleDossier>,
+    /// Commande qui lance Claude Code pour la page « Organiser ». `None` :
+    /// `claude`, cherché dans le PATH.
+    pub commande_claude: Option<String>,
 }
 
 /// Le sigle d'un dossier LearnHarness, donné une seule fois dans l'app.
@@ -65,6 +68,11 @@ impl Reglages {
             .and_then(|d| developper_tilde(&d, dirs::home_dir()));
         self.google_client_id = nettoyer(self.google_client_id);
         self.google_client_secret = nettoyer(self.google_client_secret);
+        self.commande_claude = nettoyer(self.commande_claude).map(|c| {
+            developper_tilde(Path::new(&c), dirs::home_dir())
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or(c)
+        });
         for d in self.sigles_dossiers.values_mut() {
             d.sigle = normaliser_sigle(&d.sigle)?;
         }
@@ -264,6 +272,7 @@ mod tests {
                     sigle: "MAT-1900".into(),
                 },
             )]),
+            commande_claude: Some("/run/current-system/sw/bin/claude".into()),
         };
         sauver(&f, &r).unwrap();
         assert_eq!(charger(&f), Ok(r));

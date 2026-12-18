@@ -176,6 +176,8 @@ struct Plan {
 #[derive(Deserialize)]
 struct Notion {
     id: String,
+    #[serde(default)]
+    title: Option<String>,
 }
 
 /// Lit `chats/*.json`. Un fichier illisible ou d'un format plus récent est
@@ -221,9 +223,13 @@ fn lire_session(chemin: &Path, id: &str) -> Option<Session> {
         // Un kind absent se lit « teach » dans LearnHarness.
         _ => Genre::Theorie,
     };
-    let progression = fiche
-        .tree
-        .and_then(|plan| progression(&plan, &fiche.messages));
+    let (progression, notions) = match &fiche.tree {
+        Some(plan) => (
+            progression(plan, &fiche.messages),
+            notions(plan, &fiche.messages),
+        ),
+        None => (None, Vec::new()),
+    };
     Some(Session {
         id: fiche.id,
         titre: fiche.title,
@@ -231,7 +237,27 @@ fn lire_session(chemin: &Path, id: &str) -> Option<Session> {
         cours: None,
         modifiee: fiche.updated_at,
         progression,
+        notions,
     })
+}
+
+/// Les notions du plan avec leur titre (l'id si le titre manque) et si
+/// elles sont vues.
+fn notions(plan: &Plan, messages: &Value) -> Vec<super::Notion> {
+    let vus = noeuds_vus(messages);
+    plan.nodes
+        .iter()
+        .map(|n| super::Notion {
+            titre: n
+                .title
+                .as_deref()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .unwrap_or(&n.id)
+                .to_string(),
+            vue: vus.contains(&n.id),
+        })
+        .collect()
 }
 
 /// Notions vues sur notions du plan ; `None` si le plan est vide.
@@ -461,7 +487,10 @@ mod tests {
     #[test]
     fn messages_inattendus() {
         let plan = Plan {
-            nodes: vec![Notion { id: "a".into() }],
+            nodes: vec![Notion {
+                id: "a".into(),
+                title: None,
+            }],
         };
         let rien = Some(Progression { vus: 0, total: 1 });
         assert_eq!(progression(&plan, &Value::Null), rien);

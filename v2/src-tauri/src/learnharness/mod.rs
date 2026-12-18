@@ -50,6 +50,16 @@ pub struct Session {
     /// Notions vues sur le plan de la session. `None` tant que la session
     /// n'a pas de plan (session d'exercices, ou théorie pas encore planifiée).
     pub progression: Option<Progression>,
+    /// Les notions du plan, dans l'ordre du plan, et si elles sont vues :
+    /// la page « Organiser » les compare au plan de cours.
+    pub notions: Vec<Notion>,
+}
+
+/// Une notion d'un plan LearnHarness (« Théorème de Fubini »).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Notion {
+    pub titre: String,
+    pub vue: bool,
 }
 
 /// Un cours et sa progression : la somme des plans de ses sessions.
@@ -220,6 +230,7 @@ mod tests {
             cours: cours.map(Into::into),
             modifiee: String::new(),
             progression: p.map(|(vus, total)| Progression { vus, total }),
+            notions: Vec::new(),
         }
     }
 

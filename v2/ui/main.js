@@ -44,6 +44,38 @@ function ligne(l) {
   return li;
 }
 
+// « 26 févr. », à partir de AAAA-MM-JJ, sans décalage de fuseau.
+function jourCourt(date) {
+  const [a, m, j] = date.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short" }).format(new Date(a, m - 1, j));
+}
+
+// « 09:30 » → « 9 h 30 ».
+function heureFr(h) {
+  return `${Number(h.slice(0, 2))}\u00a0h\u00a0${h.slice(3)}`;
+}
+
+// Une échéance de la bande « À venir ».
+function aVenir(e) {
+  const li = document.createElement("li");
+  if (e.genre === "examen") li.className = "examen";
+  const quand = document.createElement("div");
+  quand.className = "quand";
+  quand.textContent = `${jourCourt(e.date)} · ${jours(e.jours_restants)}`;
+  const titre = document.createElement("div");
+  titre.className = "titre";
+  titre.textContent = e.cours ? `${e.cours} · ${e.titre}` : e.titre;
+  const details = document.createElement("div");
+  details.className = "discret";
+  const morceaux = [];
+  if (e.heure) morceaux.push(heureFr(e.heure));
+  if (e.poids != null) morceaux.push(`${e.poids}\u00a0%`);
+  if (e.dans_l_app) morceaux.push("gardée dans l'app");
+  details.textContent = morceaux.join(" · ");
+  li.append(quand, titre, details);
+  return li;
+}
+
 // Un cours lu dans LearnHarness : « GEL-1001 · Circuits », puis « 7/11 vus · 3 sessions ».
 function cours(c) {
   const li = document.createElement("li");
@@ -142,8 +174,11 @@ async function afficher() {
   try {
     a = await invoke("today", { aujourdhui: dateDuJour() });
   } catch (erreur) {
-    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, cours: [], avis: [{ texte: String(erreur), action: null }] };
+    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, cours: [], a_venir: [], avis: [{ texte: String(erreur), action: null }] };
   }
+  const prochaines = a.a_venir ?? [];
+  document.getElementById("a-venir").replaceChildren(...prochaines.map(aVenir));
+  document.getElementById("bande-a-venir").hidden = prochaines.length === 0;
   document.getElementById("dispo").textContent =
     a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
   document.getElementById("avis").replaceChildren(...a.avis.map(avis));
@@ -168,6 +203,7 @@ function remplirReglages(p) {
   dossier.placeholder = p.dossier_par_defaut ?? "";
   document.getElementById("google-id").value = p.reglages.google_client_id ?? "";
   document.getElementById("google-secret").value = p.reglages.google_client_secret ?? "";
+  document.getElementById("claude").value = p.reglages.commande_claude ?? "";
   // Sigles donnés aux dossiers : « Changer » les oublie, l'écran les redemande.
   const sigles = Object.entries(p.reglages.sigles_dossiers ?? {});
   document.getElementById("sigles").hidden = sigles.length === 0;
@@ -208,6 +244,7 @@ document.getElementById("form-reglages").addEventListener("submit", async (e) =>
   const dossier = document.getElementById("dossier").value.trim();
   const googleId = document.getElementById("google-id").value.trim();
   const googleSecret = document.getElementById("google-secret").value.trim();
+  const claude = document.getElementById("claude").value.trim();
   try {
     remplirReglages(
       await invoke("enregistrer_reglages", {
@@ -216,6 +253,7 @@ document.getElementById("form-reglages").addEventListener("submit", async (e) =>
           dossier_learnharness: dossier === "" ? null : dossier,
           google_client_id: googleId === "" ? null : googleId,
           google_client_secret: googleSecret === "" ? null : googleSecret,
+          commande_claude: claude === "" ? null : claude,
         },
       }),
     );
@@ -277,5 +315,6 @@ afficherGoogle();
 // Relit LearnHarness quand on revient sur l'app (ex. après avoir rangé une
 // session), sauf si on est en train d'écrire un sigle.
 window.addEventListener("focus", () => {
+  if (document.getElementById("page-aujourdhui").hidden) return;
   if (!document.querySelector("#a-nommer input:focus, #a-nommer input:not(:placeholder-shown)")) afficher();
 });

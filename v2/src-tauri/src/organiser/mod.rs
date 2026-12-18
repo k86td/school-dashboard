@@ -1,0 +1,881 @@
+//! La page « Organiser » : on y dépose les plans de cours et les PDF de
+//! projet, l'app les analyse seule en arrière-plan avec Claude Code
+//! ([`claude`]) et propose ce qu'elle trouve. Rien n'entre dans
+//! SchoolDashboard sans un toucher sur « Confirmer ».
+//!
+//! Tout est gardé dans le dossier de données de l'app (pas de base de
+//! données) : `organiser/organiser.json` et une copie de chaque document dans
+//! `organiser/documents/<id>/`. Tant que Google n'est pas connecté, une
+//! échéance confirmée est gardée dans ce fichier et compte quand même dans
+//! « Aujourd'hui ».
+
+pub mod claude;
+
+use std::collections::{BTreeMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::Manager;
+
+use crate::calendar::NouvelleEcheance;
+use claude::{Analyseur, Chapitre, Contexte, CoursConnu, Resultat};
+
+/// Taille maximale d'un document déposé.
+const TAILLE_MAX: usize = 30 * 1024 * 1024;
+
+/// Extensions acceptées : ce que Claude Code sait lire.
+const EXTENSIONS: &[&str] = &["pdf", "png", "jpg", "jpeg", "txt", "md"];
+
+/// Notions envoyées au plus par cours, pour garder la consigne courte.
+const NOTIONS_MAX: usize = 80;
+
+/// Un seul accès au fichier à la fois (l'analyse tourne dans un autre fil).
+static VERROU: Mutex<()> = Mutex::new(());
+
+/// Vrai pendant qu'un fil traite la file d'analyses.
+static EN_MARCHE: AtomicBool = AtomicBool::new(false);
+
+/// Tout ce que la page garde.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Atelier {
+    pub documents: Vec<Document>,
+    /// Échéances confirmées pendant que Google n'était pas connecté.
+    pub echeances_locales: Vec<NouvelleEcheance>,
+    /// Chapitres confirmés de chaque cours, par sigle.
+    pub chapitres: BTreeMap<String, Vec<Chapitre>>,
+}
+
+/// Un document déposé et son analyse.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Document {
+    pub id: String,
+    /// Nom du fichier, ex. « Plan de cours MAT-1910.pdf ».
+    pub nom: String,
+    /// Cours choisi au dépôt, s'il y a lieu.
+    pub cours_choisi: Option<String>,
+    /// Jour du dépôt, AAAA-MM-JJ.
+    pub ajoute: String,
+    pub etat: Etat,
+    pub erreur: Option<String>,
+    pub resultat: Option<Resultat>,
+    /// Les échéances trouvées, chacune avec ce que Tristan en a fait.
+    #[serde(default)]
+    pub propositions: Vec<Proposition>,
+    #[serde(default)]
+    pub chapitres_confirmes: bool,
+}
+
+impl Document {
+    /// Sigle du cours : celui trouvé par l'analyse, sinon celui choisi.
+    pub fn cours(&self) -> Option<String> {
+        self.resultat
+            .as_ref()
+            .and_then(|r| r.cours.clone())
+            .or_else(|| self.cours_choisi.clone())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Etat {
+    EnAttente,
+    EnCours,
+    Fini,
+    Erreur,
+}
+
+/// Une échéance proposée.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Proposition {
+    pub echeance: NouvelleEcheance,
+    pub choix: Choix,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Choix {
+    AConfirmer,
+    /// Ajoutée dans l'agenda SchoolDashboard.
+    DansSchoolDashboard,
+    /// Gardée dans l'app : Google n'est pas connecté.
+    GardeeDansLApp,
+    /// Une échéance avec le même id existait déjà.
+    DejaLa,
+    Ignoree,
+}
+
+/// Le dossier où la page garde ses fichiers.
+#[derive(Debug, Clone)]
+pub struct Magasin {
+    pub dossier: PathBuf,
+}
+
+impl Magasin {
+    pub fn new(dossier: impl Into<PathBuf>) -> Magasin {
+        Magasin {
+            dossier: dossier.into(),
+        }
+    }
+
+    fn fichier(&self) -> PathBuf {
+        self.dossier.join("organiser.json")
+    }
+
+    /// Dossier de la copie d'un document.
+    pub fn dossier_du_document(&self, id: &str) -> PathBuf {
+        self.dossier.join("documents").join(id)
+    }
+
+    /// Lit l'atelier ; un fichier absent donne un atelier vide.
+    pub fn charger(&self) -> Result<Atelier, String> {
+        let _v = VERROU.lock().unwrap_or_else(|e| e.into_inner());
+        self.charger_sans_verrou()
+    }
+
+    fn charger_sans_verrou(&self) -> Result<Atelier, String> {
+        let f = self.fichier();
+        match fs::read_to_string(&f) {
+            Ok(t) => {
+                serde_json::from_str(&t).map_err(|e| format!("{} illisible : {e}", f.display()))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Atelier::default()),
+            Err(e) => Err(format!("Lecture de {} impossible : {e}", f.display())),
+        }
+    }
+
+    /// Lit, change et réécrit l'atelier d'un coup (fichier temporaire puis
+    /// renommé), sous verrou.
+    pub fn modifier<R>(
+        &self,
+        changer: impl FnOnce(&mut Atelier) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let _v = VERROU.lock().unwrap_or_else(|e| e.into_inner());
+        let mut atelier = self.charger_sans_verrou()?;
+        let r = changer(&mut atelier)?;
+        let f = self.fichier();
+        let erreur = |e: std::io::Error| format!("Écriture de {} impossible : {e}", f.display());
+        fs::create_dir_all(&self.dossier).map_err(erreur)?;
+        let mut texte = serde_json::to_string_pretty(&atelier).map_err(|e| e.to_string())?;
+        texte.push('\n');
+        let tmp = f.with_extension("json.tmp");
+        fs::write(&tmp, texte).map_err(erreur)?;
+        fs::rename(&tmp, &f).map_err(erreur)?;
+        Ok(r)
+    }
+}
+
+/// Garde un document déposé et le met dans la file d'analyse.
+pub fn ajouter_document(
+    magasin: &Magasin,
+    nom: &str,
+    octets: &[u8],
+    cours_choisi: Option<String>,
+    aujourdhui: &str,
+) -> Result<Document, String> {
+    let nom = nom_propre(nom);
+    let extension = Path::new(&nom)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if !EXTENSIONS.contains(&extension.as_str()) {
+        return Err(format!(
+            "« {nom} » : dépose un PDF (ou une image, un .txt, un .md)."
+        ));
+    }
+    if octets.is_empty() {
+        return Err(format!("« {nom} » est vide."));
+    }
+    if octets.len() > TAILLE_MAX {
+        return Err(format!("« {nom} » dépasse 30 Mo."));
+    }
+    let cours_choisi = cours_choisi.and_then(|c| crate::learnharness::sigle(&c));
+    let id = nouvel_id();
+    let dossier = magasin.dossier_du_document(&id);
+    fs::create_dir_all(&dossier)
+        .and_then(|_| fs::write(dossier.join(&nom), octets))
+        .map_err(|e| format!("Copie de « {nom} » impossible : {e}"))?;
+    let document = Document {
+        id,
+        nom,
+        cours_choisi,
+        ajoute: aujourdhui.to_string(),
+        etat: Etat::EnAttente,
+        erreur: None,
+        resultat: None,
+        propositions: Vec::new(),
+        chapitres_confirmes: false,
+    };
+    let d = document.clone();
+    magasin.modifier(move |a| {
+        a.documents.insert(0, d);
+        Ok(())
+    })?;
+    Ok(document)
+}
+
+/// Garde seulement le nom du fichier, sans caractère gênant.
+fn nom_propre(nom: &str) -> String {
+    let base = nom.rsplit(['/', '\\']).next().unwrap_or(nom).trim();
+    let propre: String = base
+        .chars()
+        .map(|c| {
+            if c.is_control() || ":*?\"<>|".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let propre = propre.trim_start_matches('.').to_string();
+    if propre.is_empty() {
+        "document.pdf".into()
+    } else {
+        propre
+    }
+}
+
+fn nouvel_id() -> String {
+    let mut octets = [0u8; 6];
+    let _ = getrandom::getrandom(&mut octets);
+    let hasard: String = octets.iter().map(|b| format!("{b:02x}")).collect();
+    format!("doc_{}_{hasard}", crate::google::maintenant())
+}
+
+/// Les échéances trouvées deviennent des propositions à confirmer.
+pub fn propositions(resultat: &Resultat, cours: Option<&str>) -> Vec<Proposition> {
+    let mut vus = HashSet::new();
+    resultat
+        .echeances
+        .iter()
+        .filter_map(|e| {
+            let id = format!("{}/{}", cours.unwrap_or("cours"), slug(&e.titre));
+            // Deux échéances du même nom (ex. « Quiz ») : le jour les distingue.
+            let id = if vus.contains(&id) {
+                format!("{id}-{}", e.date)
+            } else {
+                id
+            };
+            vus.insert(id.clone()).then(|| Proposition {
+                echeance: NouvelleEcheance {
+                    id,
+                    genre: e.genre,
+                    titre: e.titre.clone(),
+                    cours: cours.map(String::from),
+                    date: e.date.clone(),
+                    heure: e.heure.clone(),
+                    poids: e.poids,
+                    chapitres: e.chapitres.clone(),
+                },
+                choix: Choix::AConfirmer,
+            })
+        })
+        .collect()
+}
+
+/// « Examen partiel 1 (écrit) » → « examen-partiel-1-ecrit ».
+pub fn slug(texte: &str) -> String {
+    let mut s = String::new();
+    for c in texte.to_lowercase().chars() {
+        let c = match c {
+            'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            c => c,
+        };
+        if c.is_ascii_alphanumeric() {
+            s.push(c);
+        } else if !s.ends_with('-') && !s.is_empty() {
+            s.push('-');
+        }
+    }
+    let s = s.trim_end_matches('-').to_string();
+    if s.is_empty() {
+        "echeance".into()
+    } else {
+        s
+    }
+}
+
+/// Au démarrage : une analyse coupée par la fermeture de l'app repart.
+pub fn reprendre(magasin: &Magasin) -> Result<bool, String> {
+    magasin.modifier(|a| {
+        for d in &mut a.documents {
+            if d.etat == Etat::EnCours {
+                d.etat = Etat::EnAttente;
+            }
+        }
+        Ok(a.documents.iter().any(|d| d.etat == Etat::EnAttente))
+    })
+}
+
+/// Analyse, une à une, les documents en attente, jusqu'à ce qu'il n'y en ait
+/// plus. `contexte` est relu avant chaque analyse (LearnHarness a pu changer).
+pub fn traiter_file(
+    magasin: &Magasin,
+    analyseur: &dyn Analyseur,
+    contexte: &dyn Fn(Option<&str>) -> Contexte,
+) -> Result<(), String> {
+    loop {
+        let prochain = magasin.modifier(|a| {
+            let Some(d) = a
+                .documents
+                .iter_mut()
+                .rev()
+                .find(|d| d.etat == Etat::EnAttente)
+            else {
+                return Ok(None);
+            };
+            d.etat = Etat::EnCours;
+            d.erreur = None;
+            Ok(Some(d.clone()))
+        })?;
+        let Some(doc) = prochain else {
+            return Ok(());
+        };
+        let chemin = magasin.dossier_du_document(&doc.id).join(&doc.nom);
+        let resultat = analyseur.analyser(&chemin, &contexte(doc.cours_choisi.as_deref()));
+        magasin.modifier(|a| {
+            // Le document a pu être retiré pendant l'analyse.
+            let Some(d) = a.documents.iter_mut().find(|d| d.id == doc.id) else {
+                return Ok(());
+            };
+            match resultat {
+                Ok(r) => {
+                    let cours = r.cours.clone().or_else(|| d.cours_choisi.clone());
+                    d.propositions = propositions(&r, cours.as_deref());
+                    d.chapitres_confirmes = false;
+                    d.resultat = Some(r);
+                    d.etat = Etat::Fini;
+                }
+                Err(e) => {
+                    d.erreur = Some(e);
+                    d.etat = Etat::Erreur;
+                }
+            }
+            Ok(())
+        })?;
+    }
+}
+
+/// Remet un document dans la file (bouton « Réanalyser »).
+pub fn relancer(magasin: &Magasin, id: &str) -> Result<(), String> {
+    magasin.modifier(|a| {
+        let d = document(a, id)?;
+        if d.etat != Etat::EnCours {
+            d.etat = Etat::EnAttente;
+            d.erreur = None;
+        }
+        Ok(())
+    })
+}
+
+/// Retire un document et sa copie. Ses échéances déjà confirmées restent.
+pub fn retirer(magasin: &Magasin, id: &str) -> Result<(), String> {
+    magasin.modifier(|a| {
+        a.documents.retain(|d| d.id != id);
+        Ok(())
+    })?;
+    let dossier = magasin.dossier_du_document(id);
+    if dossier.exists() {
+        fs::remove_dir_all(&dossier).map_err(|e| format!("Suppression impossible : {e}"))?;
+    }
+    Ok(())
+}
+
+fn document<'a>(a: &'a mut Atelier, id: &str) -> Result<&'a mut Document, String> {
+    a.documents
+        .iter_mut()
+        .find(|d| d.id == id)
+        .ok_or_else(|| "Document introuvable (retiré ?).".to_string())
+}
+
+/// La proposition `index` du document `id`, encore à confirmer.
+pub fn proposition(magasin: &Magasin, id: &str, index: usize) -> Result<NouvelleEcheance, String> {
+    let mut a = magasin.charger()?;
+    let d = document(&mut a, id)?;
+    let p = d.propositions.get(index).ok_or("Échéance introuvable.")?;
+    if p.choix != Choix::AConfirmer {
+        return Err("Cette échéance est déjà traitée.".into());
+    }
+    Ok(p.echeance.clone())
+}
+
+/// Note ce qui a été fait d'une proposition. Une échéance gardée dans l'app
+/// rejoint les échéances locales.
+pub fn noter(magasin: &Magasin, id: &str, index: usize, choix: Choix) -> Result<(), String> {
+    magasin.modifier(|a| {
+        let d = document(a, id)?;
+        let p = d
+            .propositions
+            .get_mut(index)
+            .ok_or("Échéance introuvable.")?;
+        p.choix = choix;
+        let e = p.echeance.clone();
+        if choix == Choix::GardeeDansLApp {
+            a.echeances_locales.retain(|l| l.id != e.id);
+            a.echeances_locales.push(e);
+        }
+        Ok(())
+    })
+}
+
+/// Garde les chapitres trouvés comme chapitres du cours.
+pub fn confirmer_chapitres(magasin: &Magasin, id: &str) -> Result<(), String> {
+    magasin.modifier(|a| {
+        let d = document(a, id)?;
+        let cours = d
+            .cours()
+            .ok_or("Le cours de ce document n'est pas connu.")?;
+        let chapitres = d
+            .resultat
+            .as_ref()
+            .map(|r| r.chapitres.clone())
+            .unwrap_or_default();
+        if chapitres.is_empty() {
+            return Err("Aucun chapitre trouvé dans ce document.".into());
+        }
+        d.chapitres_confirmes = true;
+        a.chapitres.insert(cours, chapitres);
+        Ok(())
+    })
+}
+
+/// Le contexte LearnHarness donné à l'analyse : chaque cours, son dossier et
+/// ses notions vues ou non.
+pub fn contexte(
+    aujourdhui: &str,
+    lecture: Option<crate::learnharness::Lecture>,
+    cours_choisi: Option<&str>,
+) -> Contexte {
+    let mut cours = Vec::new();
+    if let Some(l) = lecture {
+        let noms = l.noms_cours.clone();
+        for c in crate::learnharness::par_cours(l.sessions) {
+            let mut vues = Vec::new();
+            let mut pas_vues = Vec::new();
+            for n in c.sessions.iter().flat_map(|s| &s.notions) {
+                let liste = if n.vue { &mut vues } else { &mut pas_vues };
+                if !liste.contains(&n.titre) && liste.len() < NOTIONS_MAX {
+                    liste.push(n.titre.clone());
+                }
+            }
+            pas_vues.retain(|n| !vues.contains(n));
+            cours.push(CoursConnu {
+                nom: noms.get(&c.sigle).filter(|n| **n != c.sigle).cloned(),
+                sigle: c.sigle,
+                notions_vues: vues,
+                notions_pas_vues: pas_vues,
+            });
+        }
+    }
+    Contexte {
+        aujourdhui: aujourdhui.to_string(),
+        cours,
+        cours_choisi: cours_choisi.map(String::from),
+    }
+}
+
+// ---- Côté app ------------------------------------------------------------
+
+/// Le magasin de l'app : `organiser/` dans son dossier de données.
+pub fn magasin_de_l_app(app: &tauri::AppHandle) -> Result<Magasin, String> {
+    let dossier = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Dossier de données introuvable : {e}"))?;
+    Ok(Magasin::new(dossier.join("organiser")))
+}
+
+/// Les échéances gardées dans l'app, pour « Aujourd'hui ».
+pub fn echeances_locales(app: &tauri::AppHandle) -> Vec<NouvelleEcheance> {
+    magasin_de_l_app(app)
+        .and_then(|m| m.charger())
+        .map(|a| a.echeances_locales)
+        .unwrap_or_default()
+}
+
+/// Lance le fil d'analyse s'il ne tourne pas déjà.
+pub fn demarrer(app: &tauri::AppHandle, aujourdhui: String) {
+    if EN_MARCHE.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        let travail = || -> Result<(), String> {
+            let magasin = magasin_de_l_app(&app)?;
+            let reglages = crate::settings::de_l_app(&app)?;
+            let analyseur = claude::ClaudeCode {
+                commande: reglages.commande_claude.unwrap_or_else(|| "claude".into()),
+            };
+            let lire = |choisi: Option<&str>| {
+                contexte(
+                    &aujourdhui,
+                    crate::learnharness::lire_learnharness(&app).ok(),
+                    choisi,
+                )
+            };
+            traiter_file(&magasin, &analyseur, &lire)
+        };
+        let _ = travail();
+        EN_MARCHE.store(false, Ordering::SeqCst);
+        // Un document déposé pendant la dernière analyse : on repart.
+        let encore = magasin_de_l_app(&app)
+            .and_then(|m| m.charger())
+            .is_ok_and(|a| a.documents.iter().any(|d| d.etat == Etat::EnAttente));
+        if !encore || EN_MARCHE.swap(true, Ordering::SeqCst) {
+            break;
+        }
+    });
+}
+
+/// Ce que la page « Organiser » affiche.
+#[derive(Debug, Clone, Serialize)]
+pub struct VueOrganiser {
+    pub documents: Vec<Document>,
+    /// Sigles connus, pour choisir le cours d'un document.
+    pub cours: Vec<String>,
+    /// Chapitres confirmés par cours.
+    pub chapitres: BTreeMap<String, Vec<Chapitre>>,
+    /// Échéances gardées dans l'app (Google pas connecté).
+    pub echeances_locales: Vec<NouvelleEcheance>,
+    pub google_connecte: bool,
+}
+
+fn google_connecte(app: &tauri::AppHandle) -> bool {
+    crate::settings::de_l_app(app).is_ok_and(|r| r.google_client_id.is_some())
+        && crate::google::etat_google(app.clone()).is_ok_and(|e| e.connecte)
+}
+
+fn vue(app: &tauri::AppHandle) -> Result<VueOrganiser, String> {
+    let atelier = magasin_de_l_app(app)?.charger()?;
+    let mut cours: Vec<String> = crate::learnharness::lire_learnharness(app)
+        .map(|l| {
+            crate::learnharness::par_cours(l.sessions)
+                .into_iter()
+                .map(|c| c.sigle)
+                .collect()
+        })
+        .unwrap_or_default();
+    for c in atelier.documents.iter().filter_map(Document::cours) {
+        if !cours.contains(&c) {
+            cours.push(c);
+        }
+    }
+    cours.sort();
+    Ok(VueOrganiser {
+        documents: atelier.documents,
+        cours,
+        chapitres: atelier.chapitres,
+        echeances_locales: atelier.echeances_locales,
+        google_connecte: google_connecte(app),
+    })
+}
+
+/// Commande : la page « Organiser ». Relance les analyses coupées.
+#[tauri::command]
+pub fn organiser(app: tauri::AppHandle, aujourdhui: String) -> Result<VueOrganiser, String> {
+    let magasin = magasin_de_l_app(&app)?;
+    if !EN_MARCHE.load(Ordering::SeqCst) && reprendre(&magasin)? {
+        demarrer(&app, aujourdhui);
+    }
+    vue(&app)
+}
+
+/// Commande : dépose un document (contenu en base64) et lance son analyse.
+#[tauri::command]
+pub fn deposer_document(
+    app: tauri::AppHandle,
+    nom: String,
+    contenu: String,
+    cours: Option<String>,
+    aujourdhui: String,
+) -> Result<VueOrganiser, String> {
+    use base64::Engine;
+    let octets = base64::engine::general_purpose::STANDARD
+        .decode(contenu.as_bytes())
+        .map_err(|_| format!("« {nom} » n'a pas pu être lu."))?;
+    ajouter_document(&magasin_de_l_app(&app)?, &nom, &octets, cours, &aujourdhui)?;
+    demarrer(&app, aujourdhui);
+    vue(&app)
+}
+
+/// Commande : relance l'analyse d'un document.
+#[tauri::command]
+pub fn relancer_analyse(
+    app: tauri::AppHandle,
+    id: String,
+    aujourdhui: String,
+) -> Result<VueOrganiser, String> {
+    relancer(&magasin_de_l_app(&app)?, &id)?;
+    demarrer(&app, aujourdhui);
+    vue(&app)
+}
+
+/// Commande : retire un document.
+#[tauri::command]
+pub fn retirer_document(app: tauri::AppHandle, id: String) -> Result<VueOrganiser, String> {
+    retirer(&magasin_de_l_app(&app)?, &id)?;
+    vue(&app)
+}
+
+/// Commande : confirme une échéance. Avec Google connecté, elle est ajoutée
+/// dans SchoolDashboard (sauf si la même y est déjà) ; sinon, gardée dans l'app.
+#[tauri::command]
+pub async fn confirmer_echeance(
+    app: tauri::AppHandle,
+    id: String,
+    index: usize,
+) -> Result<VueOrganiser, String> {
+    let magasin = magasin_de_l_app(&app)?;
+    let e = proposition(&magasin, &id, index)?;
+    let choix = if google_connecte(&app) {
+        let app2 = app.clone();
+        crate::google::hors_du_fil(move || {
+            let jeton = crate::google::jeton_d_acces_app(&app2)?;
+            let agenda = crate::calendar::api_google::AgendaGoogle::depuis_hier(
+                jeton,
+                crate::google::maintenant(),
+            );
+            let deja = crate::calendar::lire(&agenda)?;
+            if deja.iter().any(|d| d.id == e.id) {
+                return Ok(Choix::DejaLa);
+            }
+            agenda.ajouter(&e)?;
+            Ok(Choix::DansSchoolDashboard)
+        })
+        .await?
+    } else {
+        Choix::GardeeDansLApp
+    };
+    noter(&magasin, &id, index, choix)?;
+    vue(&app)
+}
+
+/// Commande : laisse de côté une échéance proposée.
+#[tauri::command]
+pub fn ignorer_echeance(
+    app: tauri::AppHandle,
+    id: String,
+    index: usize,
+) -> Result<VueOrganiser, String> {
+    let magasin = magasin_de_l_app(&app)?;
+    proposition(&magasin, &id, index)?;
+    noter(&magasin, &id, index, Choix::Ignoree)?;
+    vue(&app)
+}
+
+/// Commande : garde les chapitres d'un document comme chapitres du cours.
+#[tauri::command]
+pub fn garder_chapitres(app: tauri::AppHandle, id: String) -> Result<VueOrganiser, String> {
+    confirmer_chapitres(&magasin_de_l_app(&app)?, &id)?;
+    vue(&app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::calendar::Genre;
+    use claude::EcheanceTrouvee;
+
+    fn magasin(nom: &str) -> Magasin {
+        let d = std::env::temp_dir().join(format!("organiser-{nom}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        Magasin::new(d)
+    }
+
+    /// Faux analyseur : note le contexte reçu et rend un résultat fixe, ou
+    /// une erreur pour un fichier nommé « abime.pdf ».
+    struct Faux(Mutex<Vec<Contexte>>);
+
+    impl Analyseur for Faux {
+        fn analyser(&self, document: &Path, contexte: &Contexte) -> Result<Resultat, String> {
+            self.0.lock().unwrap().push(contexte.clone());
+            assert!(document.exists(), "copie absente : {}", document.display());
+            if document.ends_with("abime.pdf") {
+                return Err("Claude Code introuvable".into());
+            }
+            Ok(Resultat {
+                cours: Some("MAT-1910".into()),
+                resume: None,
+                echeances: vec![
+                    EcheanceTrouvee {
+                        titre: "Examen partiel 1".into(),
+                        genre: Genre::Examen,
+                        date: "2027-02-26".into(),
+                        heure: Some("09:30".into()),
+                        poids: Some(30.0),
+                        chapitres: vec!["c1".into()],
+                    },
+                    EcheanceTrouvee {
+                        titre: "Quiz".into(),
+                        genre: Genre::Remise,
+                        date: "2027-02-01".into(),
+                        heure: None,
+                        poids: Some(2.0),
+                        chapitres: Vec::new(),
+                    },
+                    EcheanceTrouvee {
+                        titre: "Quiz".into(),
+                        genre: Genre::Remise,
+                        date: "2027-03-01".into(),
+                        heure: None,
+                        poids: Some(2.0),
+                        chapitres: Vec::new(),
+                    },
+                ],
+                chapitres: vec![Chapitre {
+                    id: "c1".into(),
+                    titre: "Intégrales doubles".into(),
+                }],
+                manque: vec!["Intégrales triples".into()],
+            })
+        }
+    }
+
+    #[test]
+    fn deposer_analyser_confirmer() {
+        let m = magasin("parcours");
+        let doc =
+            ajouter_document(&m, "/tmp/Plan MAT-1910.PDF", b"%PDF", None, "2026-12-18").unwrap();
+        let abime = ajouter_document(
+            &m,
+            "abime.pdf",
+            b"%PDF",
+            Some("gel 1001".into()),
+            "2026-12-18",
+        )
+        .unwrap();
+        assert_eq!(abime.cours_choisi.as_deref(), Some("GEL-1001"));
+        assert!(m
+            .dossier_du_document(&doc.id)
+            .join("Plan MAT-1910.PDF")
+            .exists());
+
+        let faux = Faux(Mutex::new(Vec::new()));
+        traiter_file(&m, &faux, &|c| Contexte {
+            cours_choisi: c.map(String::from),
+            ..Default::default()
+        })
+        .unwrap();
+        // Les deux, dans l'ordre du dépôt, chacun avec son cours choisi.
+        let recus: Vec<Option<String>> = faux
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|c| c.cours_choisi.clone())
+            .collect();
+        assert_eq!(recus, [None, Some("GEL-1001".into())]);
+
+        let a = m.charger().unwrap();
+        let d = a.documents.iter().find(|d| d.id == doc.id).unwrap();
+        assert_eq!(d.etat, Etat::Fini);
+        let ids: Vec<&str> = d
+            .propositions
+            .iter()
+            .map(|p| p.echeance.id.as_str())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "MAT-1910/examen-partiel-1",
+                "MAT-1910/quiz",
+                "MAT-1910/quiz-2027-03-01"
+            ]
+        );
+        let e = a.documents.iter().find(|d| d.id == abime.id).unwrap();
+        assert_eq!(e.etat, Etat::Erreur);
+        assert!(e.erreur.as_deref().unwrap().contains("introuvable"));
+
+        // Confirmer sans Google : gardée dans l'app.
+        let p = proposition(&m, &doc.id, 0).unwrap();
+        assert_eq!(p.poids, Some(30.0));
+        noter(&m, &doc.id, 0, Choix::GardeeDansLApp).unwrap();
+        noter(&m, &doc.id, 1, Choix::Ignoree).unwrap();
+        assert!(proposition(&m, &doc.id, 0).is_err());
+        let a = m.charger().unwrap();
+        assert_eq!(a.echeances_locales.len(), 1);
+        assert_eq!(a.echeances_locales[0].id, "MAT-1910/examen-partiel-1");
+
+        confirmer_chapitres(&m, &doc.id).unwrap();
+        assert_eq!(
+            m.charger().unwrap().chapitres["MAT-1910"][0].titre,
+            "Intégrales doubles"
+        );
+
+        // Réanalyser l'erreur, puis retirer le document : sa copie part aussi.
+        relancer(&m, &abime.id).unwrap();
+        assert_eq!(
+            m.charger()
+                .unwrap()
+                .documents
+                .iter()
+                .find(|d| d.id == abime.id)
+                .unwrap()
+                .etat,
+            Etat::EnAttente
+        );
+        retirer(&m, &abime.id).unwrap();
+        assert!(!m.dossier_du_document(&abime.id).exists());
+        assert_eq!(m.charger().unwrap().documents.len(), 1);
+        let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    #[test]
+    fn documents_refuses() {
+        let m = magasin("refus");
+        assert!(ajouter_document(&m, "notes.docx", b"x", None, "2026-12-18").is_err());
+        assert!(ajouter_document(&m, "vide.pdf", b"", None, "2026-12-18").is_err());
+        assert_eq!(nom_propre("../../.bashrc"), "bashrc");
+        assert_eq!(nom_propre("C:\\Users\\t\\plan?.pdf"), "plan_.pdf");
+        let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    #[test]
+    fn analyse_coupee_reprend() {
+        let m = magasin("reprise");
+        let doc = ajouter_document(&m, "plan.pdf", b"%PDF", None, "2026-12-18").unwrap();
+        m.modifier(|a| {
+            a.documents[0].etat = Etat::EnCours;
+            Ok(())
+        })
+        .unwrap();
+        assert!(reprendre(&m).unwrap());
+        assert_eq!(m.charger().unwrap().documents[0].etat, Etat::EnAttente);
+        retirer(&m, &doc.id).unwrap();
+        assert!(!reprendre(&m).unwrap());
+        let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    #[test]
+    fn slugs() {
+        assert_eq!(slug("Examen partiel 1 (écrit)"), "examen-partiel-1-ecrit");
+        assert_eq!(slug("  TP 3 : filtres  "), "tp-3-filtres");
+        assert_eq!(slug("!!!"), "echeance");
+    }
+
+    /// Contexte tiré des vraies données de test LearnHarness.
+    #[test]
+    fn contexte_depuis_learnharness() {
+        use crate::today::tests::{lecture_reelle, SIGLES};
+        let lecture = lecture_reelle(&SIGLES).unwrap();
+        let c = contexte("2026-12-18", Some(lecture), Some("MAT-1910"));
+        let mat = c.cours.iter().find(|k| k.sigle == "MAT-1910").unwrap();
+        assert_eq!(mat.nom.as_deref(), Some("Math2"));
+        assert!(mat.notions_vues.iter().any(|n| n == "Théorème de Fubini"));
+        assert!(!mat.notions_pas_vues.is_empty());
+        assert!(mat
+            .notions_pas_vues
+            .iter()
+            .all(|n| !mat.notions_vues.contains(n)));
+        assert_eq!(c.cours_choisi.as_deref(), Some("MAT-1910"));
+    }
+}

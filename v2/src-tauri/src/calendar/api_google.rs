@@ -7,7 +7,10 @@
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
-use super::{Agenda, Evenement, NOM_AGENDA};
+use super::{Agenda, Evenement, NouvelleEcheance, NOM_AGENDA};
+
+/// Fuseau pris si l'agenda n'en donne pas (Québec).
+const FUSEAU_PAR_DEFAUT: &str = "America/Toronto";
 
 const API: &str = "https://www.googleapis.com/calendar/v3";
 
@@ -31,6 +34,8 @@ pub struct EntreeAgenda {
     pub summary: Option<String>,
     /// Nom donné par l'utilisateur à un agenda partagé avec lui.
     pub summary_override: Option<String>,
+    /// Fuseau de l'agenda, ex. « America/Toronto ».
+    pub time_zone: Option<String>,
 }
 
 /// L'agenda SchoolDashboard du compte Google connecté.
@@ -65,8 +70,9 @@ impl AgendaGoogle {
     }
 }
 
-impl Agenda for AgendaGoogle {
-    fn evenements(&self) -> Result<Vec<Evenement>, String> {
+impl AgendaGoogle {
+    /// L'agenda SchoolDashboard de la liste du compte.
+    fn schooldashboard(&self) -> Result<EntreeAgenda, String> {
         let agendas: Vec<EntreeAgenda> = lire_pages(|jeton_page| {
             let mut url = url::Url::parse(&format!("{API}/users/me/calendarList"))
                 .expect("adresse constante valide");
@@ -79,6 +85,41 @@ impl Agenda for AgendaGoogle {
         let id = trouver_agenda(&agendas).ok_or(format!(
             "Agenda « {NOM_AGENDA} » introuvable dans ton compte Google."
         ))?;
+        Ok(agendas
+            .iter()
+            .find(|a| a.id == id)
+            .cloned()
+            .expect("trouvé juste avant"))
+    }
+
+    /// Ajoute une échéance confirmée dans SchoolDashboard.
+    pub fn ajouter(&self, e: &NouvelleEcheance) -> Result<(), String> {
+        let agenda = self.schooldashboard()?;
+        let fuseau = agenda.time_zone.as_deref().unwrap_or(FUSEAU_PAR_DEFAUT);
+        let mut url = url::Url::parse(API).expect("adresse constante valide");
+        url.path_segments_mut().expect("adresse de base").extend([
+            "calendars",
+            &agenda.id,
+            "events",
+        ]);
+        let reponse = ureq::request_url("POST", &url)
+            .set("Authorization", &format!("Bearer {}", self.jeton))
+            .set("Content-Type", "application/json")
+            .send_string(&e.evenement(fuseau).to_string());
+        match reponse {
+            Ok(_) => Ok(()),
+            Err(ureq::Error::Status(code, r)) => {
+                Err(message_d_erreur(code, &r.into_string().unwrap_or_default()))
+            }
+            Err(e) => Err(format!("Google Agenda ne répond pas ({e}).")),
+        }
+    }
+}
+
+impl Agenda for AgendaGoogle {
+    fn evenements(&self) -> Result<Vec<Evenement>, String> {
+        let agenda = self.schooldashboard()?;
+        let id = agenda.id.as_str();
         lire_pages(|jeton_page| {
             let mut url = url::Url::parse(API).expect("adresse constante valide");
             url.path_segments_mut()
@@ -156,7 +197,7 @@ pub fn rfc3339(secondes: u64) -> String {
 
 /// Jours depuis le 1970-01-01 → (année, mois, jour), calendrier grégorien
 /// (algorithme « civil_from_days » de Howard Hinnant).
-fn date_civile(jours: i64) -> (i64, u32, u32) {
+pub(crate) fn date_civile(jours: i64) -> (i64, u32, u32) {
     let z = jours + 719_468;
     let ere = z.div_euclid(146_097);
     let jde = z.rem_euclid(146_097);
@@ -200,6 +241,7 @@ mod tests {
             id: "x".into(),
             summary: Some("Partagé".into()),
             summary_override: Some("SchoolDashboard".into()),
+            time_zone: None,
         }];
         assert_eq!(trouver_agenda(&renomme), Some("x"));
         assert_eq!(trouver_agenda(&agendas[..1]), None);

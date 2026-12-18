@@ -7,7 +7,11 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main>
+    <nav id="onglets">
+      <button type="button" data-page="aujourdhui" aria-current="page">Aujourd'hui</button>
+      <button type="button" data-page="organiser">Organiser</button>
+    </nav>
+    <main id="page-aujourdhui">
       <header>
         <h1>Aujourd'hui</h1>
         <p id="dispo"></p>
@@ -16,6 +20,10 @@
       <ul id="a-nommer"></ul>
       <ol id="lignes" class="lignes"></ol>
       <p id="vide" class="discret" hidden></p>
+      <section id="bande-a-venir" hidden>
+        <h2>À venir</h2>
+        <ul id="a-venir"></ul>
+      </section>
       <section id="mes-cours" hidden>
         <h2>Tes cours dans LearnHarness</h2>
         <ul id="cours" class="lignes"></ul>
@@ -43,6 +51,10 @@
             Secret client Google
             <input id="google-secret" type="text" spellcheck="false" />
           </label>
+          <label>
+            Commande Claude Code (page Organiser)
+            <input id="claude" type="text" spellcheck="false" placeholder="claude" />
+          </label>
           <button type="submit">Enregistrer</button>
           <div id="sigles" hidden>
             <p>Sigles des dossiers LearnHarness</p>
@@ -56,6 +68,27 @@
         </div>
       </details>
     </main>
+    <main id="page-organiser" hidden>
+      <header>
+        <h1>Organiser</h1>
+      </header>
+      <form id="depot">
+        <p>Dépose tes plans de cours et tes PDF de projet ici. L'app les lit en arrière-plan et te propose les échéances, les chapitres et ce qui te manque.</p>
+        <label>
+          Cours
+          <select id="depot-cours"><option value="">Trouver tout seul</option></select>
+        </label>
+        <label class="bouton">
+          Choisir des fichiers
+          <input id="depot-fichiers" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.md" />
+        </label>
+        <p class="discret">L'analyse passe par Claude Code sur ton ordi et compte dans ton forfait Claude.</p>
+        <p id="depot-info" class="discret"></p>
+      </form>
+      <p id="sans-google" class="note" hidden>Google n'est pas connecté : ce que tu confirmes est gardé dans l'app et compte quand même dans Aujourd'hui.</p>
+      <ul id="documents"></ul>
+    </main>
     <script src="main.js"></script>
+    <script src="organiser.js"></script>
   </body>
 </html>

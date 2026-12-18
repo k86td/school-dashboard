@@ -60,7 +60,7 @@ pub trait Agenda {
 }
 
 /// Le genre d'une échéance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Genre {
     Examen,
@@ -237,11 +237,125 @@ pub fn echeance(ev: &Evenement) -> Option<Echeance> {
 /// journée » passe après celles du même jour qui ont une heure).
 pub fn echeances(evenements: &[Evenement]) -> Vec<Echeance> {
     let mut liste: Vec<Echeance> = evenements.iter().filter_map(echeance).collect();
+    trier(&mut liste);
+    liste
+}
+
+/// Trie des échéances par date, puis heure (toute la journée en dernier).
+pub fn trier(liste: &mut [Echeance]) {
     liste.sort_by(|a, b| {
         let fin = |e: &Echeance| e.heure.clone().unwrap_or_else(|| "24:00".into());
         (&a.date, fin(a), &a.cours, &a.titre).cmp(&(&b.date, fin(b), &b.cours, &b.titre))
     });
-    liste
+}
+
+/// Une échéance confirmée dans la page « Organiser », à ajouter dans
+/// SchoolDashboard (ou gardée dans l'app tant que Google n'est pas connecté).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NouvelleEcheance {
+    /// Id de la balise, ex. « MAT-1910/examen-partiel-1 ».
+    pub id: String,
+    pub genre: Genre,
+    pub titre: String,
+    pub cours: Option<String>,
+    /// AAAA-MM-JJ.
+    pub date: String,
+    /// HH:MM, ou `None` : toute la journée.
+    pub heure: Option<String>,
+    pub poids: Option<f32>,
+    #[serde(default)]
+    pub chapitres: Vec<String>,
+}
+
+impl NouvelleEcheance {
+    /// La balise `[sd]` de la V1, avec les clés de la V2.
+    pub fn balise(&self) -> String {
+        let mut b = format!(
+            "[sd] type={}",
+            match self.genre {
+                Genre::Examen => "examen",
+                Genre::Remise => "remise",
+            }
+        );
+        if let Some(c) = &self.cours {
+            b.push_str(&format!(" cours={c}"));
+        }
+        b.push_str(&format!(" echeance={}", self.id));
+        if let Some(p) = self.poids {
+            b.push_str(&format!(" poids={p}"));
+        }
+        if !self.chapitres.is_empty() {
+            b.push_str(&format!(" chapitres={}", self.chapitres.join(",")));
+        }
+        b
+    }
+
+    /// Le corps de l'événement pour l'API Google Agenda. `fuseau` est celui
+    /// de l'agenda (ex. « America/Toronto »), utile seulement avec une heure.
+    /// Un examen dure 3 h et une remise 30 min, à défaut de mieux.
+    pub fn evenement(&self, fuseau: &str) -> serde_json::Value {
+        let description = format!(
+            "{}\n----\nAjoutée depuis la page Organiser du dashboard d'étude.",
+            self.balise()
+        );
+        let (debut, fin) = match &self.heure {
+            Some(h) => {
+                let duree = match self.genre {
+                    Genre::Examen => 180,
+                    Genre::Remise => 30,
+                };
+                (
+                    serde_json::json!({ "dateTime": format!("{}T{h}:00", self.date), "timeZone": fuseau }),
+                    serde_json::json!({ "dateTime": format!("{}T{}:00", self.date, plus_tard(h, duree)), "timeZone": fuseau }),
+                )
+            }
+            None => (
+                serde_json::json!({ "date": self.date }),
+                serde_json::json!({ "date": lendemain(&self.date) }),
+            ),
+        };
+        serde_json::json!({
+            "summary": self.titre,
+            "description": description,
+            "start": debut,
+            "end": fin,
+        })
+    }
+
+    /// La même échéance, comme si elle avait été lue dans l'agenda.
+    pub fn en_echeance(&self) -> Echeance {
+        Echeance {
+            id: self.id.clone(),
+            evenement: String::new(),
+            genre: self.genre,
+            titre: self.titre.clone(),
+            cours: self.cours.clone(),
+            date: self.date.clone(),
+            heure: self.heure.clone(),
+            poids: self.poids,
+            effort: None,
+            chapitres: self.chapitres.clone(),
+        }
+    }
+}
+
+/// « 09:00 » + 180 min → « 12:00 », sans passer minuit (23:59 au plus).
+fn plus_tard(heure: &str, minutes: u32) -> String {
+    let (h, m) = heure.split_once(':').unwrap_or(("0", "0"));
+    let total = h.parse::<u32>().unwrap_or(0) * 60 + m.parse::<u32>().unwrap_or(0) + minutes;
+    let total = total.min(23 * 60 + 59);
+    format!("{:02}:{:02}", total / 60, total % 60)
+}
+
+/// Le jour suivant une date AAAA-MM-JJ (fin exclusive d'un événement d'une journée).
+fn lendemain(date: &str) -> String {
+    match crate::priorities::jour(date) {
+        Some(n) => {
+            let (a, m, j) = api_google::date_civile(n + 1);
+            format!("{a:04}-{m:02}-{j:02}")
+        }
+        None => date.to_string(),
+    }
 }
 
 /// Les échéances d'un agenda.
@@ -376,6 +490,58 @@ mod tests {
         ]);
         let ids: Vec<&str> = liste.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, ["matin", "journee"]);
+    }
+
+    #[test]
+    fn nouvelle_echeance_dans_l_agenda() {
+        let e = NouvelleEcheance {
+            id: "MAT-1910/examen-partiel-1".into(),
+            genre: Genre::Examen,
+            titre: "Examen partiel 1".into(),
+            cours: Some("MAT-1910".into()),
+            date: "2027-02-26".into(),
+            heure: Some("09:30".into()),
+            poids: Some(30.0),
+            chapitres: vec!["c1".into(), "c2".into()],
+        };
+        let ev = e.evenement("America/Toronto");
+        assert_eq!(ev["start"]["dateTime"], "2027-02-26T09:30:00");
+        assert_eq!(ev["end"]["dateTime"], "2027-02-26T12:30:00");
+        assert_eq!(ev["start"]["timeZone"], "America/Toronto");
+        // Relue comme une échéance de l'agenda : même id, même poids.
+        let relue = echeance(&Evenement {
+            id: "nouvel_id".into(),
+            summary: ev["summary"].as_str().map(String::from),
+            description: ev["description"].as_str().map(String::from),
+            start: Moment {
+                date: None,
+                date_time: Some("2027-02-26T09:30:00-05:00".into()),
+            },
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(relue.id, e.id);
+        assert_eq!(relue.poids, Some(30.0));
+        assert_eq!(relue.chapitres, ["c1", "c2"]);
+        assert_eq!(relue.cours.as_deref(), Some("MAT-1910"));
+
+        // Remise sans heure : toute la journée, fin le lendemain.
+        let remise = NouvelleEcheance {
+            genre: Genre::Remise,
+            heure: None,
+            date: "2027-02-28".into(),
+            poids: None,
+            chapitres: Vec::new(),
+            ..e
+        };
+        let ev = remise.evenement("America/Toronto");
+        assert_eq!(ev["start"]["date"], "2027-02-28");
+        assert_eq!(ev["end"]["date"], "2027-03-01");
+        assert_eq!(
+            remise.balise(),
+            "[sd] type=remise cours=MAT-1910 echeance=MAT-1910/examen-partiel-1"
+        );
+        assert_eq!(plus_tard("22:45", 180), "23:59");
     }
 
     #[test]

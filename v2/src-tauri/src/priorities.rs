@@ -194,7 +194,7 @@ fn arrondir(minutes: u32) -> u32 {
 }
 
 /// Numéro du jour (jours depuis le 1970-01-01) d'une date AAAA-MM-JJ.
-fn jour(date: &str) -> Option<i64> {
+pub(crate) fn jour(date: &str) -> Option<i64> {
     let mut parties = date.get(..10)?.split('-');
     let a: i64 = parties.next()?.parse().ok()?;
     let m: i64 = parties.next()?.parse().ok()?;
