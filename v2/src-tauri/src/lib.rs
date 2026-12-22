@@ -42,6 +42,7 @@ pub fn run() {
             organiser::relancer_analyse,
             organiser::retirer_document,
             organiser::confirmer_echeance,
+            organiser::confirmer_tout,
             organiser::ignorer_echeance,
             organiser::garder_chapitres
         ])

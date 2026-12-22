@@ -20,27 +20,48 @@ function jours(n) {
   return n === 0 ? "aujourd'hui" : `J-${n}`;
 }
 
-// Une ligne : « MAT-1900 · Partiel 2 » en titre, puis quoi faire et les
-// chiffres (« 1 h 10 · J-6 · 7/12 vus »).
+// « 33,33 » : nombre à la française, deux décimales au plus.
+function nombre(n) {
+  return new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 }).format(n);
+}
+
+function puce(texte, forte) {
+  const p = document.createElement("span");
+  p.className = forte ? "puce forte" : "puce";
+  p.textContent = texte;
+  return p;
+}
+
+function div(classe, texte) {
+  const d = document.createElement("div");
+  if (classe) d.className = classe;
+  if (texte != null) d.textContent = texte;
+  return d;
+}
+
+// Barre de progression « X/Y vus ».
+function progres(p) {
+  const barre = div("progres");
+  const plein = document.createElement("span");
+  plein.style.width = `${p.total ? Math.round((100 * p.vus) / p.total) : 0}%`;
+  barre.append(plein);
+  barre.setAttribute("role", "progressbar");
+  barre.setAttribute("aria-valuenow", p.vus);
+  barre.setAttribute("aria-valuemax", p.total);
+  return barre;
+}
+
+// Une ligne : « MAT-1900 · Partiel 2 » en titre, quoi faire, puis les puces
+// (« 1 h 10 », « J-6 », « 7/12 vus ») et la barre de progression.
 function ligne(l) {
   const li = document.createElement("li");
-  const titre = document.createElement("div");
-  titre.className = "titre";
-  titre.textContent = `${l.cours} · ${l.echeance}`;
-  const quoi = document.createElement("div");
-  quoi.textContent = l.quoi;
-  const details = document.createElement("div");
-  details.className = "discret";
-  const morceaux = [duree(l.minutes), jours(l.jours_restants)];
-  if (l.progression) morceaux.push(`${l.progression.vus}/${l.progression.total} vus`);
-  details.textContent = morceaux.join(" · ");
-  li.append(titre, quoi, details);
-  if (l.estimation_par_defaut) {
-    const note = document.createElement("div");
-    note.className = "note";
-    note.textContent = "Poids ou effort absent : valeur par défaut.";
-    li.append(note);
-  }
+  li.append(div("titre", `${l.cours} · ${l.echeance}`), div("support", l.quoi));
+  const puces = div("puces");
+  puces.append(puce(duree(l.minutes), true), puce(jours(l.jours_restants)));
+  if (l.progression) puces.append(puce(`${l.progression.vus}/${l.progression.total} vus`));
+  li.append(puces);
+  if (l.progression) li.append(progres(l.progression));
+  if (l.estimation_par_defaut) li.append(div("note", "Poids ou effort absent : valeur par défaut."));
   return li;
 }
 
@@ -55,38 +76,28 @@ function heureFr(h) {
   return `${Number(h.slice(0, 2))}\u00a0h\u00a0${h.slice(3)}`;
 }
 
-// Une échéance de la bande « À venir ».
+// Une échéance de la bande « À venir » : jours restants en grand, la date,
+// le titre et l'heure et le poids.
 function aVenir(e) {
   const li = document.createElement("li");
   if (e.genre === "examen") li.className = "examen";
-  const quand = document.createElement("div");
-  quand.className = "quand";
-  quand.textContent = `${jourCourt(e.date)} · ${jours(e.jours_restants)}`;
-  const titre = document.createElement("div");
-  titre.className = "titre";
-  titre.textContent = e.cours ? `${e.cours} · ${e.titre}` : e.titre;
-  const details = document.createElement("div");
-  details.className = "discret";
+  const quand = e.jours_restants === 0 ? "Aujourd'hui" : `Dans ${e.jours_restants} j`;
+  li.append(div("quand", jourCourt(e.date)), div("jours", quand), div("titre", e.cours ? `${e.cours} · ${e.titre}` : e.titre));
   const morceaux = [];
   if (e.heure) morceaux.push(heureFr(e.heure));
-  if (e.poids != null) morceaux.push(`${e.poids}\u00a0%`);
+  if (e.poids != null) morceaux.push(`${nombre(e.poids)}\u00a0%`);
   if (e.dans_l_app) morceaux.push("gardée dans l'app");
-  details.textContent = morceaux.join(" · ");
-  li.append(quand, titre, details);
+  if (morceaux.length) li.append(div("discret", morceaux.join(" · ")));
   return li;
 }
 
-// Un cours lu dans LearnHarness : « GEL-1001 · Circuits », puis « 7/11 vus · 3 sessions ».
+// Un cours lu dans LearnHarness : « GEL-1001 · Circuits », sa progression.
 function cours(c) {
   const li = document.createElement("li");
-  const titre = document.createElement("div");
-  titre.className = "titre";
-  titre.textContent = c.nom ? `${c.sigle} · ${c.nom}` : c.sigle;
-  const details = document.createElement("div");
-  details.className = "discret";
+  li.append(div("titre", c.nom ? `${c.sigle} · ${c.nom}` : c.sigle));
   const vus = c.progression ? `${c.progression.vus}/${c.progression.total} vus` : "pas encore de plan";
-  details.textContent = `${vus} · ${c.sessions} session${c.sessions > 1 ? "s" : ""}`;
-  li.append(titre, details);
+  li.append(div("support", `${vus} · ${c.sessions} session${c.sessions > 1 ? "s" : ""}`));
+  if (c.progression) li.append(progres(c.progression));
   return li;
 }
 
@@ -100,12 +111,14 @@ function avis(a) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = "Réglages";
+    b.className = "texte";
     b.addEventListener("click", ouvrirReglages);
     li.append(b);
   } else if (a.action === "connecter_google") {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = "Se connecter à Google";
+    b.className = "texte";
     b.addEventListener("click", () => connecterGoogle(b));
     li.append(b);
   }
@@ -127,9 +140,11 @@ function aNommer(d) {
   const ok = document.createElement("button");
   ok.type = "submit";
   ok.textContent = "OK";
+  ok.className = "texte";
   const pasUnCours = document.createElement("button");
   pasUnCours.type = "button";
   pasUnCours.textContent = "Pas un cours";
+  pasUnCours.className = "texte";
   const info = document.createElement("p");
   info.className = "discret";
   const nommer = async (sigle) => {
@@ -151,9 +166,38 @@ function aNommer(d) {
 }
 
 function ouvrirReglages() {
-  const panneau = document.getElementById("reglages");
-  panneau.open = true;
-  panneau.scrollIntoView({ behavior: "smooth" });
+  montrerPage("reglages");
+}
+
+// Navigation : Aujourd'hui, Organiser, Réglages (barre du bas).
+function montrerPage(page) {
+  for (const b of document.querySelectorAll("#onglets button")) {
+    if (b.dataset.page === page) {
+      b.setAttribute("aria-current", "page");
+      document.getElementById("titre-page").textContent = b.dataset.titre;
+    } else b.removeAttribute("aria-current");
+  }
+  for (const p of ["aujourdhui", "organiser", "reglages"]) {
+    document.getElementById(`page-${p}`).hidden = p !== page;
+  }
+  document.getElementById("dispo").hidden = page !== "aujourdhui" || !document.getElementById("dispo").textContent;
+  window.scrollTo(0, 0);
+  if (page === "organiser") afficherOrganiser();
+  else if (page === "aujourdhui") afficher();
+}
+
+for (const b of document.querySelectorAll("#onglets button")) {
+  b.addEventListener("click", () => montrerPage(b.dataset.page));
+}
+
+// Thème : Auto (système), Clair ou Sombre, gardé dans localStorage.
+for (const r of document.querySelectorAll('#theme input[name="theme"]')) {
+  r.checked = r.value === (localStorage.getItem("theme") || "auto");
+  r.addEventListener("change", () => {
+    localStorage.setItem("theme", r.value);
+    if (r.value === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = r.value;
+  });
 }
 
 async function connecterGoogle(bouton) {
@@ -179,11 +223,13 @@ async function afficher() {
   const prochaines = a.a_venir ?? [];
   document.getElementById("a-venir").replaceChildren(...prochaines.map(aVenir));
   document.getElementById("bande-a-venir").hidden = prochaines.length === 0;
-  document.getElementById("dispo").textContent =
-    a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
+  const dispo = document.getElementById("dispo");
+  dispo.textContent = a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
+  dispo.hidden = !dispo.textContent || document.getElementById("page-aujourdhui").hidden;
   document.getElementById("avis").replaceChildren(...a.avis.map(avis));
   document.getElementById("a-nommer").replaceChildren(...(a.a_nommer ?? []).map(aNommer));
   document.getElementById("lignes").replaceChildren(...a.lignes.map(ligne));
+  document.getElementById("bloc-lignes").hidden = a.lignes.length === 0;
   document.getElementById("si-temps").replaceChildren(...a.si_jai_le_temps.map(ligne));
   document.getElementById("plus-tard").hidden = a.si_jai_le_temps.length === 0;
   const lesCours = a.cours ?? [];
@@ -211,9 +257,11 @@ function remplirReglages(p) {
     ...sigles.map(([id, d]) => {
       const li = document.createElement("li");
       const texte = document.createElement("span");
+      texte.className = "texte";
       texte.textContent = `${d.nom} : ${d.sigle || "pas un cours"}`;
       const b = document.createElement("button");
       b.type = "button";
+      b.className = "texte";
       b.textContent = "Changer";
       b.addEventListener("click", async () => {
         try {

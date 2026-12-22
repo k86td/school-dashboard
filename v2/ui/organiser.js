@@ -14,13 +14,40 @@ const CHOIX = {
   gardee_dans_l_app: "Gardée dans l'app",
   deja_la: "Déjà dans SchoolDashboard",
   ignoree: "Ignorée",
+  passee: "Passée",
 };
+
+const ICONE_EVENEMENT =
+  "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z";
+const ICONE_FAIT = "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
+
+function icone(chemin) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icone");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", chemin);
+  svg.append(path);
+  return svg;
+}
+
+// Chapitres d'un examen : « c1…c5 » → « chap. 1 à 5 », « c8, c10 » → « chap. 8, 10 ».
+function chapitresCourts(ids) {
+  const n = ids.map((c) => /^c(\d+)$/i.exec(c)?.[1]).map(Number);
+  if (!ids.length) return "";
+  if (n.some((x) => !x)) return ids.join(", ");
+  const suite = n.every((x, i) => i === 0 || x === n[i - 1] + 1);
+  if (suite && n.length > 2) return `chap. ${n[0]} à ${n[n.length - 1]}`;
+  return `chap. ${n.join(", ")}`;
+}
 
 let suivi = null;
 
-function bouton(texte, action) {
+function bouton(texte, action, style = "texte") {
   const b = document.createElement("button");
   b.type = "button";
+  b.className = style;
   b.textContent = texte;
   b.addEventListener("click", async () => {
     b.disabled = true;
@@ -28,7 +55,7 @@ function bouton(texte, action) {
       montrerOrganiser(await action());
     } catch (erreur) {
       b.disabled = false;
-      document.getElementById("depot-info").textContent = String(erreur);
+      montrerErreur(String(erreur));
     }
   });
   return b;
@@ -41,27 +68,45 @@ function sousTitre(texte) {
   return p;
 }
 
-// « Examen partiel 1 · 26 févr. 9 h 30 · 30 % », puis Confirmer / Ignorer.
+function montrerErreur(texte) {
+  const info = document.getElementById("depot-info");
+  info.textContent = texte;
+  info.hidden = !texte;
+}
+
+// Une échéance proposée : « Examen 1 », puis « 2 oct. 18 h 30 · 33,33 % ·
+// chap. 1 à 5 », et Confirmer / Ignorer (ou ce qui en a été fait).
 function proposition(doc, p, index) {
   const li = document.createElement("li");
   const e = p.echeance;
-  const texte = document.createElement("span");
-  const morceaux = [e.titre, jourCourt(e.date) + (e.heure ? ` ${heureFr(e.heure)}` : "")];
-  if (e.poids != null) morceaux.push(`${e.poids}\u00a0%`);
-  if (e.chapitres.length) morceaux.push(e.chapitres.join(", "));
-  texte.textContent = morceaux.join(" · ");
+  const fait = p.choix === "dans_school_dashboard" || p.choix === "gardee_dans_l_app" || p.choix === "deja_la";
+  if (p.choix === "passee") li.className = "passee";
+  else if (fait) li.className = "fait";
+  li.append(icone(fait ? ICONE_FAIT : ICONE_EVENEMENT));
+  const texte = document.createElement("div");
+  texte.className = "texte";
+  const titre = document.createElement("div");
+  titre.className = "titre-ligne";
+  titre.textContent = e.titre;
+  const details = document.createElement("div");
+  details.className = "support";
+  const morceaux = [jourCourt(e.date) + (e.heure ? ` ${heureFr(e.heure)}` : "")];
+  if (e.poids != null) morceaux.push(`${nombre(e.poids)}\u00a0%`);
+  if (e.chapitres.length) morceaux.push(chapitresCourts(e.chapitres));
+  details.textContent = morceaux.join(" · ");
+  texte.append(titre, details);
   li.append(texte);
   if (p.choix === "a_confirmer") {
     const boutons = document.createElement("span");
     boutons.className = "boutons";
     boutons.append(
-      bouton("Confirmer", () => invoke("confirmer_echeance", { id: doc.id, index })),
       bouton("Ignorer", () => invoke("ignorer_echeance", { id: doc.id, index })),
+      bouton("Confirmer", () => invoke("confirmer_echeance", { id: doc.id, index }), "tonal"),
     );
     li.append(boutons);
   } else {
     const etat = document.createElement("span");
-    etat.className = "discret";
+    etat.className = "etiquette-choix";
     etat.textContent = CHOIX[p.choix] ?? p.choix;
     li.append(etat);
   }
@@ -82,20 +127,30 @@ function item(texte) {
 
 function documentCarte(doc) {
   const li = document.createElement("li");
-  li.className = `doc ${doc.etat}`;
+  li.className = "doc";
+  const entete = document.createElement("div");
+  entete.className = "entete";
   const titre = document.createElement("div");
   titre.className = "titre";
   const cours = doc.resultat?.cours ?? doc.cours_choisi;
   titre.textContent = cours ? `${cours} · ${doc.nom}` : doc.nom;
-  const etat = document.createElement("div");
-  etat.className = "discret";
-  etat.textContent = doc.etat === "erreur" && doc.erreur ? `${ETATS.erreur} : ${doc.erreur}` : ETATS[doc.etat];
-  li.append(titre, etat);
+  const etat = document.createElement("span");
+  etat.className = `etat ${doc.etat}`;
+  etat.textContent = ETATS[doc.etat];
+  entete.append(titre, etat);
+  li.append(entete);
+  if (doc.etat === "erreur" && doc.erreur) {
+    const p = document.createElement("p");
+    p.className = "message-erreur";
+    p.textContent = doc.erreur;
+    li.append(p);
+  }
 
   const r = doc.resultat;
   if (doc.etat === "fini" && r) {
     if (r.resume) {
       const p = document.createElement("p");
+      p.className = "resume";
       p.textContent = r.resume;
       li.append(p);
     }
@@ -104,31 +159,57 @@ function documentCarte(doc) {
       const ul = liste(doc.propositions.map((p, i) => proposition(doc, p, i)));
       ul.className = "propositions";
       li.append(ul);
+      const reste = doc.propositions.filter((p) => p.choix === "a_confirmer").length;
+      if (reste >= 2) {
+        const tout = document.createElement("div");
+        tout.className = "tout";
+        tout.append(bouton(`Tout confirmer (${reste})`, () => invoke("confirmer_tout", { id: doc.id }), "plein"));
+        li.append(tout);
+      } else if (doc.propositions.every((p) => p.choix === "passee")) {
+        const p = document.createElement("p");
+        p.className = "support petit";
+        p.textContent = "Ces dates sont passées : rien à confirmer.";
+        li.append(p);
+      }
     } else {
       li.append(sousTitre("Aucune échéance datée trouvée."));
     }
     if (r.manque.length) {
-      li.append(sousTitre("Pas encore vu dans LearnHarness"), liste(r.manque.map(item)));
+      const ul = liste(r.manque.map(item));
+      ul.className = "manque";
+      li.append(sousTitre("Pas encore vu dans LearnHarness"), ul);
     }
     if (r.chapitres.length) {
       const details = document.createElement("details");
       const resume = document.createElement("summary");
       resume.textContent = `Chapitres (${r.chapitres.length})`;
-      details.append(resume, liste(r.chapitres.map((c) => item(`${c.id} · ${c.titre}`))));
+      const items = r.chapitres.map((c) => {
+        const it = document.createElement("li");
+        const id = document.createElement("span");
+        id.className = "id";
+        id.textContent = c.id;
+        it.append(id, ` ${c.titre}`);
+        return it;
+      });
+      details.append(resume, liste(items));
       li.append(details);
-      if (doc.chapitres_confirmes) {
-        const ok = document.createElement("p");
-        ok.className = "discret";
-        ok.textContent = "Chapitres gardés pour ce cours.";
-        li.append(ok);
-      } else if (cours) {
-        li.append(bouton("Garder ces chapitres", () => invoke("garder_chapitres", { id: doc.id })));
-      }
     }
   }
 
   const actions = document.createElement("div");
   actions.className = "actions";
+  if (doc.etat === "fini" && r?.chapitres.length) {
+    if (doc.chapitres_confirmes) {
+      const ok = document.createElement("span");
+      ok.className = "etiquette-choix";
+      ok.textContent = "Chapitres gardés";
+      ok.style.alignSelf = "center";
+      ok.style.marginRight = "auto";
+      actions.append(ok);
+    } else if (cours) {
+      actions.append(bouton("Garder les chapitres", () => invoke("garder_chapitres", { id: doc.id })));
+    }
+  }
   if (doc.etat === "fini" || doc.etat === "erreur") {
     actions.append(bouton("Réanalyser", () => invoke("relancer_analyse", { id: doc.id, aujourdhui: dateDuJour() })));
   }
@@ -146,6 +227,7 @@ function montrerOrganiser(v) {
   select.replaceChildren(...options);
   select.value = v.cours.includes(choisi) ? choisi : "";
   document.getElementById("documents").replaceChildren(...v.documents.map(documentCarte));
+  document.getElementById("depot").classList.toggle("compacte", v.documents.length > 0);
   const aConfirmer = v.documents.some((d) => d.propositions.some((p) => p.choix === "a_confirmer"));
   document.getElementById("sans-google").hidden = v.google_connecte || !aConfirmer;
   // Une analyse tourne : on relit la page toutes les 3 secondes.
@@ -160,7 +242,7 @@ async function afficherOrganiser() {
   try {
     montrerOrganiser(await invoke("organiser", { aujourdhui: dateDuJour() }));
   } catch (erreur) {
-    document.getElementById("depot-info").textContent = String(erreur);
+    montrerErreur(String(erreur));
   }
 }
 
@@ -175,17 +257,15 @@ function enBase64(fichier) {
 }
 
 async function deposer(fichiers) {
-  const info = document.getElementById("depot-info");
   const cours = document.getElementById("depot-cours").value || null;
   for (const f of fichiers) {
-    info.textContent = `Copie de « ${f.name} »…`;
     try {
       montrerOrganiser(
         await invoke("deposer_document", { nom: f.name, contenu: await enBase64(f), cours, aujourdhui: dateDuJour() }),
       );
-      info.textContent = "";
+      montrerErreur("");
     } catch (erreur) {
-      info.textContent = String(erreur);
+      montrerErreur(String(erreur));
       return;
     }
   }
@@ -207,18 +287,3 @@ zone.addEventListener("drop", (e) => {
   zone.classList.remove("survol");
   deposer([...e.dataTransfer.files]);
 });
-
-// Onglets : Aujourd'hui / Organiser.
-for (const b of document.querySelectorAll("#onglets button")) {
-  b.addEventListener("click", () => {
-    const page = b.dataset.page;
-    for (const autre of document.querySelectorAll("#onglets button")) {
-      if (autre === b) autre.setAttribute("aria-current", "page");
-      else autre.removeAttribute("aria-current");
-    }
-    document.getElementById("page-aujourdhui").hidden = page !== "aujourdhui";
-    document.getElementById("page-organiser").hidden = page !== "organiser";
-    if (page === "organiser") afficherOrganiser();
-    else afficher();
-  });
-}

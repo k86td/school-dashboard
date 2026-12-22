@@ -106,6 +106,8 @@ pub enum Choix {
     /// Une échéance avec le même id existait déjà.
     DejaLa,
     Ignoree,
+    /// Date déjà passée au moment de l'analyse : rien à confirmer.
+    Passee,
 }
 
 /// Le dossier où la page garde ses fichiers.
@@ -246,8 +248,14 @@ fn nouvel_id() -> String {
     format!("doc_{}_{hasard}", crate::google::maintenant())
 }
 
-/// Les échéances trouvées deviennent des propositions à confirmer.
-pub fn propositions(resultat: &Resultat, cours: Option<&str>) -> Vec<Proposition> {
+/// Les échéances trouvées deviennent des propositions à confirmer ; celles
+/// dont la date est passée (ex. le plan de cours d'une session finie) sont
+/// notées « passées », sans rien demander.
+pub fn propositions(
+    resultat: &Resultat,
+    cours: Option<&str>,
+    aujourdhui: &str,
+) -> Vec<Proposition> {
     let mut vus = HashSet::new();
     resultat
         .echeances
@@ -271,7 +279,12 @@ pub fn propositions(resultat: &Resultat, cours: Option<&str>) -> Vec<Proposition
                     poids: e.poids,
                     chapitres: e.chapitres.clone(),
                 },
-                choix: Choix::AConfirmer,
+                // AAAA-MM-JJ se compare comme du texte.
+                choix: if e.date.as_str() < aujourdhui {
+                    Choix::Passee
+                } else {
+                    Choix::AConfirmer
+                },
             })
         })
         .collect()
@@ -341,7 +354,8 @@ pub fn traiter_file(
             return Ok(());
         };
         let chemin = magasin.dossier_du_document(&doc.id).join(&doc.nom);
-        let resultat = analyseur.analyser(&chemin, &contexte(doc.cours_choisi.as_deref()));
+        let ctx = contexte(doc.cours_choisi.as_deref());
+        let resultat = analyseur.analyser(&chemin, &ctx);
         magasin.modifier(|a| {
             // Le document a pu être retiré pendant l'analyse.
             let Some(d) = a.documents.iter_mut().find(|d| d.id == doc.id) else {
@@ -350,7 +364,7 @@ pub fn traiter_file(
             match resultat {
                 Ok(r) => {
                     let cours = r.cours.clone().or_else(|| d.cours_choisi.clone());
-                    d.propositions = propositions(&r, cours.as_deref());
+                    d.propositions = propositions(&r, cours.as_deref(), &ctx.aujourdhui);
                     d.chapitres_confirmes = false;
                     d.resultat = Some(r);
                     d.etat = Etat::Fini;
@@ -626,17 +640,16 @@ pub fn retirer_document(app: tauri::AppHandle, id: String) -> Result<VueOrganise
     vue(&app)
 }
 
-/// Commande : confirme une échéance. Avec Google connecté, elle est ajoutée
-/// dans SchoolDashboard (sauf si la même y est déjà) ; sinon, gardée dans l'app.
-#[tauri::command]
-pub async fn confirmer_echeance(
-    app: tauri::AppHandle,
-    id: String,
+/// Confirme une échéance. Avec Google connecté, elle est ajoutée dans
+/// SchoolDashboard (sauf si la même y est déjà) ; sinon, gardée dans l'app.
+async fn confirmer_une(
+    app: &tauri::AppHandle,
+    magasin: &Magasin,
+    id: &str,
     index: usize,
-) -> Result<VueOrganiser, String> {
-    let magasin = magasin_de_l_app(&app)?;
-    let e = proposition(&magasin, &id, index)?;
-    let choix = if google_connecte(&app) {
+) -> Result<(), String> {
+    let e = proposition(magasin, id, index)?;
+    let choix = if google_connecte(app) {
         let app2 = app.clone();
         crate::google::hors_du_fil(move || {
             let jeton = crate::google::jeton_d_acces_app(&app2)?;
@@ -655,7 +668,41 @@ pub async fn confirmer_echeance(
     } else {
         Choix::GardeeDansLApp
     };
-    noter(&magasin, &id, index, choix)?;
+    noter(magasin, id, index, choix)
+}
+
+/// Commande : confirme une échéance.
+#[tauri::command]
+pub async fn confirmer_echeance(
+    app: tauri::AppHandle,
+    id: String,
+    index: usize,
+) -> Result<VueOrganiser, String> {
+    let magasin = magasin_de_l_app(&app)?;
+    confirmer_une(&app, &magasin, &id, index).await?;
+    vue(&app)
+}
+
+/// Les échéances encore à confirmer d'un document.
+pub fn a_confirmer(magasin: &Magasin, id: &str) -> Result<Vec<usize>, String> {
+    let mut a = magasin.charger()?;
+    let d = document(&mut a, id)?;
+    Ok(d.propositions
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.choix == Choix::AConfirmer)
+        .map(|(i, _)| i)
+        .collect())
+}
+
+/// Commande : confirme d'un coup toutes les échéances à confirmer d'un
+/// document (bouton « Tout confirmer »).
+#[tauri::command]
+pub async fn confirmer_tout(app: tauri::AppHandle, id: String) -> Result<VueOrganiser, String> {
+    let magasin = magasin_de_l_app(&app)?;
+    for index in a_confirmer(&magasin, &id)? {
+        confirmer_une(&app, &magasin, &id, index).await?;
+    }
     vue(&app)
 }
 
@@ -877,5 +924,54 @@ mod tests {
             .iter()
             .all(|n| !mat.notions_vues.contains(n)));
         assert_eq!(c.cours_choisi.as_deref(), Some("MAT-1910"));
+    }
+
+    /// Plan de cours d'une session finie : ses examens passés ne demandent
+    /// rien ; une date à venir reste à confirmer.
+    #[test]
+    fn echeances_passees() {
+        let r = claude::lire_resultat(include_str!(
+            "../../tests/donnees-organiser/mat-1910-reponse.json"
+        ))
+        .unwrap();
+        let p = propositions(&r, Some("MAT-1910"), "2026-11-20");
+        let choix: Vec<(&str, Choix)> = p
+            .iter()
+            .map(|p| (p.echeance.id.as_str(), p.choix))
+            .collect();
+        assert_eq!(
+            choix,
+            [
+                ("MAT-1910/examen-1", Choix::Passee),
+                ("MAT-1910/examen-2", Choix::Passee),
+                ("MAT-1910/examen-3", Choix::AConfirmer),
+            ]
+        );
+        // Le jour même compte encore.
+        let p = propositions(&r, Some("MAT-1910"), "2026-12-14");
+        assert_eq!(p[2].choix, Choix::AConfirmer);
+    }
+
+    #[test]
+    fn tout_confirmer_saute_le_reste() {
+        let m = magasin("tout");
+        let d = ajouter_document(&m, "plan.pdf", b"%PDF", None, "2026-11-20").unwrap();
+        let r = claude::lire_resultat(include_str!(
+            "../../tests/donnees-organiser/mat-1910-reponse.json"
+        ))
+        .unwrap();
+        m.modifier(|a| {
+            let doc = a.documents.iter_mut().find(|x| x.id == d.id).unwrap();
+            doc.propositions = propositions(&r, Some("MAT-1910"), "2026-11-20");
+            doc.resultat = Some(r);
+            doc.etat = Etat::Fini;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(a_confirmer(&m, &d.id).unwrap(), [2]);
+        noter(&m, &d.id, 2, Choix::GardeeDansLApp).unwrap();
+        assert!(a_confirmer(&m, &d.id).unwrap().is_empty());
+        assert_eq!(m.charger().unwrap().echeances_locales.len(), 1);
+        let _ = fs::remove_dir_all(&m.dossier);
     }
 }

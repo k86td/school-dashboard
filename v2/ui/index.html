@@ -5,89 +5,123 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dashboard d'étude</title>
     <link rel="stylesheet" href="style.css" />
+    <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
+    <script src="theme.js"></script>
   </head>
   <body>
-    <nav id="onglets">
-      <button type="button" data-page="aujourdhui" aria-current="page">Aujourd'hui</button>
-      <button type="button" data-page="organiser">Organiser</button>
-    </nav>
+    <header class="barre-haut">
+      <h1 id="titre-page">Aujourd'hui</h1>
+      <span id="dispo" class="puce-dispo" hidden></span>
+    </header>
+
     <main id="page-aujourdhui">
-      <header>
-        <h1>Aujourd'hui</h1>
-        <p id="dispo"></p>
-      </header>
-      <ul id="avis"></ul>
-      <ul id="a-nommer"></ul>
-      <ol id="lignes" class="lignes"></ol>
-      <p id="vide" class="discret" hidden></p>
+      <ul id="avis" class="bannieres"></ul>
+      <ul id="a-nommer" class="bannieres"></ul>
       <section id="bande-a-venir" hidden>
-        <h2>À venir</h2>
-        <ul id="a-venir"></ul>
+        <h2 class="titre-section">À venir</h2>
+        <ul id="a-venir" class="carrousel"></ul>
       </section>
+      <section id="bloc-lignes" hidden>
+        <h2 class="titre-section">À étudier aujourd'hui</h2>
+        <ol id="lignes" class="lignes"></ol>
+      </section>
+      <p id="vide" class="carte vide" hidden></p>
       <section id="mes-cours" hidden>
-        <h2>Tes cours dans LearnHarness</h2>
+        <h2 class="titre-section">Tes cours dans LearnHarness</h2>
         <ul id="cours" class="lignes"></ul>
       </section>
       <section id="plus-tard" hidden>
-        <h2>Si j'ai le temps</h2>
-        <ol id="si-temps" class="lignes"></ol>
+        <h2 class="titre-section">Si j'ai le temps</h2>
+        <ol id="si-temps" class="lignes discretes"></ol>
       </section>
-      <details id="reglages">
-        <summary>Réglages</summary>
-        <form id="form-reglages">
-          <label>
-            Heures d'école par semaine
-            <input id="heures" type="number" min="0.5" max="168" step="0.5" inputmode="decimal" />
-          </label>
-          <label>
-            Dossier LearnHarness
-            <input id="dossier" type="text" spellcheck="false" />
-          </label>
-          <label>
-            ID client Google
-            <input id="google-id" type="text" spellcheck="false" placeholder="….apps.googleusercontent.com" />
-          </label>
-          <label>
-            Secret client Google
-            <input id="google-secret" type="text" spellcheck="false" />
-          </label>
-          <label>
-            Commande Claude Code (page Organiser)
-            <input id="claude" type="text" spellcheck="false" placeholder="claude" />
-          </label>
-          <button type="submit">Enregistrer</button>
-          <div id="sigles" hidden>
-            <p>Sigles des dossiers LearnHarness</p>
-            <ul id="sigles-liste"></ul>
-          </div>
-          <p id="reglages-info" class="discret"></p>
-        </form>
-        <div id="google">
-          <p id="google-etat" class="discret"></p>
-          <button id="google-bouton" type="button" hidden></button>
-        </div>
-      </details>
     </main>
+
     <main id="page-organiser" hidden>
-      <header>
-        <h1>Organiser</h1>
-      </header>
-      <form id="depot">
-        <p>Dépose tes plans de cours et tes PDF de projet ici. L'app les lit en arrière-plan et te propose les échéances, les chapitres et ce qui te manque.</p>
-        <label>
-          Cours
-          <select id="depot-cours"><option value="">Trouver tout seul</option></select>
-        </label>
-        <label class="bouton">
-          Choisir des fichiers
-          <input id="depot-fichiers" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.md" />
-        </label>
-        <p class="discret">L'analyse passe par Claude Code sur ton ordi et compte dans ton forfait Claude.</p>
-        <p id="depot-info" class="discret"></p>
+      <form id="depot" class="carte zone-depot">
+        <svg class="icone grande" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 14h-3v3h-2v-3H8v-2h3v-3h2v3h3v2zm-3-7V3.5L18.5 9H13z" /></svg>
+        <p class="titre-moyen">Dépose un plan de cours ou un PDF de projet</p>
+        <p class="support">L'app le lit en arrière-plan et te propose les échéances, les chapitres et ce qui te manque.</p>
+        <div class="rangee">
+          <label class="champ">
+            <span class="etiquette-champ">Cours</span>
+            <select id="depot-cours"><option value="">Trouver tout seul</option></select>
+          </label>
+          <label class="bouton tonal">
+            Choisir des fichiers
+            <input id="depot-fichiers" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.md" />
+          </label>
+        </div>
+        <p class="support petit">Lu par Claude Code sur ton ordi, avec ton forfait Claude.</p>
+        <p id="depot-info" class="support erreur" hidden></p>
       </form>
-      <p id="sans-google" class="note" hidden>Google n'est pas connecté : ce que tu confirmes est gardé dans l'app et compte quand même dans Aujourd'hui.</p>
+      <p id="sans-google" class="banniere" hidden>Google n'est pas connecté : ce que tu confirmes est gardé dans l'app et compte quand même dans Aujourd'hui.</p>
       <ul id="documents"></ul>
     </main>
+
+    <main id="page-reglages" hidden>
+      <form id="form-reglages" class="carte">
+        <h2 class="titre-section">Étude</h2>
+        <label class="champ">
+          <span class="etiquette-champ">Heures d'école par semaine</span>
+          <input id="heures" type="number" min="0.5" max="168" step="0.5" inputmode="decimal" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Dossier LearnHarness</span>
+          <input id="dossier" type="text" spellcheck="false" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Commande Claude Code (page Organiser)</span>
+          <input id="claude" type="text" spellcheck="false" placeholder="claude" />
+        </label>
+        <h2 class="titre-section">Google</h2>
+        <label class="champ">
+          <span class="etiquette-champ">ID client Google</span>
+          <input id="google-id" type="text" spellcheck="false" placeholder="….apps.googleusercontent.com" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Secret client Google</span>
+          <input id="google-secret" type="text" spellcheck="false" />
+        </label>
+        <div class="rangee fin">
+          <span id="reglages-info" class="support"></span>
+          <button type="submit" class="bouton plein">Enregistrer</button>
+        </div>
+      </form>
+
+      <section id="google" class="carte">
+        <p id="google-etat" class="support"></p>
+        <button id="google-bouton" type="button" class="bouton tonal" hidden></button>
+      </section>
+
+      <section class="carte">
+        <h2 class="titre-section">Apparence</h2>
+        <div id="theme" class="segments" role="radiogroup" aria-label="Thème">
+          <label><input type="radio" name="theme" value="auto" /><span>Auto</span></label>
+          <label><input type="radio" name="theme" value="clair" /><span>Clair</span></label>
+          <label><input type="radio" name="theme" value="sombre" /><span>Sombre</span></label>
+        </div>
+      </section>
+
+      <section id="sigles" class="carte" hidden>
+        <h2 class="titre-section">Sigles des dossiers LearnHarness</h2>
+        <ul id="sigles-liste" class="liste"></ul>
+      </section>
+    </main>
+
+    <nav id="onglets" class="barre-nav">
+      <button type="button" data-page="aujourdhui" data-titre="Aujourd'hui" aria-current="page">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z" /></svg></span>
+        <span class="etiquette">Aujourd'hui</span>
+      </button>
+      <button type="button" data-page="organiser" data-titre="Organiser">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 14h-3v3h-2v-3H8v-2h3v-3h2v3h3v2zm-3-7V3.5L18.5 9H13z" /></svg></span>
+        <span class="etiquette">Organiser</span>
+      </button>
+      <button type="button" data-page="reglages" data-titre="Réglages">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" /></svg></span>
+        <span class="etiquette">Réglages</span>
+      </button>
+    </nav>
     <script src="main.js"></script>
     <script src="organiser.js"></script>
   </body>

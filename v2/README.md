@@ -34,8 +34,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    Si un dossier a un sigle dans son nom (`MAT-1900`, `Circuits GEL-1001`), l'app le reconnaît ;
    sinon elle te demande une seule fois son sigle (ou « Pas un cours »), et le garde dans ses
    réglages. L'app lit le dossier de données (`~/.config/LearnHarness/data` par défaut, celui
-   de l'AppImage et du .deb) ; s'il est ailleurs, mets son chemin dans Réglages (en bas de
-   l'écran). Si tu lances LearnHarness depuis son code (`npm run dev`), c'est le dossier `data`
+   de l'AppImage et du .deb) ; s'il est ailleurs, mets son chemin dans Réglages (onglet en
+   bas de l'écran). Si tu lances LearnHarness depuis son code (`npm run dev`), c'est le dossier `data`
    du dépôt ; le dossier du dépôt lui-même marche aussi, et `~` est accepté.
    Tant que Google n'est pas connecté, l'écran montre la progression de chaque cours : si tes
    cours y sont avec leurs « X/Y vus », la lecture de LearnHarness marche.
@@ -57,11 +57,18 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    échéances (date, heure, poids, chapitres), les chapitres et ce qui n'est pas encore vu dans
    LearnHarness. Rien n'est écrit avant ton clic sur « Confirmer » : avec Google connecté,
    l'échéance va dans SchoolDashboard (sans doublon) ; sinon elle est gardée dans l'app et
-   compte quand même dans « Aujourd'hui ».
+   compte quand même dans « Aujourd'hui ». « Tout confirmer » confirme d'un coup toutes les
+   échéances d'un document ; une date déjà passée (plan de cours d'une session finie) est
+   marquée « Passée », sans rien demander. Avant la première analyse, lance `claude` une fois
+   dans un terminal pour te connecter à ton compte : sinon l'analyse échoue et la carte le dit.
+7. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
 
 ## Structure
 
-- `ui/` : l'écran, en HTML, CSS et JS simples, sans build.
+- `ui/` : l'écran, en HTML, CSS et JS simples, sans build. Style Material Design 3 : rôles de
+  couleur tirés de la graine `#4C7A4E` (schéma « tonal spot » de material-color-utilities), clair
+  et sombre, barre de navigation en bas (Aujourd'hui, Organiser, Réglages). Roboto si elle est
+  installée, sinon la police du système (la CSP de l'app ne charge rien d'Internet).
 - `src-tauri/src/lib.rs` : point d'entrée commun au bureau et au futur mobile.
 - `src-tauri/src/today.rs` : l'écran « Aujourd'hui » (commande `today`) : le temps dispo (heures
   d'école par jour, en attendant le vrai temps libre), la liste triée qui le remplit, « Si j'ai le

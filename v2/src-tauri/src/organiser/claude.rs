@@ -267,7 +267,28 @@ pub fn resultat_de_claude(sortie: &str) -> Result<String, String> {
     })?;
     match (s.is_error, s.result) {
         (false, Some(r)) => Ok(r),
-        (_, Some(r)) if !r.trim().is_empty() => Err(format!("Claude Code : {}", r.trim())),
+        (_, Some(r)) if !r.trim().is_empty() => {
+            let r = r.trim();
+            let bas = r.to_lowercase();
+            // Claude Code pas connecté à un compte : dire quoi faire.
+            if [
+                "authentication",
+                "not signed in",
+                "not logged in",
+                "/login",
+                "invalid api key",
+            ]
+            .iter()
+            .any(|m| bas.contains(m))
+            {
+                Err(format!(
+                    "Claude Code n'est pas connecté à ton compte. Lance « claude » une fois \
+                     dans un terminal et connecte-toi, puis Réanalyser. ({r})"
+                ))
+            } else {
+                Err(format!("Claude Code : {r}"))
+            }
+        }
         _ => Err(format!(
             "Claude Code a échoué ({}).",
             s.subtype.unwrap_or_else(|| "sans détail".into())
@@ -432,6 +453,39 @@ mod tests {
         assert_eq!(r.manque, ["Intégrales triples"]);
     }
 
+    /// Réponse obtenue avec la consigne de l'app sur le vrai plan de cours
+    /// MAT-1910 (groupe 85859, automne 2026) : trois examens, douze chapitres.
+    #[test]
+    fn plan_de_cours_mat_1910() {
+        let texte = include_str!("../../tests/donnees-organiser/mat-1910-reponse.json");
+        let r = lire_resultat(texte).unwrap();
+        assert_eq!(r.cours.as_deref(), Some("MAT-1910"));
+        let examens: Vec<(&str, &str, Option<&str>, Option<f32>)> = r
+            .echeances
+            .iter()
+            .map(|e| {
+                (
+                    e.titre.as_str(),
+                    e.date.as_str(),
+                    e.heure.as_deref(),
+                    e.poids,
+                )
+            })
+            .collect();
+        assert_eq!(
+            examens,
+            [
+                ("Examen 1", "2026-10-02", Some("18:30"), Some(33.33)),
+                ("Examen 2", "2026-11-13", Some("18:30"), Some(33.33)),
+                ("Examen 3", "2026-12-14", Some("18:30"), Some(33.34)),
+            ]
+        );
+        assert!(r.echeances.iter().all(|e| e.genre == Genre::Examen));
+        assert_eq!(r.chapitres.len(), 12);
+        assert_eq!(r.chapitres[11].id, "c12");
+        assert!(!r.manque.is_empty());
+    }
+
     #[test]
     fn reponses_de_claude_code() {
         let ok =
@@ -445,6 +499,11 @@ mod tests {
             r#"{"type":"result","is_error":true,"result":"Limite d'utilisation atteinte"}"#;
         assert!(resultat_de_claude(limite).unwrap_err().contains("Limite"));
         assert!(resultat_de_claude("").unwrap_err().contains("rien"));
+        // Réponse réelle de Claude Code non connecté (vue le 2026-12-22).
+        let pas_connecte = r#"{"type":"result","subtype":"success","is_error":true,"result":"Authentication error · Claude Code isn't signed in"}"#;
+        assert!(resultat_de_claude(pas_connecte)
+            .unwrap_err()
+            .contains("pas connecté à ton compte"));
         assert!(resultat_de_claude("Invalid API key")
             .unwrap_err()
             .contains("Invalid"));
