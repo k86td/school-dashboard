@@ -10,6 +10,7 @@
 //! « Aujourd'hui ».
 
 pub mod claude;
+pub mod rejeu;
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -516,6 +517,23 @@ pub fn echeances_locales(app: &tauri::AppHandle) -> Vec<NouvelleEcheance> {
         .unwrap_or_default()
 }
 
+/// L'analyseur de l'app : le vrai Claude Code, sauf si
+/// `DASHBOARD_ANALYSEUR=rejeu:<dossier>` demande de rejouer des cassettes
+/// (tests sans compte Claude). `DASHBOARD_ENREGISTRER=<dossier>` garde chaque
+/// réponse de Claude Code en cassette.
+pub fn analyseur_choisi(commande: Option<String>) -> Box<dyn Analyseur> {
+    if let Some(dossier) = std::env::var("DASHBOARD_ANALYSEUR")
+        .ok()
+        .and_then(|v| v.strip_prefix("rejeu:").map(PathBuf::from))
+    {
+        return Box::new(rejeu::Rejeu { dossier });
+    }
+    Box::new(claude::ClaudeCode {
+        commande: commande.unwrap_or_else(|| "claude".into()),
+        enregistrer_dans: std::env::var_os("DASHBOARD_ENREGISTRER").map(PathBuf::from),
+    })
+}
+
 /// Lance le fil d'analyse s'il ne tourne pas déjà.
 pub fn demarrer(app: &tauri::AppHandle, aujourdhui: String) {
     if EN_MARCHE.swap(true, Ordering::SeqCst) {
@@ -526,9 +544,7 @@ pub fn demarrer(app: &tauri::AppHandle, aujourdhui: String) {
         let travail = || -> Result<(), String> {
             let magasin = magasin_de_l_app(&app)?;
             let reglages = crate::settings::de_l_app(&app)?;
-            let analyseur = claude::ClaudeCode {
-                commande: reglages.commande_claude.unwrap_or_else(|| "claude".into()),
-            };
+            let analyseur = analyseur_choisi(reglages.commande_claude);
             let lire = |choisi: Option<&str>| {
                 contexte(
                     &aujourdhui,
@@ -536,7 +552,7 @@ pub fn demarrer(app: &tauri::AppHandle, aujourdhui: String) {
                     choisi,
                 )
             };
-            traiter_file(&magasin, &analyseur, &lire)
+            traiter_file(&magasin, analyseur.as_ref(), &lire)
         };
         let _ = travail();
         EN_MARCHE.store(false, Ordering::SeqCst);

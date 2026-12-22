@@ -63,6 +63,23 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    dans un terminal pour te connecter à ton compte : sinon l'analyse échoue et la carte le dit.
 7. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
 
+## Tester l'analyse sans compte Claude
+
+L'analyse passe par le trait `Analyseur` (`src-tauri/src/organiser/claude.rs`). En plus du vrai
+Claude Code, le mode rejeu (`organiser/rejeu.rs`) relit des « cassettes » : la sortie brute de
+`claude -p` pour un document, reconnu par le SHA-256 de ses octets. Le rejeu passe par le même
+code de lecture et de vérification que le vrai, seule l'exécution de `claude` est remplacée.
+
+- **Enregistrer** une cassette, sans compiler l'app : `outils/enregistrer-cassette.sh plan.pdf`
+  lance `claude -p` avec la consigne de référence (`tests/donnees-organiser/consigne-plan.txt`)
+  et écrit `tests/donnees-organiser/cassettes/<sha256>.json`. Le PDF n'est pas copié dans le dépôt.
+  Dans l'app, `DASHBOARD_ENREGISTRER=<dossier> cargo run` garde aussi chaque réponse en cassette.
+- **Rejouer** dans l'app : `DASHBOARD_ANALYSEUR=rejeu:<dossier> cargo run`, puis dépose le PDF.
+- **Tests** : `cargo test` vérifie que les cassettes suivent la consigne actuelle et que celle du
+  plan de cours MAT-1910 donne ses 3 examens. Avec le PDF dans
+  `tests/donnees-organiser/prive/MAT-1910.pdf` (ignoré par git), le test va de bout en bout.
+  Si la consigne change : `REGENERER=1 cargo test consigne_de_reference`, puis réenregistre.
+
 ## Structure
 
 - `ui/` : l'écran, en HTML, CSS et JS simples, sans build. Style Material Design 3 : rôles de

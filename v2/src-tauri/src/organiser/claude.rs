@@ -78,6 +78,9 @@ pub trait Analyseur: Send + Sync {
 pub struct ClaudeCode {
     /// Commande à lancer, ex. « claude » ou un chemin complet.
     pub commande: String,
+    /// Si présent, chaque réponse réussie est gardée en cassette ici
+    /// (voir [`super::rejeu`]).
+    pub enregistrer_dans: Option<std::path::PathBuf>,
 }
 
 /// Outils refusés à Claude Code : il ne fait que lire le document.
@@ -99,11 +102,12 @@ impl Analyseur for ClaudeCode {
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or("Nom de document illisible.")?;
+        let texte_consigne = consigne(nom, contexte);
         let mut commande = Command::new(&self.commande);
         commande
             .current_dir(dossier)
             .arg("-p")
-            .arg(consigne(nom, contexte))
+            .arg(&texte_consigne)
             .args(["--output-format", "json", "--allowedTools", "Read"])
             .arg("--disallowedTools")
             .args(OUTILS_REFUSES)
@@ -121,6 +125,16 @@ impl Analyseur for ClaudeCode {
                 format!("Claude Code n'a pas pu tourner : {e}")
             }
         })?;
+        if let (Some(k7), Some(0)) = (&self.enregistrer_dans, code) {
+            // Une cassette ratée n'empêche pas l'analyse.
+            let _ = super::rejeu::enregistrer(
+                k7,
+                document,
+                &texte_consigne,
+                &sortie,
+                &contexte.aujourdhui,
+            );
+        }
         let texte = resultat_de_claude(&sortie).map_err(|e| {
             if code == Some(0) || erreurs.trim().is_empty() {
                 e
@@ -559,13 +573,20 @@ printf '%s' '{"type":"result","subtype":"success","is_error":false,"result":"{\"
         std::fs::write(&doc, b"%PDF-1.4").unwrap();
         let claude = ClaudeCode {
             commande: script.to_string_lossy().into_owned(),
+            enregistrer_dans: Some(d.join("k7")),
         };
         let r = claude.analyser(&doc, &Contexte::default()).unwrap();
         assert_eq!(r.cours.as_deref(), Some("GEL-1001"));
         assert_eq!(r.echeances[0].titre, "TP 1");
+        // La réponse a été gardée en cassette, et se rejoue.
+        let rejeu = super::super::rejeu::Rejeu {
+            dossier: d.join("k7"),
+        };
+        assert_eq!(rejeu.analyser(&doc, &Contexte::default()).unwrap(), r);
 
         let absent = ClaudeCode {
             commande: d.join("pas-la").to_string_lossy().into_owned(),
+            enregistrer_dans: None,
         };
         let e = absent.analyser(&doc, &Contexte::default()).unwrap_err();
         assert!(e.contains("introuvable"), "{e}");
