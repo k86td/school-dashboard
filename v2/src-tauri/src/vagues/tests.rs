@@ -96,7 +96,7 @@ fn le_calcul_tient_debout_apres_n_importe_quels_gestes() {
         let (mut e, t) = depart();
         for _ in 0..6 {
             let d = t + r.sur(20) as i64;
-            let a = match r.sur(10) {
+            let a = match r.sur(9) {
                 0 | 1 => Action::Semaine {
                     d,
                     h: r.sur(24) as f64,
@@ -132,7 +132,6 @@ fn le_calcul_tient_debout_apres_n_importe_quels_gestes() {
                             v: None,
                         },
                         7 => Action::Enlever { d, k: b.k },
-                        8 => Action::Continuer { id: b.id, h: 0.5 },
                         _ => Action::Noter {
                             d: t,
                             id: b.id,
@@ -353,67 +352,64 @@ fn deplacer_enlever_et_heures_en_plus() {
 }
 
 #[test]
-fn continuer_ajoute_du_temps_aujourd_hui() {
-    let du_jour = |e: &Etat, t: i64, id: &str| -> f64 {
+fn plus_et_moins_reglent_les_heures_du_jour() {
+    let blocs = |e: &Etat, t: i64| -> BTreeMap<String, f64> {
         let l = repartir(&e.plan, t).journee(t);
-        l.iter().filter(|b| b.id == id).map(|b| b.h).sum()
+        l.into_iter().map(|b| (b.id, b.h)).collect()
     };
-    let (depart, t) = depart();
-    for i in &depart.plan.travaux {
-        let mut e = depart.clone();
-        let plus = Action::Continuer {
-            id: i.id.clone(),
-            h: 0.5,
-        };
-        if !i.actif(t) || i.fin() <= t {
-            assert!(e.appliquer(&plus, t).is_err());
-            continue;
+    for cas in maquette() {
+        let debut = cas.plan.jour.unwrap().0;
+        for t in debut..debut + 6 {
+            for sens in [[0.5; 4], [-0.5; 4], [0.5, -0.5, -0.5, 0.5]] {
+                let mut e = Etat {
+                    plan: cas.plan.clone(),
+                    max: 16.0,
+                };
+                for h in sens {
+                    let avant = heures(&e, t, t);
+                    let ou = format!("{} : {}, {h}", cas.nom, Jour(t));
+                    if e.appliquer(&Action::PlusOuMoins { h }, t).is_err() {
+                        // Tout ce qui reste est dû aujourd'hui ou demain.
+                        let i = |id: &String| e.plan.travail(id).unwrap().fin();
+                        assert!(h < 0.0 && blocs(&e, t).keys().all(|id| i(id) <= t + 1));
+                        break;
+                    }
+                    assert!((heures(&e, t, t) - avant - h).abs() < 0.01, "{ou}");
+                }
+            }
         }
-        let (jour, lui) = (heures(&e, t, t), du_jour(&e, t, &i.id));
-        faire(&mut e, t, plus.clone());
-        faire(&mut e, t, plus.clone());
-        assert!(proche(du_jour(&e, t, &i.id), lui + 1.0), "{}", i.id);
-        assert!(heures(&e, t, t) - jour > 0.7, "{}", i.id);
-        // Pris sur la suite, tant qu'il en reste.
-        let la = e.plan.travail(&i.id).unwrap();
-        let trop = (lui + 1.0 - i.reste()).max(0.0);
-        assert!((la.reste() - i.reste() - trop).abs() < 0.26, "{}", i.id);
     }
-    // Son bloc vient d'être noté fait : rien d'autre n'apparaît aujourd'hui.
+    let (depart, t) = depart();
+    let avant = blocs(&depart, t);
+    // « − » enlève le moins pressé et ne touche pas au reste.
     let mut e = depart.clone();
-    let b = premier_bloc(&e, t, t);
-    let mut fait = noter(t, &b.id, b.h);
-    if let Action::Noter { bloc, .. } = &mut fait {
-        *bloc = Some(b.k);
+    faire(&mut e, t, Action::PlusOuMoins { h: -0.5 });
+    let urgence = |id: &String| depart.plan.travail(id).unwrap().urgence(t);
+    let dernier = avant
+        .keys()
+        .min_by(|a, b| urgence(a).total_cmp(&urgence(b)))
+        .unwrap();
+    let mut reste = avant.clone();
+    assert_eq!(reste.remove(dernier), Some(0.5));
+    assert_eq!(blocs(&e, t), reste);
+    // « + » puis « − » revient au même.
+    let mut e = depart.clone();
+    faire(&mut e, t, Action::PlusOuMoins { h: 0.5 });
+    faire(&mut e, t, Action::PlusOuMoins { h: -0.5 });
+    assert_eq!(blocs(&e, t), avant);
+    // « − » puis « + » aussi, même deux fois.
+    let mut e = depart.clone();
+    for h in [-0.5, -0.5, 0.5, 0.5] {
+        faire(&mut e, t, Action::PlusOuMoins { h });
     }
-    faire(&mut e, t, fait);
-    let jour = heures(&e, t, t);
-    faire(&mut e, t, Action::Continuer { id: b.id, h: 1.0 });
-    assert!((heures(&e, t, t) - jour - 1.0).abs() < 0.01);
-    // Une journée réglée à la main grandit aussi.
-    let mut e = depart.clone();
-    faire(&mut e, t, Action::Journee { d: t, h: 2.0 });
-    let id = premier_bloc(&e, t, t).id;
-    let jour = heures(&e, t, t);
-    faire(&mut e, t, Action::Continuer { id, h: 0.5 });
-    assert!((heures(&e, t, t) - jour - 0.5).abs() < 0.01);
-    // Un travail fini : son estimation monte, et ce qui est fait reste fait.
+    assert_eq!(blocs(&e, t), avant);
+    // Ce qui est fait aujourd'hui reste fait.
     let mut e = depart;
-    let id = premier_bloc(&e, t, t).id;
-    for s in &mut e.plan.travail_mut(&id).unwrap().parties {
-        (s.p, s.main) = (100.0, true);
-    }
-    let total = e.plan.travail(&id).unwrap().total();
-    let facteur = e.plan.travail(&id).unwrap().effort.facteur();
-    for n in 1..=2 {
-        let h = 0.5;
-        faire(&mut e, t, Action::Continuer { id: id.clone(), h });
-        assert!(proche(du_jour(&e, t, &id), 0.5));
-        faire(&mut e, t, noter(t, &id, 0.5));
-        let i = e.plan.travail(&id).unwrap();
-        assert!(proche(i.total(), total + n as f64 * 0.5 / facteur));
-        assert!(i.fait() > 99.0, "{}", i.fait());
-    }
+    let b = premier_bloc(&e, t, t);
+    faire(&mut e, t, noter(t, &b.id, 1.0));
+    let faits = e.plan.faits.clone();
+    faire(&mut e, t, Action::PlusOuMoins { h: -0.5 });
+    assert_eq!(e.plan.faits, faits);
 }
 
 fn noter(d: i64, id: &str, h: f64) -> Action {

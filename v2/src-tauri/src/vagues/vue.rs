@@ -34,9 +34,6 @@ pub struct Vue {
     /// Semaines tirées à la main.
     pub tirees: Vec<usize>,
     pub journees: Vec<VueJournee>,
-    /// « Si j'ai le temps » : les prochains blocs de travaux qui ne sont pas
-    /// prévus aujourd'hui, par jour et clé.
-    pub si_temps: Vec<(i64, String)>,
     /// Le travail qui ne rentre plus avant son échéance, le pire d'abord.
     pub manque: Option<(String, f64)>,
     /// La semaine qui dépasse le plus le maximum : (numéro, heures de trop).
@@ -251,7 +248,7 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
             retire: i.retire,
             absent: i.absent,
             dans_l_app: i.evenement.is_empty(),
-            urgence: crate::priorities::urgence(i.poids, i.sorte, i.reste(), i.date.0 - t),
+            urgence: i.urgence(t),
             parties: i
                 .parties
                 .iter()
@@ -299,7 +296,6 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
             .filter(|d| d.0 >= c.debut)
             .map(|d| c.semaine_de(d.0))
             .collect(),
-        si_temps: si_temps(&journees, t),
         journees,
         manque,
         depasse,
@@ -321,26 +317,6 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
         aide_claude: plan.aide_claude,
         vu: plan.vu,
     }
-}
-
-/// Travaux montrés dans « Si j'ai le temps ».
-const AVANCE_MAX: usize = 3;
-
-fn si_temps(journees: &[VueJournee], t: i64) -> Vec<(i64, String)> {
-    let mut deja: Vec<&str> = Vec::new();
-    let mut l = Vec::new();
-    for j in journees.iter().filter(|j| j.d >= t) {
-        for b in &j.blocs {
-            if deja.contains(&b.id.as_str()) {
-                continue;
-            }
-            deja.push(&b.id);
-            if j.d > t && l.len() < AVANCE_MAX {
-                l.push((j.d, b.k.clone()));
-            }
-        }
-    }
-    l
 }
 
 /// Toutes les journées de la session, passées et à venir.
@@ -469,8 +445,7 @@ fn noms_courts(sigles: &[String]) -> Vec<String> {
 /// Le nom d'une partie dans une phrase : « Voir ch. 1, puis voir ch. 2 ». Un
 /// nom qui ne commence pas par un mot de l'app reste tel quel.
 fn en_suite(nom: &str) -> String {
-    const MOTS: [&str; 7] = [
-        "Continuer",
+    const MOTS: [&str; 6] = [
         "Voir ",
         "Exercices",
         "Réviser ",

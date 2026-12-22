@@ -466,14 +466,6 @@ pub(crate) mod tests {
         let u = |id| a.travail(id).urgence;
         assert!(u("GEL-1001/tp3") > u("MAT-1900/partiel2"));
         assert!(u("MAT-1900/partiel2") > u("GEL-1001/final"));
-        // « Si j'ai le temps » : ce qui vient ensuite, pas ce qui est déjà là.
-        for (d, k) in &a.vue.si_temps {
-            assert!(*d > a.vue.aujourdhui);
-            let j = a.vue.journees.iter().find(|j| j.d == *d).unwrap();
-            let b = j.blocs.iter().find(|b| b.k == *k).unwrap();
-            assert!(blocs.iter().all(|x| x.0 != b.id));
-        }
-        assert!(!a.vue.si_temps.is_empty());
         // La progression d'un examen vient de LearnHarness.
         assert!(a.travail("MAT-1900/partiel2").parties[0].suit);
         assert_eq!(a.travail("MAT-1900/partiel2").parties[0].partie.p, 40.0);

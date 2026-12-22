@@ -74,6 +74,10 @@ pub enum Action {
     JourneeAuto {
         d: i64,
     },
+    /// Le + et le − d'« Aujourd'hui » : des heures de plus ou de moins.
+    PlusOuMoins {
+        h: f64,
+    },
     /// Régler un bloc : son temps, ou le % visé.
     Bloc {
         d: i64,
@@ -110,11 +114,6 @@ pub enum Action {
     },
     ArreterChaqueJour {
         serie: String,
-    },
-    /// « Continuer » : du temps de plus aujourd'hui pour un travail, même fini.
-    Continuer {
-        id: String,
-        h: f64,
     },
     /// Noter une séance. `bloc` : elle prend la place de ce bloc du jour ;
     /// `manque` : elle répond à ce « prévu, pas noté ». Sans `parties`, l'app
@@ -285,6 +284,50 @@ impl Etat {
         Ok(())
     }
 
+    /// Enlève des heures à aujourd'hui, le moins pressé en premier. Ce qui est
+    /// dû aujourd'hui ou demain reste : il n'y a plus de jour où le reporter.
+    fn alleger(&mut self, t: i64, h: f64) -> Result<(), String> {
+        let mut reste = quart(heures(h, JOURNEE_MAX)?);
+        let c = repartir(&self.plan, t);
+        let actuel = c.heures_du_jour(t, &c.ranger(c.semaine_de(t)));
+        let urgence = |b: &Prevu| self.plan.travail(&b.id).map_or(0.0, |i| i.urgence(t));
+        let mut blocs = c.journee(t);
+        blocs.sort_by(|a, b| urgence(a).total_cmp(&urgence(b)));
+        let attend = |b: &Prevu| self.plan.travail(&b.id).is_some_and(|i| i.fin() > t + 1);
+        let attendent: Vec<bool> = blocs.iter().map(attend).collect();
+        if !attendent.contains(&true) {
+            return Err("Ce qui reste ne peut pas attendre à demain.".into());
+        }
+        // Ce qui reste aujourd'hui est fixé, et la journée aussi.
+        self.agir(&Action::Journee { d: t, h: actuel }, t)?;
+        for (src, attend) in blocs.iter().zip(attendent) {
+            let garde = if attend {
+                quart(src.h - reste).max(0.0)
+            } else {
+                src.h
+            };
+            let b = mon_bloc(&mut self.plan, t, src);
+            (b.h, b.mode, b.vise) = (garde, Mode::Heures, 0.0);
+            reste -= src.h - garde;
+        }
+        // Le dernier jour d'une semaine, un autre travail peut vouloir la
+        // place libérée : il attend aussi.
+        for _ in 0..self.plan.travaux.len() {
+            let intrus: Vec<Prevu> = repartir(&self.plan, t)
+                .journee(t)
+                .into_iter()
+                .filter(|b| !b.moi)
+                .collect();
+            if intrus.is_empty() {
+                break;
+            }
+            for src in &intrus {
+                mon_bloc(&mut self.plan, t, src).h = 0.0;
+            }
+        }
+        Ok(())
+    }
+
     fn agir(&mut self, action: &Action, t: i64) -> Result<(), String> {
         let futur = |d: i64| {
             if d < t {
@@ -346,6 +389,26 @@ impl Etat {
                     },
                 );
                 p.vu = true;
+            }
+            Action::PlusOuMoins { h } => {
+                let du_jour = |p: &Plan| {
+                    let c = repartir(p, t);
+                    c.heures_du_jour(t, &c.ranger(c.semaine_de(t)))
+                };
+                let actuel = du_jour(p);
+                let ajoute = p.cibles.get(&Jour(t)).is_some_and(|c| c.h - c.b > 0.01);
+                if *h > 0.0 {
+                    remettre(p, t, *h);
+                } else if !ajoute {
+                    return self.alleger(t, -h);
+                }
+                // Enlever ce qui avait été ajouté défait l'ajout.
+                let h = (actuel + h).max(0.0);
+                self.agir(&Action::Journee { d: t, h }, t)?;
+                let ecart = du_jour(&self.plan) - h;
+                if ecart >= 0.25 {
+                    return self.alleger(t, ecart);
+                }
             }
             Action::JourneeAuto { d } => {
                 p.cibles.remove(&Jour(*d));
@@ -466,9 +529,6 @@ impl Etat {
                     l.push(pose);
                 }
                 p.vu = true;
-            }
-            Action::Continuer { id, h } => {
-                continuer(p, t, id, heures(*h, JOURNEE_MAX)?.max(0.25))?;
             }
             Action::ArreterChaqueJour { serie } => {
                 for l in p.blocs.values_mut() {
@@ -805,76 +865,25 @@ fn bloc(c: &Calcul, d: i64, k: &str) -> Result<Prevu, String> {
         .ok_or_else(|| BLOC_INCONNU.to_string())
 }
 
-/// Du temps de plus aujourd'hui pour un travail : son bloc du jour grandit, ou
-/// des heures en plus s'ajoutent s'il n'en a pas. Les jours suivants baissent
-/// d'autant ; s'il n'y reste pas assez de travail, c'est l'estimation qui monte.
-fn continuer(p: &mut Plan, t: i64, id: &str, h: f64) -> Result<(), String> {
-    let i = p.travail(id).ok_or(INCONNU)?;
-    if !i.actif(t) || i.fin() <= t {
-        return Err(format!("{} : trop tard aujourd'hui.", i.titre));
-    }
-    let du_jour: Vec<Prevu> = repartir(p, t)
-        .journee(t)
-        .into_iter()
-        .filter(|b| b.id == id)
-        .collect();
-    let plus_tard: f64 = p
-        .blocs
-        .range(Jour(t + 1)..)
-        .flat_map(|(_, l)| l)
-        .filter(|b| b.id.as_deref() == Some(id))
-        .map(|b| b.h)
-        .sum();
-    let voulu = du_jour.iter().map(|b| b.h).sum::<f64>() + h + plus_tard;
-    let manque = voulu - i.reste();
-    if manque > 0.01 {
-        allonger(p, id, (manque * 4.0).ceil() / 4.0)?;
-    }
-    match du_jour.iter().find(|b| !b.ferme).or(du_jour.first()) {
-        Some(src) => {
-            let b = mon_bloc(p, t, src);
-            b.h = src.h + h;
-            b.mode = Mode::Heures;
-            b.vise = 0.0;
-        }
-        None => p.blocs.entry(Jour(t)).or_default().push(Bloc {
-            k: format!("f{t}|{}", cle_neuve()),
-            id: Some(id.to_string()),
-            ferme: true,
-            h,
-            ..Bloc::default()
-        }),
-    }
-    p.vu = true;
-    Ok(())
-}
-
-/// Ajoute `h` heures à faire à un travail, dans sa partie « Continuer ».
-fn allonger(p: &mut Plan, id: &str, h: f64) -> Result<(), String> {
-    const NOM: &str = "Continuer";
-    let Plan { travaux, faits, .. } = p;
-    let i = travaux.iter_mut().find(|i| i.id == id).ok_or(INCONNU)?;
-    let h = h / i.effort.facteur();
-    i.touche = true;
-    let Some(s) = i.parties.iter_mut().find(|s| s.nom == NOM) else {
-        let lh = i.examen();
-        i.parties.push(Partie::new(NOM, h, lh));
-        return Ok(());
+/// Rend aux blocs d'aujourd'hui ce que « − » leur avait pris, le plus pressé
+/// d'abord, jusqu'à `h` heures.
+fn remettre(p: &mut Plan, t: i64, h: f64) {
+    let Plan { travaux, blocs, .. } = p;
+    let Some(l) = blocs.get_mut(&Jour(t)) else {
+        return;
     };
-    // Ce qui est déjà fait garde ses heures, donc un plus petit %.
-    let garde = s.h / (s.h + h);
-    s.h += h;
-    s.p *= garde;
-    for a in faits
-        .values_mut()
-        .flatten()
-        .filter(|f| f.id == id)
-        .flat_map(|f| &mut f.avances)
-        .filter(|a| a.partie == NOM)
-    {
-        a.v *= garde;
+    let urgence = |b: &Bloc| {
+        let i = travaux.iter().find(|i| Some(&i.id) == b.id.as_ref());
+        i.map_or(0.0, |i| i.urgence(t))
+    };
+    let mut reduits: Vec<&mut Bloc> = l.iter_mut().filter(|b| b.h < b.b).collect();
+    reduits.sort_by(|a, b| urgence(b).total_cmp(&urgence(a)));
+    let mut reste = h;
+    for b in reduits {
+        let plus = quart(reste.min(b.b - b.h));
+        b.h += plus;
+        reste -= plus;
     }
-    Ok(())
 }
 
 fn cle_de_bloc(d: i64, id: &str) -> String {

@@ -213,6 +213,11 @@ impl Travail {
         self.date.0 >= t && !self.retire && !self.absent
     }
 
+    /// Ce qui passe en premier dans une journée.
+    pub fn urgence(&self, t: i64) -> f64 {
+        crate::priorities::urgence(self.poids, self.sorte, self.reste(), self.date.0 - t)
+    }
+
     /// Encore à venir, même retiré du plan.
     pub fn actif_ou_retire(&self, t: i64) -> bool {
         self.date.0 >= t && !self.absent

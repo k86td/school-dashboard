@@ -68,26 +68,6 @@ export const coursLus = (cours) =>
 
 const CROCHET = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></svg>';
 
-const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>';
-
-// Le travail dont « Continuer » est ouvert.
-let ouvert = null;
-
-// « Continuer » : du temps de plus aujourd'hui pour ce travail.
-const choixContinuer = (id) =>
-  ouvert === id
-    ? `<div class="cont" role="group" aria-label="Continuer"><button type="button" class="chip" data-plus="0.5">30 min de plus</button><button type="button" class="chip" data-plus="1">1 h de plus</button></div>`
-    : "";
-
-const continuer = (id, h) => {
-  ouvert = null;
-  agir({ type: "continuer", id, h }, (avant, apres) => {
-    const [a, b] = [travail(id, avant).total, travail(id, apres).total];
-    const estime = b - a > 0.1 ? ` Son estimation passe à ${fmt(b)}.` : "";
-    return `${maj(nom(travail(id)))} : ${fmt(h)} de plus aujourd'hui.${estime}`;
-  });
-};
-
 const allerA = (d) => {
   ui.jour = d;
   montrerPage("session");
@@ -121,14 +101,22 @@ function aFaire(t) {
   ];
 }
 
-// Ce qui est fait aujourd'hui et qui n'est plus prévu : on peut continuer.
-function dejaFait(t) {
-  const j = journeeDe(t);
-  const heures = new Map();
-  for (const f of j.faits.filter((f) => !f.rappel)) heures.set(f.id, (heures.get(f.id) ?? 0) + f.h);
-  return [...heures]
-    .filter(([id]) => !j.blocs.some((b) => b.id === id))
-    .map(([id, h]) => ({ i: travail(id), h }));
+// Le + et le − : l'app choisit ce qui s'ajoute, ou ce qui peut attendre.
+async function changerLaJournee(h) {
+  const parTravail = (v) => {
+    const heures = new Map();
+    for (const b of journeeDe(v.aujourdhui, v).blocs) heures.set(b.id, (heures.get(b.id) ?? 0) + b.h);
+    return heures;
+  };
+  const bouton = h > 0 ? "plus" : "moins";
+  await agir({ type: "plus_ou_moins", h }, (avant, apres) => {
+    const [a, b] = [parTravail(avant), parTravail(apres)];
+    const bouge = [...new Set([...a.keys(), ...b.keys()])]
+      .filter((id) => ((b.get(id) ?? 0) - (a.get(id) ?? 0)) * h > 0)
+      .map((id) => nom(travail(id)));
+    return `${fmt(Math.abs(h))} de ${bouton} aujourd'hui : ${bouge.join(", ")}.`;
+  });
+  $(`#page-aujourdhui [data-a=${bouton}]`)?.focus({ focusVisible: false, preventScroll: true });
 }
 
 export function aujourdhui() {
@@ -141,15 +129,8 @@ export function aujourdhui() {
     .filter((i) => i.actif && i !== un?.i)
     .sort((a, b) => a.d - b.d)
     .slice(0, PROCHAINS);
-  // Tout est fait : de quoi s'avancer, si le cœur y est.
-  const [avance] = un ? [] : vue.si_temps;
-  const plus = avance && journeeDe(avance[0]).blocs.find((b) => b.k === avance[1]);
-
-  const faits = dejaFait(t);
-  // Pas pour une révision courte, ni le jour d'un examen.
-  const peut = ({ i, bloc }) => bloc && i.actif && t < trop_tard(i);
-  const bouton = (i, classe, texte) =>
-    `<button type="button" class="${classe}" data-cont="${esc(i.id)}" aria-expanded="${ouvert === i.id}" aria-label="Continuer ${esc(nom(i))}" title="Ajouter du temps">${texte}</button>`;
+  // « − » garde ce qui est dû aujourd'hui ou demain.
+  const attend = journeeDe(t).blocs.some((b) => trop_tard(travail(b.id)) > t + 1);
 
   const etat = un
     ? `${fmt(reste)} à faire${fait ? `, ${fmt(fait)} de fait` : ""}`
@@ -158,7 +139,8 @@ export function aujourdhui() {
       : "Rien de prévu aujourd'hui.";
   const el = $("#page-aujourdhui");
   el.innerHTML = `
-    <div class="auj-tete"><h2>${maj(jourLong(t))}</h2><p>${etat}</p>
+    <div class="auj-tete"><h2>${maj(jourLong(t))}</h2><div class="auj-h"><p>${etat}</p>
+        <button type="button" class="ico" data-a="moins" aria-label="30 minutes de moins aujourd'hui" title="30 min de moins"${attend ? "" : " disabled"}>−</button><button type="button" class="ico" data-a="plus" aria-label="30 minutes de plus aujourd'hui" title="30 min de plus">+</button></div>
       ${hier.length ? `<button type="button" class="txt lien" data-a="hier">Hier, il reste ${fmt(somme(hier.map((m) => m.h)))} à noter</button>` : ""}</div>
     ${
       un
@@ -166,30 +148,16 @@ export function aujourdhui() {
       <p class="nom">${pastille(un.i)}<span>${esc(un.titre)}</span><span class="sp"></span><span>${fmt(un.h)}</span></p>
       <p>${esc(un.quoi)}</p>
       ${un.echeance ? `<p class="s">${un.echeance}</p>` : ""}
-      <div class="act"><button type="button" class="fill" data-fait="0">C'est fait</button>${un.bloc ? '<button type="button" class="ton" data-a="cr">Compte rendu</button>' : ""}${peut(un) ? bouton(un.i, "txt", "Continuer") : ""}</div>
-      ${peut(un) ? choixContinuer(un.i.id) : ""}
+      <div class="act"><button type="button" class="fill" data-fait="0">C'est fait</button>${un.bloc ? '<button type="button" class="ton" data-a="cr">Compte rendu</button>' : ""}</div>
     </section>`
         : ""
     }
     <div class="lignes">${autres
       .map(
         (x, n) =>
-          `<div>${pastille(x.i)}<p>${esc(x.titre)}<span class="s">${esc(x.quoi)}</span></p><span class="s">${fmt(x.h)}</span>${peut(x) ? bouton(x.i, "ico rond", PLUS) : ""}<button type="button" class="ico rond" data-fait="${n + 1}" aria-label="${esc(x.titre)} : c'est fait" title="C'est fait">${CROCHET}</button>${peut(x) ? choixContinuer(x.i.id) : ""}</div>`,
-      )
-      .join("")}${faits
-      .map(
-        ({ i, h }) =>
-          `<div class="fini">${pastille(i)}<p>${esc(nom(i))}<span class="s">${h ? `${fmt(h)} de fait` : "Fait"}</span></p>${peut({ i, bloc: true }) ? bouton(i, "txt", "Continuer") + choixContinuer(i.id) : ""}</div>`,
+          `<div>${pastille(x.i)}<p>${esc(x.titre)}<span class="s">${esc(x.quoi)}</span></p><span class="s">${fmt(x.h)}</span><button type="button" class="ico rond" data-fait="${n + 1}" aria-label="${esc(x.titre)} : c'est fait" title="C'est fait">${CROCHET}</button></div>`,
       )
       .join("")}</div>
-    ${
-      plus
-        ? `<section class="card ok auj-un"><p class="s">Si tu as encore du temps</p>
-      <p class="nom">${pastille(travail(plus.id))}<span>${esc(nom(travail(plus.id)))}</span><span class="sp"></span><span>${fmt(plus.h)}</span></p>
-      <p>${esc(plus.quoi.join(", puis "))}</p>
-      <div class="act"><button type="button" class="ton" data-a="avance">Faire aujourd'hui</button></div></section>`
-        : ""
-    }
     <section class="auj-suite"><h3>À venir</h3>
       <div class="lignes">${venir.map((i) => `<div>${pastille(i)}<p>${esc(nom(i))}</p><span class="s">${quand(i.d)}</span></div>`).join("") || "<div><p>Rien à venir.</p></div>"}</div>
       <button type="button" class="txt" data-a="session">Voir la session</button>
@@ -197,23 +165,10 @@ export function aujourdhui() {
 
   const taches = [un, ...autres];
   for (const b of $$("[data-fait]", el)) b.addEventListener("click", () => taches[+b.dataset.fait].fait());
-  for (const b of $$("[data-cont]", el)) {
-    b.addEventListener("click", () => {
-      const { cont } = b.dataset;
-      ouvert = ouvert === cont ? null : cont;
-      aujourdhui();
-      $(`[data-cont="${CSS.escape(cont)}"]`).focus({ focusVisible: false, preventScroll: true });
-    });
-  }
-  for (const b of $$("[data-plus]", el)) b.addEventListener("click", () => continuer(ouvert, +b.dataset.plus));
   const clic = (a, f) => el.querySelector(`[data-a=${a}]`)?.addEventListener("click", f);
   clic("cr", () => noterUneSeance(t, { bloc: un.bloc }));
+  clic("plus", () => changerLaJournee(0.5));
+  clic("moins", () => changerLaJournee(-0.5));
   clic("hier", () => allerA(t - 1));
   clic("session", () => allerA(t));
-  clic("avance", () =>
-    agir(
-      { type: "deplacer", d: avance[0], k: plus.k, vers: t },
-      `${maj(nom(travail(plus.id)))} : ajouté à aujourd'hui.`,
-    ),
-  );
 }
