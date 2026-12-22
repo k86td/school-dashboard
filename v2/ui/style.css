@@ -1,5 +1,7 @@
-/* Material Design 3 : rôles de couleur tirés de la graine #4C7A4E (vert),
-   schéma « tonal spot » de material-color-utilities. Thème clair par défaut,
+/* Material Design 3 (m3.material.io, version Expressive de 2026) : rôles de
+   couleur tirés de la graine #4C7A4E (vert), schéma « tonal spot » de
+   material-color-utilities ; échelle typographique, formes et mesures des
+   composants selon les jetons officiels (md.comp.*). Thème clair par défaut,
    sombre selon le système, ou forcé dans Réglages (data-theme). */
 :root {
   --md-primary: #38693c;
@@ -87,6 +89,8 @@
 
 /* Typographie MD3 (Roboto si présent, sinon la police du système). */
 :root {
+  /* Élévation niveau 1 (cartes élevées). */
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 30%), 0 1px 3px 1px rgb(0 0 0 / 15%);
   --police: "Roboto", "Noto Sans", system-ui, sans-serif;
   --forme-s: 8px;
   --forme-m: 12px;
@@ -141,7 +145,7 @@ p {
 main {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 0 16px 104px;
+  padding: 0 16px 88px;
 }
 .barre-nav {
   position: fixed;
@@ -149,7 +153,8 @@ main {
   z-index: 2;
   display: flex;
   justify-content: center;
-  height: 80px;
+  /* Barre de navigation flexible : 64 dp, indicateur 56 × 32. */
+  height: 64px;
   background: var(--md-surface-container);
 }
 .barre-nav button {
@@ -169,7 +174,7 @@ main {
 .barre-nav .indicateur {
   display: grid;
   place-items: center;
-  width: 64px;
+  width: 56px;
   height: 32px;
   border-radius: 16px;
   transition: background 0.2s;
@@ -178,7 +183,7 @@ main {
   background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
 }
 .barre-nav button[aria-current="page"] {
-  color: var(--md-on-surface);
+  color: var(--md-secondary);
 }
 .barre-nav button[aria-current="page"] .indicateur {
   background: var(--md-secondary-container);
@@ -320,40 +325,65 @@ button:disabled {
   display: none;
 }
 
-/* Champs (outlined text field, étiquette au-dessus). */
+/* Champs : outlined text field Expressive. Étiquette dans le champ, en haut
+   (body small), texte en body large, coins de 12 dp, contour outline-variant,
+   contour primary de 2 dp au focus. 8 + 16 + 24 + 8 = 56 dp de haut. */
 .champ {
   display: block;
   margin: 0 0 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  cursor: text;
+}
+.champ:focus-within {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -1px;
 }
 .etiquette-champ {
   display: block;
-  margin: 0 0 4px;
   font-size: 12px;
   line-height: 16px;
+  letter-spacing: 0.4px;
   color: var(--md-on-surface-variant);
 }
-input[type="text"],
-input[type="number"],
-select {
+.champ input,
+.champ select {
   display: block;
   width: 100%;
-  height: 48px;
-  padding: 0 16px;
-  border: 1px solid var(--md-outline);
-  border-radius: 4px;
-  background: transparent;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
   color: var(--md-on-surface);
   font: 400 16px/24px var(--police);
+  letter-spacing: 0.5px;
+  caret-color: var(--md-primary);
+}
+.champ input:focus,
+.champ select:focus {
+  outline: none;
+}
+.champ input::placeholder {
+  color: var(--md-on-surface-variant);
 }
 select option {
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
 }
-input:focus,
-select:focus {
-  outline: none;
-  border: 2px solid var(--md-primary);
-  padding: 0 15px;
+/* Champ seul (sigle d'un dossier) : mêmes mesures, sans étiquette. */
+#a-nommer input {
+  display: block;
+  height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--md-on-tertiary-container);
+  border-radius: 12px;
+  background: transparent;
+  font: 400 16px/24px var(--police);
+}
+#a-nommer input:focus {
+  outline: 2px solid var(--md-on-tertiary-container);
+  outline-offset: -1px;
 }
 .rangee {
   display: flex;
@@ -412,9 +442,9 @@ select:focus {
   flex: 1 1 100%;
 }
 #a-nommer input {
+  width: 100%;
   max-width: 12rem;
   margin-top: 8px;
-  border-color: var(--md-on-tertiary-container);
   color: var(--md-on-tertiary-container);
 }
 #a-nommer p {
@@ -483,6 +513,7 @@ select:focus {
   padding: 16px;
   border-radius: var(--forme-m);
   background: var(--md-surface-container-low);
+  box-shadow: var(--elevation-1);
 }
 ol.lignes > li {
   counter-increment: rang;
@@ -517,6 +548,7 @@ ul.lignes li > * {
 .lignes.discretes li {
   background: transparent;
   border: 1px solid var(--md-outline-variant);
+  box-shadow: none;
 }
 .lignes.discretes > li::before {
   background: var(--md-surface-container-high);
@@ -598,6 +630,7 @@ ul.lignes li > * {
   padding: 16px 16px 8px;
   border-radius: var(--forme-m);
   background: var(--md-surface-container-low);
+  box-shadow: var(--elevation-1);
 }
 .doc .entete {
   display: flex;
@@ -813,10 +846,10 @@ ul.lignes li > * {
 select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 40px;
+  padding-right: 24px !important;
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
     linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: calc(100% - 21px) 22px, calc(100% - 16px) 22px;
+  background-position: calc(100% - 5px) 10px, 100% 10px;
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
@@ -844,4 +877,9 @@ select {
 }
 .zone-depot.compacte .rangee {
   margin-top: 0;
+}
+.champ input[type="number"]::-webkit-inner-spin-button,
+.champ input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
