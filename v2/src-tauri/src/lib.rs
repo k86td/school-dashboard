@@ -1,12 +1,14 @@
 //! Dashboard d'étude V2.
 //!
-//! Un seul écran, « Aujourd'hui ». Le code est rangé par source de données,
+//! Quatre pages : Aujourd'hui, Session, Organiser, Réglages. Le code est rangé par source de données,
 //! chacune derrière une petite couche, pour que le reste n'en dépende pas :
 //!
 //! - [`learnharness`] : progression lue dans LearnHarness (lecture seule).
 //! - [`calendar`] : échéances et séances de l'agenda Google « SchoolDashboard ».
 //! - [`google`] : la connexion à Google (jeton dans le trousseau du système).
-//! - [`priorities`] : le calcul des priorités (score et règle d'examen).
+//! - [`vagues`] : la page « Session » : les vagues d'effort, la semaine jour
+//!   par jour, le plan automatique et ce que Tristan règle à la main.
+//! - [`priorities`] : l'ordre de la liste du jour.
 //! - [`organiser`] : la page « Organiser » (plans de cours analysés par
 //!   Claude Code en arrière-plan).
 //! - [`settings`] : le fichier de réglages local.
@@ -19,6 +21,7 @@ pub mod organiser;
 pub mod priorities;
 pub mod settings;
 pub mod today;
+pub mod vagues;
 
 /// Point d'entrée commun au bureau et, plus tard, au mobile.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -37,7 +40,6 @@ pub fn run() {
             google::connecter_google,
             google::deconnecter_google,
             calendar::echeances_schooldashboard,
-            priorities::priorites,
             organiser::organiser,
             organiser::deposer_document,
             organiser::relancer_analyse,
@@ -48,7 +50,11 @@ pub fn run() {
             organiser::modifier_echeance,
             organiser::supprimer_echeance,
             organiser::ignorer_echeance,
-            organiser::garder_chapitres
+            organiser::garder_chapitres,
+            vagues::session,
+            vagues::essayer_action,
+            vagues::agir,
+            vagues::annuler_action
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");

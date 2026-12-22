@@ -1,23 +1,23 @@
-//! La liste « Aujourd'hui » : le seul écran de l'app.
+//! L'écran « Aujourd'hui » : les blocs que la page « Session » donne à cette
+//! journée, le plus urgent d'abord.
 //!
 //! [`assembler`] fait tout le travail sans rien lire, pour se tester à la
-//! main : il reçoit les échéances (ou pourquoi elles manquent), la
-//! progression LearnHarness (ou pourquoi elle manque) et les réglages, puis
-//! rend la liste triée et, au besoin, un avis simple par source qui manque.
-//! La commande [`today`] lit les sources et appelle [`assembler`].
-//!
-//! Le temps disponible est pour l'instant les heures d'école par jour
-//! (réglage par semaine ÷ 7). Le vrai temps libre tiré de l'agenda viendra
-//! plus tard.
+//! main : il reçoit ce qui a été lu ([`Sources`]) et le plan, met le plan à
+//! jour, puis rend la liste et, au besoin, un avis simple par source qui
+//! manque. La commande [`today`] lit les sources et appelle [`assembler`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
 use crate::calendar::{Echeance, Genre, Sorte};
-use crate::learnharness::{par_cours, DossierANommer, Lecture, Progression};
-use crate::priorities::{self, Entrees, Priorite};
+use crate::learnharness::{par_cours, Cours, DossierANommer, Lecture, Progression};
+use crate::organiser::claude::Chapitre;
+use crate::priorities;
 use crate::settings::Reglages;
+use crate::vagues::actions::Etat;
+use crate::vagues::suivi::{synchroniser, Lectures};
+use crate::vagues::vue::{self, Vue, VueTravail};
 
 /// Une ligne de la liste (cours · échéance · quoi faire, temps estimé…).
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -30,10 +30,17 @@ pub struct Ligne {
     pub sorte: Option<Sorte>,
     pub quoi: String,
     pub minutes: u32,
-    /// Jours d'ici l'échéance (« J-6 »).
+    /// Jours d'ici l'échéance.
     pub jours_restants: u32,
     /// « 7/12 vus », pour un examen.
     pub progression: Option<Progression>,
+    /// % du travail déjà fait.
+    pub fait: u32,
+    /// Le jour et la clé du bloc dans le plan, pour « C'est fait ».
+    pub jour: i64,
+    pub bloc: String,
+    /// Une révision courte, pas un bloc de travail.
+    pub rappel: bool,
 }
 
 /// Ce que l'écran peut proposer de faire à côté d'un avis.
@@ -54,7 +61,9 @@ pub struct Avis {
 /// Ce que l'écran « Aujourd'hui » affiche.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Aujourdhui {
-    pub minutes_dispo: u32,
+    /// Temps prévu qui reste aujourd'hui, et temps déjà noté.
+    pub minutes_prevues: u32,
+    pub minutes_faites: u32,
     pub lignes: Vec<Ligne>,
     pub si_jai_le_temps: Vec<Ligne>,
     /// Une source qui manque, la plus bloquante d'abord.
@@ -183,32 +192,27 @@ pub enum Echeances {
     Lues(Vec<Echeance>),
 }
 
-/// Minutes disponibles aujourd'hui : les heures d'école par jour, arrondies
-/// aux 5 minutes du dessus.
-pub fn minutes_dispo(reglages: &Reglages) -> u32 {
-    let minutes = (priorities::heures_par_jour(reglages) * 60.0).round() as u32;
-    minutes.div_ceil(5) * 5
+/// Ce qui a été lu, ou pourquoi ça manque.
+pub struct Sources {
+    pub reglages: Reglages,
+    pub echeances: Echeances,
+    pub learnharness: Result<Lecture, String>,
+    /// Échéances gardées dans l'app (Google pas connecté).
+    pub locales: Vec<Echeance>,
+    /// Chapitres de chaque cours (page « Organiser »).
+    pub chapitres: BTreeMap<String, Vec<Chapitre>>,
 }
 
-/// Construit l'écran à partir de ce qui a été lu.
-pub fn assembler(
-    aujourdhui: &str,
-    reglages: &Reglages,
-    echeances: Echeances,
-    learnharness: Result<Lecture, String>,
-) -> Aujourdhui {
-    assembler_avec(aujourdhui, reglages, echeances, learnharness, Vec::new())
-}
-
-/// Comme [`assembler`], avec les échéances confirmées dans « Organiser » et
-/// gardées dans l'app (Google pas connecté). Elles comptent comme les autres.
-pub fn assembler_avec(
-    aujourdhui: &str,
-    reglages: &Reglages,
-    echeances: Echeances,
-    learnharness: Result<Lecture, String>,
-    locales: Vec<Echeance>,
-) -> Aujourdhui {
+/// Met le plan à jour avec ce qui a été lu et construit l'écran.
+pub fn assembler(aujourdhui: &str, sources: Sources, etat: &mut Etat) -> Aujourdhui {
+    let Sources {
+        reglages,
+        echeances,
+        learnharness,
+        locales,
+        chapitres,
+    } = sources;
+    let agenda_lu = matches!(echeances, Echeances::Lues(_));
     let mut avis = Vec::new();
     let liste = match echeances {
         Echeances::PasConfigure => {
@@ -234,25 +238,16 @@ pub fn assembler_avec(
         }
         Echeances::Lues(liste) => Some(liste),
     };
-    let liste = match liste {
-        Some(mut l) => {
-            for e in locales {
-                if !l.iter().any(|x| x.id == e.id) {
-                    l.push(e);
-                }
-            }
-            crate::calendar::trier(&mut l);
-            Some(l)
+    let avait_une_liste = liste.is_some() || !locales.is_empty();
+    let mut liste = liste.unwrap_or_default();
+    for e in locales {
+        if !liste.iter().any(|x| x.id == e.id) {
+            liste.push(e);
         }
-        None if !locales.is_empty() => {
-            let mut l = locales;
-            crate::calendar::trier(&mut l);
-            Some(l)
-        }
-        None => None,
-    };
+    }
     let mut a_nommer = Vec::new();
     let mut noms_cours = HashMap::new();
+    let learnharness_lu = learnharness.is_ok();
     let cours = match learnharness {
         Ok(l) if l.sessions.is_empty() => {
             avis.push(Avis {
@@ -312,30 +307,32 @@ pub fn assembler_avec(
             sessions: c.sessions.len(),
         })
         .collect();
-    let dispo = minutes_dispo(reglages);
-    let Some(echeances) = liste else {
-        return Aujourdhui {
-            minutes_dispo: dispo,
-            lignes: Vec::new(),
-            si_jai_le_temps: Vec::new(),
-            avis,
-            vide: Some("Pour commencer, dépose un plan de cours dans Organiser.".into()),
-            a_relier: Vec::new(),
-            cours: apercu,
-            a_venir: Vec::new(),
-            echeances: Vec::new(),
-        };
-    };
-    let classees = priorities::calculer(&Entrees {
-        aujourdhui,
-        echeances: &echeances,
-        cours: &cours,
-        heures_par_jour: priorities::heures_par_jour(reglages),
-        ecarts: &HashMap::new(),
-    });
-    let mut ecran = repartir(&classees, dispo);
-    ecran.a_venir = a_venir(aujourdhui, &echeances);
-    ecran.echeances = echeances
+    let t = priorities::jour(aujourdhui).unwrap_or_default();
+    synchroniser(
+        &mut etat.plan,
+        &Lectures {
+            echeances: &liste,
+            agenda_lu,
+            cours: learnharness_lu.then_some(&cours),
+            chapitres: &chapitres,
+        },
+        t,
+    );
+    // Hors ligne : les échéances de SchoolDashboard gardées dans le plan.
+    if !agenda_lu {
+        liste.extend(
+            etat.plan
+                .travaux
+                .iter()
+                .filter(|i| i.actif_ou_retire(t) && !i.evenement.is_empty())
+                .map(|i| i.en_echeance()),
+        );
+    }
+    crate::calendar::trier(&mut liste);
+
+    let mut ecran = du_jour(&vue::vue(etat, t), &cours);
+    ecran.a_venir = a_venir(aujourdhui, &liste);
+    ecran.echeances = liste
         .iter()
         .filter(|e| e.date.as_str() >= aujourdhui)
         .cloned()
@@ -344,80 +341,99 @@ pub fn assembler_avec(
     let connus: Vec<String> = cours.iter().map(|c| c.sigle.clone()).collect();
     ecran.a_relier = cours_a_relier(
         aujourdhui,
-        &echeances,
+        &liste,
         &connus,
         &reglages.cours_hors_learnharness,
         &a_nommer,
     );
-    if ecran.lignes.is_empty() && ecran.si_jai_le_temps.is_empty() {
-        ecran.cours = apercu;
-    }
-    if classees.is_empty() {
-        ecran.vide = Some(if echeances.is_empty() {
-            "Aucune échéance à venir. Dépose un plan de cours dans Organiser.".into()
-        } else {
-            "Rien à faire aujourd'hui.".into()
-        });
+    if ecran.lignes.is_empty() {
+        ecran.vide = Some(
+            if ecran.a_venir.is_empty() {
+                if avait_une_liste {
+                    "Aucune échéance à venir. Dépose un plan de cours dans Organiser."
+                } else {
+                    "Pour commencer, dépose un plan de cours dans Organiser."
+                }
+            } else if ecran.minutes_faites > 0 {
+                "C'est tout pour aujourd'hui."
+            } else {
+                "Rien de prévu aujourd'hui."
+            }
+            .into(),
+        );
+        if ecran.a_venir.is_empty() {
+            ecran.cours = apercu;
+        }
     }
     ecran
 }
 
-/// Un bloc d'étude dure au moins 30 minutes : moins, ça ne vaut pas la
-/// peine de s'y mettre.
-pub const BLOC_MIN: u32 = 30;
+/// Travaux montrés dans « Si j'ai le temps ».
+const AVANCE_MAX: usize = 3;
 
-/// Au plus quatre blocs par jour, pour que la liste reste courte.
-pub const LIGNES_MAX: usize = 4;
-
-fn aux_5_minutes(minutes: u32) -> u32 {
-    minutes.div_ceil(5) * 5
+fn minutes(h: f64) -> u32 {
+    (h * 60.0).round().max(0.0) as u32
 }
 
-/// Range les priorités (déjà triées) dans le temps disponible, en blocs
-/// d'au moins 30 minutes (sauf s'il reste moins de travail que ça), quatre
-/// au plus. Chaque bloc prend sa part du jour ; le temps qui reste ensuite
-/// va aux premières lignes, jusqu'à leur travail restant. Ce qui ne rentre
-/// pas va dans « Si j'ai le temps ».
-pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
-    let mut libre = minutes_dispo;
-    let mut lignes: Vec<Ligne> = Vec::new();
-    let mut restes: Vec<u32> = Vec::new();
-    let mut si_jai_le_temps = Vec::new();
-    for p in priorites {
-        let reste = aux_5_minutes(p.minutes_restantes);
-        let bloc = aux_5_minutes(p.minutes_du_jour.max(BLOC_MIN)).min(reste);
-        let mut ligne = Ligne {
-            id: p.echeance.clone(),
-            cours: p.cours.clone().unwrap_or_else(|| "—".into()),
-            echeance: p.titre.clone(),
-            genre: p.genre,
-            sorte: p.sorte,
-            quoi: p.quoi.clone(),
-            minutes: p.minutes_du_jour,
-            jours_restants: p.jours_restants,
-            progression: p.progression,
-        };
-        let pris = bloc.min(libre);
-        if lignes.len() < LIGNES_MAX && pris > 0 && pris >= bloc.min(BLOC_MIN) {
-            ligne.minutes = pris;
-            libre -= pris;
-            lignes.push(ligne);
-            restes.push(reste);
-        } else {
-            ligne.minutes = bloc;
-            si_jai_le_temps.push(ligne);
+/// La liste du jour : les blocs d'aujourd'hui dans le plan, du plus urgent
+/// au moins urgent, puis les révisions courtes. « Si j'ai le temps » : les
+/// prochains travaux des jours suivants.
+pub fn du_jour(v: &Vue, cours: &[Cours]) -> Aujourdhui {
+    let t = v.aujourdhui;
+    let travail = |id: &str| v.travaux.iter().find(|i| i.id == id);
+    let ligne = |i: &VueTravail, d: i64, k: &str, quoi: String, h: f64, rappel: bool| Ligne {
+        id: i.id.clone(),
+        cours: i.cours.clone().unwrap_or_else(|| "—".into()),
+        echeance: i.titre.clone(),
+        genre: i.sorte.genre(),
+        sorte: Some(i.sorte),
+        quoi,
+        minutes: minutes(h),
+        jours_restants: (i.d - t).max(0) as u32,
+        progression: cours
+            .iter()
+            .find(|c| i.examen && Some(&c.sigle) == i.cours.as_ref())
+            .and_then(|c| c.progression),
+        fait: i.fait as u32,
+        jour: d,
+        bloc: k.to_string(),
+        rappel,
+    };
+    let mut lignes: Vec<(f64, Ligne)> = Vec::new();
+    let mut rappels: Vec<Ligne> = Vec::new();
+    let mut faites = 0.0;
+    let mut plus_tard: Vec<Ligne> = Vec::new();
+    for j in v.journees.iter().filter(|j| j.d >= t) {
+        for b in &j.blocs {
+            let Some(i) = travail(&b.id) else { continue };
+            let l = ligne(i, j.d, &b.k, b.quoi.join(", puis "), b.h, false);
+            if j.d == t {
+                let u = priorities::urgence(i.poids, i.sorte, i.reste, i.d - t);
+                lignes.push((u, l));
+            } else if plus_tard.len() < AVANCE_MAX
+                && !lignes.iter().any(|(_, x)| x.id == l.id)
+                && !plus_tard.iter().any(|x| x.id == l.id)
+            {
+                plus_tard.push(l);
+            }
+        }
+        if j.d == t {
+            faites = j.faits.iter().map(|f| f.h).sum();
+            for r in &j.rappels {
+                let Some(i) = travail(&r.id) else { continue };
+                let quoi = r.partie.get(5..).unwrap_or(&r.partie);
+                rappels.push(ligne(i, t, &r.k, format!("Réviser {quoi}"), r.h, true));
+            }
         }
     }
-    // Le temps qui reste va aux premières lignes, sans dépasser leur travail.
-    for (ligne, reste) in lignes.iter_mut().zip(&restes) {
-        let ajout = (reste.saturating_sub(ligne.minutes).min(libre) / 5) * 5;
-        ligne.minutes += ajout;
-        libre -= ajout;
-    }
+    lignes.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut lignes: Vec<Ligne> = lignes.into_iter().map(|l| l.1).collect();
+    lignes.extend(rappels);
     Aujourdhui {
-        minutes_dispo,
+        minutes_prevues: lignes.iter().map(|l| l.minutes).sum(),
+        minutes_faites: minutes(faites),
         lignes,
-        si_jai_le_temps,
+        si_jai_le_temps: plus_tard,
         avis: Vec::new(),
         vide: None,
         a_relier: Vec::new(),
@@ -454,24 +470,39 @@ async fn lire_echeances(app: &tauri::AppHandle, reglages: &Reglages) -> Echeance
     }
 }
 
+/// Lit tout, met le plan à jour et le garde. Sert à « Aujourd'hui » comme à
+/// la page « Session » : les deux montrent le même plan.
+pub(crate) async fn preparer(
+    app: &tauri::AppHandle,
+    aujourdhui: &str,
+) -> Result<(Aujourdhui, Etat), String> {
+    if priorities::jour(aujourdhui).is_none() {
+        return Err(format!("Date invalide : « {aujourdhui} »."));
+    }
+    let reglages = crate::settings::de_l_app(app)?;
+    let echeances = lire_echeances(app, &reglages).await;
+    let atelier = crate::organiser::magasin_de_l_app(app)?
+        .charger()
+        .unwrap_or_default();
+    let sources = Sources {
+        learnharness: crate::learnharness::lire_learnharness(app),
+        echeances,
+        locales: atelier
+            .echeances_locales
+            .iter()
+            .map(crate::calendar::NouvelleEcheance::en_echeance)
+            .collect(),
+        chapitres: atelier.chapitres_connus(),
+        reglages,
+    };
+    crate::vagues::mettre_a_jour(app, |etat| assembler(aujourdhui, sources, etat))
+}
+
 /// Commande appelée par l'écran. L'écran donne la date du jour
 /// (AAAA-MM-JJ) à son heure locale.
 #[tauri::command]
 pub async fn today(app: tauri::AppHandle, aujourdhui: String) -> Result<Aujourdhui, String> {
-    let reglages = crate::settings::de_l_app(&app)?;
-    let learnharness = crate::learnharness::lire_learnharness(&app);
-    let echeances = lire_echeances(&app, &reglages).await;
-    let locales = crate::organiser::echeances_locales(&app)
-        .iter()
-        .map(crate::calendar::NouvelleEcheance::en_echeance)
-        .collect();
-    Ok(assembler_avec(
-        &aujourdhui,
-        &reglages,
-        echeances,
-        learnharness,
-        locales,
-    ))
+    Ok(preparer(&app, &aujourdhui).await?.0)
 }
 
 #[cfg(test)]
@@ -479,74 +510,35 @@ pub(crate) mod tests {
     use super::*;
     use crate::learnharness::Session;
 
-    fn priorite(titre: &str, minutes_du_jour: u32) -> Priorite {
-        Priorite {
-            echeance: titre.into(),
-            titre: titre.into(),
-            cours: Some("MAT-1900".into()),
-            genre: Genre::Examen,
-            sorte: None,
-            date: "2027-02-12".into(),
-            jours_restants: 6,
-            quoi: "Voir la matière non vue".into(),
-            progression: Some(Progression { vus: 7, total: 12 }),
-            minutes_restantes: minutes_du_jour * 6,
-            minutes_du_jour,
-            pression: 0.5,
-            score: 12.5,
-            estimation_par_defaut: false,
-        }
+    fn assembler(
+        aujourdhui: &str,
+        reglages: &Reglages,
+        echeances: Echeances,
+        learnharness: Result<Lecture, String>,
+    ) -> Aujourdhui {
+        assembler_avec(aujourdhui, reglages, echeances, learnharness, Vec::new())
     }
 
-    #[test]
-    fn remplit_le_temps_dispo() {
-        let a = repartir(
-            &[priorite("a", 70), priorite("b", 60), priorite("c", 30)],
-            120,
-        );
-        assert_eq!(a.minutes_dispo, 120);
-        let lignes: Vec<(&str, u32)> = a
-            .lignes
-            .iter()
-            .map(|l| (l.echeance.as_str(), l.minutes))
-            .collect();
-        // b est coupée au temps qui reste ; c attend.
-        assert_eq!(lignes, [("a", 70), ("b", 50)]);
-        assert_eq!(a.si_jai_le_temps.len(), 1);
-        assert_eq!(a.si_jai_le_temps[0].echeance, "c");
-        assert_eq!(a.si_jai_le_temps[0].minutes, 30);
-        assert_eq!(a.lignes[0].jours_restants, 6);
-        assert_eq!(
-            a.lignes[0].progression,
-            Some(Progression { vus: 7, total: 12 })
-        );
-    }
-
-    #[test]
-    fn blocs_d_au_moins_30_minutes() {
-        // Six échéances lointaines : parts du jour de 5 à 15 min.
-        let mut liste: Vec<Priorite> = (0..6).map(|i| priorite(&format!("e{i}"), 5 + i)).collect();
-        for p in &mut liste {
-            p.minutes_restantes = 600;
-        }
-        let a = repartir(&liste, 130);
-        let minutes: Vec<u32> = a.lignes.iter().map(|l| l.minutes).collect();
-        // Quatre blocs de 30 min, puis les 10 min qui restent au premier.
-        assert_eq!(minutes, [40, 30, 30, 30]);
-        assert_eq!(a.si_jai_le_temps.len(), 2);
-        assert_eq!(a.si_jai_le_temps[0].minutes, 30);
-        // Un petit travail reste petit : 10 min, pas 30.
-        let mut petit = priorite("petit", 5);
-        petit.minutes_restantes = 10;
-        let a = repartir(&[petit], 130);
-        assert_eq!(a.lignes[0].minutes, 10);
-    }
-
-    #[test]
-    fn sans_temps_tout_attend() {
-        let a = repartir(&[priorite("a", 70)], 0);
-        assert!(a.lignes.is_empty());
-        assert_eq!(a.si_jai_le_temps.len(), 1);
+    /// L'écran d'un plan tout neuf, avec des échéances gardées dans l'app.
+    fn assembler_avec(
+        aujourdhui: &str,
+        reglages: &Reglages,
+        echeances: Echeances,
+        learnharness: Result<Lecture, String>,
+        locales: Vec<Echeance>,
+    ) -> Aujourdhui {
+        let mut etat = Etat {
+            plan: Default::default(),
+            max: priorities::heures_par_semaine(reglages),
+        };
+        let sources = Sources {
+            reglages: reglages.clone(),
+            echeances,
+            learnharness,
+            locales,
+            chapitres: BTreeMap::new(),
+        };
+        super::assembler(aujourdhui, sources, &mut etat)
     }
 
     fn echeance(id: &str, genre: Genre, cours: &str, date: &str) -> Echeance {
@@ -603,44 +595,57 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn temps_dispo_des_reglages() {
-        assert_eq!(minutes_dispo(&reglages()), 120);
-        // Réglage vide : 14 h par semaine par défaut.
-        assert_eq!(minutes_dispo(&Reglages::default()), 120);
-        let r = Reglages {
-            heures_par_semaine: Some(10.0),
-            ..Reglages::default()
-        };
-        assert_eq!(minutes_dispo(&r), 90); // 85,7 arrondi aux 5 min du dessus
-    }
-
-    #[test]
-    fn liste_triee_dans_le_temps_du_jour() {
+    fn la_liste_suit_le_plan_du_jour() {
         let a = ecran(
             Echeances::Lues(vec![
-                // Partiel : 6 h restantes sur 6 jours, 25 %.
                 partiel(),
-                // TP : 10 h sur 2 jours, 25 % : bien plus pressé.
+                // 10 h pour lundi : bien plus pressé que le partiel.
                 echeance("GEL-1001/tp3", Genre::Remise, "GEL-1001", "2027-02-08"),
+                // Un rapport dans 69 jours ne se mêle pas de la journée.
+                echeance("GEL-1001/final", Genre::Remise, "GEL-1001", "2027-04-16"),
             ]),
             Ok(mat(4, 10)),
         );
         assert!(a.avis.is_empty());
         assert_eq!(a.vide, None);
-        assert_eq!(a.minutes_dispo, 120);
-        let ordre: Vec<(&str, u32)> = a
-            .lignes
+        assert_eq!(a.lignes[0].echeance, "GEL-1001/tp3");
+        assert!(a.lignes.iter().all(|l| l.echeance != "GEL-1001/final"));
+        let somme: u32 = a.lignes.iter().map(|l| l.minutes).sum();
+        assert_eq!(a.minutes_prevues, somme);
+        assert!(a.lignes.iter().all(|l| l.minutes >= 30));
+        // La progression d'un examen vient de LearnHarness.
+        let toutes: Vec<&Ligne> = a.lignes.iter().chain(&a.si_jai_le_temps).collect();
+        let partiel = toutes
             .iter()
-            .map(|l| (l.echeance.as_str(), l.minutes))
-            .collect();
-        // Le TP veut 300 min aujourd'hui : il prend les 120 dispo.
-        assert_eq!(ordre, [("GEL-1001/tp3", 120)]);
-        assert_eq!(a.si_jai_le_temps.len(), 1);
-        assert_eq!(a.si_jai_le_temps[0].echeance, "MAT-1900/partiel2");
-        assert_eq!(
-            a.si_jai_le_temps[0].progression,
-            Some(Progression { vus: 4, total: 10 })
-        );
+            .find(|l| l.echeance == "MAT-1900/partiel2")
+            .unwrap();
+        assert_eq!(partiel.progression, Some(Progression { vus: 4, total: 10 }));
+        assert_eq!(partiel.quoi, "Voir la matière");
+    }
+
+    #[test]
+    fn hors_ligne_les_echeances_de_l_agenda_restent() {
+        let mut etat = Etat {
+            plan: Default::default(),
+            max: 14.0,
+        };
+        let sources = |echeances| Sources {
+            reglages: reglages(),
+            echeances,
+            learnharness: Ok(Lecture::default()),
+            locales: Vec::new(),
+            chapitres: BTreeMap::new(),
+        };
+        let lues = sources(Echeances::Lues(vec![partiel()]));
+        super::assembler("2027-02-06", lues, &mut etat);
+        let coupe = sources(Echeances::Erreur("réseau coupé".into()));
+        let a = super::assembler("2027-02-06", coupe, &mut etat);
+        assert_eq!(a.a_venir.len(), 1);
+        assert_eq!(a.lignes.len(), 1);
+        // L'agenda répond et ne l'a plus : elle a été supprimée.
+        let vide = sources(Echeances::Lues(Vec::new()));
+        let a = super::assembler("2027-02-06", vide, &mut etat);
+        assert!(a.a_venir.is_empty() && a.lignes.is_empty());
     }
 
     #[test]
@@ -674,10 +679,8 @@ pub(crate) mod tests {
         let a = ecran(Echeances::Lues(vec![partiel()]), Ok(Vec::new()));
         assert_eq!(a.avis.len(), 1);
         assert_eq!(a.avis[0].action, Some(Action::OuvrirReglages));
-        // Rien vu : 10 h sur 6 jours, part du jour 100 min, puis le reste
-        // du temps dispo va à cette seule ligne.
         assert_eq!(a.lignes.len(), 1);
-        assert_eq!(a.lignes[0].minutes, a.minutes_dispo.max(100));
+        assert_eq!(a.lignes[0].fait, 0);
         assert_eq!(a.lignes[0].progression, None);
     }
 
@@ -775,9 +778,14 @@ pub(crate) mod tests {
             sans.vide.as_deref(),
             Some("Aucune échéance à venir. Dépose un plan de cours dans Organiser.")
         );
-        // Un examen dont toute la matière est vue : rien à faire.
-        let fini = ecran(Echeances::Lues(vec![partiel()]), Ok(mat(10, 10)));
-        assert_eq!(fini.vide.as_deref(), Some("Rien à faire aujourd'hui."));
+        // Toute la matière est vue : il reste les exercices et la révision.
+        let vue = ecran(Echeances::Lues(vec![partiel()]), Ok(mat(10, 10)));
+        assert_eq!(vue.lignes[0].fait, 40);
+        assert!(vue.lignes[0].quoi.starts_with("Exercices"));
+        // Un travail loin d'ici : rien de prévu aujourd'hui.
+        let tp = echeance("GEL-1001/tp3", Genre::Remise, "GEL-1001", "2027-05-08");
+        let loin = ecran(Echeances::Lues(vec![tp]), Ok(mat(0, 1)));
+        assert_eq!(loin.vide.as_deref(), Some("Rien de prévu aujourd'hui."));
     }
 
     /// Données faites avec le code de LearnHarness, rangées comme chez Tristan :

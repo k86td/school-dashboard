@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
@@ -44,6 +45,9 @@ pub struct Reglages {
     /// Sigles de cours qui ont des échéances mais pas de dossier dans
     /// LearnHarness : l'app ne demande plus leur dossier.
     pub cours_hors_learnharness: Vec<String>,
+    /// Le plan de la session (page « Session ») : parties et % de chaque
+    /// travail, semaines et journées réglées à la main, séances notées.
+    pub plan: crate::vagues::modele::Plan,
 }
 
 /// Le sigle d'un dossier LearnHarness, donné une seule fois dans l'app.
@@ -161,6 +165,18 @@ pub fn chemin(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dossier.join(NOM_DU_FICHIER))
 }
 
+/// Une seule écriture à la fois.
+static VERROU: Mutex<()> = Mutex::new(());
+
+/// Lit, change et réécrit les réglages d'un coup.
+pub fn modifier(app: &tauri::AppHandle, changer: impl FnOnce(&mut Reglages)) -> Result<(), String> {
+    let _v = VERROU.lock().unwrap_or_else(|e| e.into_inner());
+    let chemin = chemin(app)?;
+    let mut reglages = charger(&chemin)?;
+    changer(&mut reglages);
+    sauver(&chemin, &reglages)
+}
+
 /// Les réglages de l'app, lus sur le disque.
 pub fn de_l_app(app: &tauri::AppHandle) -> Result<Reglages, String> {
     charger(&chemin(app)?)
@@ -177,7 +193,11 @@ pub struct Panneau {
 
 fn panneau(reglages: Reglages) -> Panneau {
     Panneau {
-        reglages,
+        // Le plan a sa propre page.
+        reglages: Reglages {
+            plan: Default::default(),
+            ..reglages
+        },
         dossier_par_defaut: fichiers::dossier_de_donnees(None),
     }
 }
@@ -188,16 +208,23 @@ pub fn reglages(app: tauri::AppHandle) -> Result<Panneau, String> {
     Ok(panneau(de_l_app(&app)?))
 }
 
+/// Les réglages du formulaire, avec ce qu'il ne montre pas : les sigles des
+/// dossiers et le plan de la session restent ceux du fichier.
+fn du_formulaire(formulaire: Reglages, fichier: &Reglages) -> Reglages {
+    Reglages {
+        sigles_dossiers: fichier.sigles_dossiers.clone(),
+        cours_hors_learnharness: fichier.cours_hors_learnharness.clone(),
+        plan: fichier.plan.clone(),
+        ..formulaire
+    }
+}
+
 /// Commande appelée par l'écran : vérifie, enregistre et rend les réglages.
 #[tauri::command]
 pub fn enregistrer_reglages(app: tauri::AppHandle, reglages: Reglages) -> Result<Panneau, String> {
-    let mut reglages = reglages.valider()?;
-    // Le formulaire ne montre pas les sigles des dossiers : on garde ceux du fichier.
-    let fichier = de_l_app(&app)?;
-    reglages.sigles_dossiers = fichier.sigles_dossiers;
-    reglages.cours_hors_learnharness = fichier.cours_hors_learnharness;
-    sauver(&chemin(&app)?, &reglages)?;
-    Ok(panneau(reglages))
+    let reglages = reglages.valider()?;
+    modifier(&app, |fichier| *fichier = du_formulaire(reglages, fichier))?;
+    Ok(panneau(de_l_app(&app)?))
 }
 
 /// Donne un sigle à un dossier LearnHarness (`None` : pas un cours).
@@ -226,9 +253,9 @@ pub fn nommer_dossier(
     nom: String,
     sigle: Option<String>,
 ) -> Result<Panneau, String> {
-    let reglages = nommer(de_l_app(&app)?, id, nom, sigle)?;
-    sauver(&chemin(&app)?, &reglages)?;
-    Ok(panneau(reglages))
+    let neufs = nommer(de_l_app(&app)?, id, nom, sigle)?;
+    modifier(&app, |r| r.sigles_dossiers = neufs.sigles_dossiers)?;
+    Ok(panneau(de_l_app(&app)?))
 }
 
 /// Note qu'un cours n'a pas de dossier dans LearnHarness (bouton « Pas dans
@@ -244,19 +271,21 @@ pub fn hors_learnharness(mut reglages: Reglages, sigle: &str) -> Result<Reglages
 /// Commande appelée par l'écran : un cours sans dossier LearnHarness.
 #[tauri::command]
 pub fn cours_hors_learnharness(app: tauri::AppHandle, sigle: String) -> Result<Panneau, String> {
-    let reglages = hors_learnharness(de_l_app(&app)?, &sigle)?;
-    sauver(&chemin(&app)?, &reglages)?;
-    Ok(panneau(reglages))
+    let neufs = hors_learnharness(de_l_app(&app)?, &sigle)?;
+    modifier(&app, |r| {
+        r.cours_hors_learnharness = neufs.cours_hors_learnharness
+    })?;
+    Ok(panneau(de_l_app(&app)?))
 }
 
 /// Commande appelée par l'écran : oublie le sigle d'un dossier, pour que
 /// l'app le redemande.
 #[tauri::command]
 pub fn oublier_dossier(app: tauri::AppHandle, id: String) -> Result<Panneau, String> {
-    let mut reglages = de_l_app(&app)?;
-    reglages.sigles_dossiers.remove(&id);
-    sauver(&chemin(&app)?, &reglages)?;
-    Ok(panneau(reglages))
+    modifier(&app, |r| {
+        r.sigles_dossiers.remove(&id);
+    })?;
+    Ok(panneau(de_l_app(&app)?))
 }
 
 #[cfg(test)]
@@ -297,10 +326,41 @@ mod tests {
             )]),
             commande_claude: Some("/run/current-system/sw/bin/claude".into()),
             cours_hors_learnharness: vec!["GEL-9999".into()],
+            ..Reglages::default()
         };
         sauver(&f, &r).unwrap();
         assert_eq!(charger(&f), Ok(r));
         assert!(!f.with_extension("json.tmp").exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Un fichier écrit par la version d'avant la page « Session ».
+    #[test]
+    fn reglages_d_avant_les_vagues() {
+        let d = dossier_de_test("avant-vagues");
+        fs::create_dir_all(&d).unwrap();
+        let f = d.join(NOM_DU_FICHIER);
+        let texte = r#"{
+  "heures_par_semaine": 15.0,
+  "dossier_learnharness": "/donnees/lh",
+  "google_client_id": null,
+  "google_client_secret": null,
+  "sigles_dossiers": { "f1": { "nom": "Math2", "sigle": "MAT-1910" } },
+  "commande_claude": "claude",
+  "cours_hors_learnharness": ["GEL-9999"]
+}"#;
+        fs::write(&f, texte).unwrap();
+        let r = charger(&f).unwrap();
+        assert_eq!(r.sigles_dossiers["f1"].sigle, "MAT-1910");
+        assert_eq!(r.cours_hors_learnharness, ["GEL-9999"]);
+        assert_eq!(r.plan, Default::default());
+        // Le formulaire de Réglages n'efface ni les sigles ni le plan.
+        let mut avec_plan = r.clone();
+        avec_plan.plan.vu = true;
+        let garde = du_formulaire(Reglages::default(), &avec_plan);
+        assert_eq!(garde.sigles_dossiers, r.sigles_dossiers);
+        assert!(garde.plan.vu);
+        assert_eq!(garde.heures_par_semaine, None);
         let _ = fs::remove_dir_all(&d);
     }
 

@@ -50,6 +50,22 @@ pub struct Atelier {
     pub chapitres: BTreeMap<String, Vec<Chapitre>>,
 }
 
+impl Atelier {
+    /// Les chapitres de chaque cours : ceux confirmés, sinon ceux trouvés
+    /// dans un de ses documents.
+    pub fn chapitres_connus(&self) -> BTreeMap<String, Vec<Chapitre>> {
+        let mut connus = self.chapitres.clone();
+        for d in &self.documents {
+            if let (Some(c), Some(r)) = (d.cours(), &d.resultat) {
+                if !r.chapitres.is_empty() {
+                    connus.entry(c).or_insert_with(|| r.chapitres.clone());
+                }
+            }
+        }
+        connus
+    }
+}
+
 /// Un document déposé et son analyse.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Document {
@@ -563,6 +579,7 @@ pub fn changement_de(p: &Proposition) -> Option<Changement> {
         heure: p.echeance.heure.clone(),
         poids: p.echeance.poids.or(avant.poids),
         effort: avant.effort,
+        ..Changement::default()
     })
 }
 
@@ -579,6 +596,16 @@ pub fn modifier_locale(magasin: &Magasin, id: &str, c: &Changement) -> Result<()
         e.heure = c.heure.clone();
         e.poids = c.poids;
         e.effort = c.effort;
+        if let Some(titre) = &c.titre {
+            e.titre = titre.clone();
+        }
+        if let Some(cours) = &c.cours {
+            e.cours = Some(cours.clone()).filter(|c| !c.is_empty());
+        }
+        if let Some(sorte) = c.sorte {
+            e.sorte = Some(sorte);
+            e.genre = sorte.genre();
+        }
         Ok(())
     })
 }
@@ -702,14 +729,6 @@ fn echeances_confirmees(app: &tauri::AppHandle, magasin: &Magasin) -> Vec<Echean
     liste
 }
 
-/// Les échéances gardées dans l'app, pour « Aujourd'hui ».
-pub fn echeances_locales(app: &tauri::AppHandle) -> Vec<NouvelleEcheance> {
-    magasin_de_l_app(app)
-        .and_then(|m| m.charger())
-        .map(|a| a.echeances_locales)
-        .unwrap_or_default()
-}
-
 /// L'analyseur de l'app : le vrai Claude Code, sauf si
 /// `DASHBOARD_ANALYSEUR=rejeu:<dossier>` demande de rejouer des cassettes
 /// (tests sans compte Claude). `DASHBOARD_ENREGISTRER=<dossier>` garde chaque
@@ -773,7 +792,7 @@ pub struct VueOrganiser {
     pub google_connecte: bool,
 }
 
-fn google_connecte(app: &tauri::AppHandle) -> bool {
+pub(crate) fn google_connecte(app: &tauri::AppHandle) -> bool {
     crate::settings::de_l_app(app).is_ok_and(|r| r.google_client_id.is_some())
         && crate::google::etat_google(app.clone()).is_ok_and(|e| e.connecte)
 }
@@ -931,7 +950,7 @@ pub fn ignorer_echeance(
 
 /// Change une échéance déjà confirmée : dans SchoolDashboard si elle y est
 /// (`evenement` non vide), sinon dans l'app.
-async fn changer(
+pub(crate) async fn changer(
     app: &tauri::AppHandle,
     id: &str,
     evenement: &str,
@@ -988,14 +1007,47 @@ pub async fn supprimer_echeance(
     id: String,
     evenement: String,
 ) -> Result<(), String> {
+    supprimer(&app, &id, &evenement).await
+}
+
+/// Supprime une échéance là où elle est gardée.
+pub(crate) async fn supprimer(
+    app: &tauri::AppHandle,
+    id: &str,
+    evenement: &str,
+) -> Result<(), String> {
     if evenement.is_empty() {
-        return supprimer_locale(&magasin_de_l_app(&app)?, &id);
+        return supprimer_locale(&magasin_de_l_app(app)?, id);
+    }
+    let app2 = app.clone();
+    let evenement = evenement.to_string();
+    crate::google::hors_du_fil(move || {
+        let jeton = crate::google::jeton_d_acces_app(&app2)?;
+        crate::calendar::api_google::AgendaGoogle::depuis_hier(jeton, crate::google::maintenant())
+            .supprimer(&evenement)
+    })
+    .await
+}
+
+/// Ajoute une échéance écrite dans la page « Session » : dans SchoolDashboard
+/// si Google est connecté (rend l'id de son événement), sinon dans l'app.
+pub(crate) async fn ajouter_echeance(
+    app: &tauri::AppHandle,
+    e: NouvelleEcheance,
+) -> Result<String, String> {
+    if !google_connecte(app) {
+        magasin_de_l_app(app)?.modifier(|a| {
+            a.echeances_locales.retain(|l| l.id != e.id);
+            a.echeances_locales.push(e);
+            Ok(())
+        })?;
+        return Ok(String::new());
     }
     let app2 = app.clone();
     crate::google::hors_du_fil(move || {
         let jeton = crate::google::jeton_d_acces_app(&app2)?;
         crate::calendar::api_google::AgendaGoogle::depuis_hier(jeton, crate::google::maintenant())
-            .supprimer(&evenement)
+            .ajouter(&e)
     })
     .await
 }
@@ -1385,6 +1437,7 @@ mod tests {
             heure: None,
             poids: Some(35.0),
             effort: None,
+            ..Changement::default()
         };
         modifier_locale(&m, &id, &c).unwrap();
         let e = m.charger().unwrap().echeances_locales[0].clone();

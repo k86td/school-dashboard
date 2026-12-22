@@ -7,7 +7,7 @@
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
-use super::{Agenda, Changement, Evenement, NouvelleEcheance, NOM_AGENDA};
+use super::{Agenda, Changement, Evenement, NouvelleEcheance, Seance, NOM_AGENDA};
 
 /// Fuseau pris si l'agenda n'en donne pas (Québec).
 const FUSEAU_PAR_DEFAUT: &str = "America/Toronto";
@@ -92,22 +92,36 @@ impl AgendaGoogle {
             .expect("trouvé juste avant"))
     }
 
-    /// Ajoute une échéance confirmée dans SchoolDashboard.
-    pub fn ajouter(&self, e: &NouvelleEcheance) -> Result<(), String> {
+    /// Ajoute une échéance confirmée dans SchoolDashboard et rend l'id de
+    /// son événement.
+    pub fn ajouter(&self, e: &NouvelleEcheance) -> Result<String, String> {
         let agenda = self.schooldashboard()?;
         let fuseau = agenda.time_zone.as_deref().unwrap_or(FUSEAU_PAR_DEFAUT);
+        self.creer(&agenda.id, &e.evenement(fuseau))
+    }
+
+    /// Ajoute la copie d'une séance notée et rend l'id de son événement.
+    pub fn ajouter_seance(&self, s: &Seance) -> Result<String, String> {
+        let agenda = self.schooldashboard()?;
+        self.creer(&agenda.id, &s.evenement())
+    }
+
+    fn creer(&self, agenda: &str, corps: &serde_json::Value) -> Result<String, String> {
         let mut url = url::Url::parse(API).expect("adresse constante valide");
-        url.path_segments_mut().expect("adresse de base").extend([
-            "calendars",
-            &agenda.id,
-            "events",
-        ]);
+        url.path_segments_mut()
+            .expect("adresse de base")
+            .extend(["calendars", agenda, "events"]);
         let reponse = ureq::request_url("POST", &url)
             .set("Authorization", &format!("Bearer {}", self.jeton))
             .set("Content-Type", "application/json")
-            .send_string(&e.evenement(fuseau).to_string());
+            .send_string(&corps.to_string());
         match reponse {
-            Ok(_) => Ok(()),
+            Ok(r) => {
+                let ev: Evenement =
+                    serde_json::from_str(&r.into_string().map_err(|e| e.to_string())?)
+                        .map_err(|e| format!("Réponse de Google Agenda illisible ({e})."))?;
+                Ok(ev.id)
+            }
             Err(ureq::Error::Status(code, r)) => {
                 Err(message_d_erreur(code, &r.into_string().unwrap_or_default()))
             }

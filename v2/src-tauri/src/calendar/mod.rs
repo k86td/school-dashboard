@@ -68,6 +68,16 @@ pub enum Genre {
     Remise,
 }
 
+impl Genre {
+    /// Le `type` de la balise.
+    pub fn cle(self) -> &'static str {
+        match self {
+            Genre::Examen => "examen",
+            Genre::Remise => "remise",
+        }
+    }
+}
+
 /// La sorte d'échéance, plus fine que le genre : ce que le plan de cours
 /// ou l'énoncé dit (examen, quiz, TP, labo, rapport, projet, étape d'un
 /// projet d'équipe, présentation, devoir). Le genre en découle : un examen
@@ -356,13 +366,7 @@ pub struct NouvelleEcheance {
 impl NouvelleEcheance {
     /// La balise `[sd]` de la V1, avec les clés de la V2.
     pub fn balise(&self) -> String {
-        let mut b = format!(
-            "[sd] type={}",
-            match self.genre {
-                Genre::Examen => "examen",
-                Genre::Remise => "remise",
-            }
-        );
+        let mut b = format!("[sd] type={}", self.genre.cle());
         if let Some(c) = &self.cours {
             b.push_str(&format!(" cours={c}"));
         }
@@ -432,6 +436,55 @@ impl NouvelleEcheance {
     }
 }
 
+/// Une séance d'étude notée dans la page « Session », copiée dans
+/// SchoolDashboard pour que Claude la lise pendant la revue du soir.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Seance {
+    /// AAAA-MM-JJ.
+    pub date: String,
+    /// Id de l'échéance travaillée.
+    pub echeance: String,
+    pub titre: String,
+    pub cours: Option<String>,
+    pub heures: f64,
+    /// Ce qui a avancé, une ligne par partie.
+    pub quoi: Vec<String>,
+    pub note: String,
+}
+
+impl Seance {
+    /// Un événement d'une journée, avec la balise `type=etude` de la V1. Ce
+    /// n'est pas une échéance : l'app ne le relit pas comme telle.
+    pub fn evenement(&self) -> serde_json::Value {
+        let minutes = (self.heures * 60.0).round() as u32;
+        let duree = match (minutes / 60, minutes % 60) {
+            (0, m) => format!("{m} min"),
+            (h, 0) => format!("{h} h"),
+            (h, m) => format!("{h} h {m:02}"),
+        };
+        let mut balise = String::from("[sd] type=etude");
+        if let Some(c) = &self.cours {
+            balise.push_str(&format!(" cours={c}"));
+        }
+        balise.push_str(&format!(
+            " echeance={} statut=complet heures={}",
+            self.echeance, self.heures
+        ));
+        let mut texte: Vec<String> = self.quoi.clone();
+        if !self.note.is_empty() {
+            texte.push(self.note.clone());
+        }
+        texte.push("Notée dans la page Session du dashboard d'étude.".into());
+        serde_json::json!({
+            "summary": format!("{} : {duree}", self.titre),
+            "description": format!("{balise}\n----\n{}", texte.join("\n")),
+            "start": { "date": self.date },
+            "end": { "date": lendemain(&self.date) },
+            "transparency": "transparent",
+        })
+    }
+}
+
 /// « 09:00 » + 180 min → « 12:00 », sans passer minuit (23:59 au plus).
 fn plus_tard(heure: &str, minutes: u32) -> String {
     let (h, m) = heure.split_once(':').unwrap_or(("0", "0"));
@@ -451,10 +504,9 @@ fn lendemain(date: &str) -> String {
     }
 }
 
-/// Ce que « Modifier » change dans une échéance déjà confirmée : le jour,
-/// l'heure et le poids. Le reste (titre, effort, chapitres, texte libre)
-/// reste tel quel.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Ce que « Modifier » change dans une échéance déjà confirmée. Le reste
+/// (chapitres, texte libre) reste tel quel.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Changement {
     /// AAAA-MM-JJ.
     pub date: String,
@@ -465,6 +517,15 @@ pub struct Changement {
     /// Heures de travail estimées, ou `None` : estimation selon la sorte.
     #[serde(default)]
     pub effort: Option<f32>,
+    /// Nouveau titre, s'il change (page « Session »).
+    #[serde(default)]
+    pub titre: Option<String>,
+    /// Nouveau sigle, s'il change ; vide : plus de cours.
+    #[serde(default)]
+    pub cours: Option<String>,
+    /// Nouvelle sorte, si elle change.
+    #[serde(default)]
+    pub sorte: Option<Sorte>,
 }
 
 impl Changement {
@@ -547,7 +608,18 @@ pub fn appliquer(ev: &mut serde_json::Value, c: &Changement, fuseau: &str) {
     let poids = c.poids.map(|p| p.to_string());
     let description = changer_cle(&description, "poids", poids.as_deref());
     let effort = c.effort.map(|h| h.to_string());
-    let description = changer_cle(&description, "effort", effort.as_deref());
+    let mut description = changer_cle(&description, "effort", effort.as_deref());
+    if let Some(cours) = &c.cours {
+        let cours = Some(cours.as_str()).filter(|c| !c.is_empty());
+        description = changer_cle(&description, "cours", cours);
+    }
+    if let Some(sorte) = c.sorte {
+        description = changer_cle(&description, "sorte", Some(sorte.cle()));
+        description = changer_cle(&description, "type", Some(sorte.genre().cle()));
+    }
+    if let Some(titre) = &c.titre {
+        ev["summary"] = serde_json::Value::String(titre.clone());
+    }
     let examen =
         balise(&description).is_some_and(|b| b.get("type").map(String::as_str) == Some("examen"));
     let duree = match (
@@ -821,6 +893,7 @@ mod tests {
             heure: heure.map(String::from),
             poids,
             effort: None,
+            ..Changement::default()
         };
         assert!(c("2027-03-12", Some("18:30"), Some(25.0))
             .verifier()
@@ -847,6 +920,7 @@ mod tests {
             heure: Some("09:00".into()),
             poids: Some(35.0),
             effort: None,
+            ..Changement::default()
         };
         appliquer(&mut ev, &c, "America/Vancouver");
         // La durée (1 h 50) et le fuseau de l'événement sont gardés.
@@ -870,6 +944,7 @@ mod tests {
             heure: None,
             poids: None,
             effort: None,
+            ..Changement::default()
         };
         appliquer(&mut ev, &c, "America/Toronto");
         assert_eq!(ev["start"], serde_json::json!({ "date": "2027-03-19" }));
@@ -881,6 +956,7 @@ mod tests {
             heure: Some("13:00".into()),
             poids: None,
             effort: None,
+            ..Changement::default()
         };
         appliquer(&mut ev, &c, "America/Toronto");
         assert_eq!(ev["end"]["dateTime"], "2027-03-19T16:00:00");
