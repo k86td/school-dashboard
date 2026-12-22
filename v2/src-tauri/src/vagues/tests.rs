@@ -96,7 +96,7 @@ fn le_calcul_tient_debout_apres_n_importe_quels_gestes() {
         let (mut e, t) = depart();
         for _ in 0..6 {
             let d = t + r.sur(20) as i64;
-            let a = match r.sur(9) {
+            let a = match r.sur(10) {
                 0 | 1 => Action::Semaine {
                     d,
                     h: r.sur(24) as f64,
@@ -132,6 +132,7 @@ fn le_calcul_tient_debout_apres_n_importe_quels_gestes() {
                             v: None,
                         },
                         7 => Action::Enlever { d, k: b.k },
+                        8 => Action::Continuer { id: b.id, h: 0.5 },
                         _ => Action::Noter {
                             d: t,
                             id: b.id,
@@ -349,6 +350,70 @@ fn deplacer_enlever_et_heures_en_plus() {
     let serie = e.plan.blocs[&Jour(t)][0].serie.clone().unwrap();
     faire(&mut e, t, Action::ArreterChaqueJour { serie });
     assert!(e.plan.blocs.is_empty());
+}
+
+#[test]
+fn continuer_ajoute_du_temps_aujourd_hui() {
+    let du_jour = |e: &Etat, t: i64, id: &str| -> f64 {
+        let l = repartir(&e.plan, t).journee(t);
+        l.iter().filter(|b| b.id == id).map(|b| b.h).sum()
+    };
+    let (depart, t) = depart();
+    for i in &depart.plan.travaux {
+        let mut e = depart.clone();
+        let plus = Action::Continuer {
+            id: i.id.clone(),
+            h: 0.5,
+        };
+        if !i.actif(t) || i.fin() <= t {
+            assert!(e.appliquer(&plus, t).is_err());
+            continue;
+        }
+        let (jour, lui) = (heures(&e, t, t), du_jour(&e, t, &i.id));
+        faire(&mut e, t, plus.clone());
+        faire(&mut e, t, plus.clone());
+        assert!(proche(du_jour(&e, t, &i.id), lui + 1.0), "{}", i.id);
+        assert!(heures(&e, t, t) - jour > 0.7, "{}", i.id);
+        // Pris sur la suite, tant qu'il en reste.
+        let la = e.plan.travail(&i.id).unwrap();
+        let trop = (lui + 1.0 - i.reste()).max(0.0);
+        assert!((la.reste() - i.reste() - trop).abs() < 0.26, "{}", i.id);
+    }
+    // Son bloc vient d'être noté fait : rien d'autre n'apparaît aujourd'hui.
+    let mut e = depart.clone();
+    let b = premier_bloc(&e, t, t);
+    let mut fait = noter(t, &b.id, b.h);
+    if let Action::Noter { bloc, .. } = &mut fait {
+        *bloc = Some(b.k);
+    }
+    faire(&mut e, t, fait);
+    let jour = heures(&e, t, t);
+    faire(&mut e, t, Action::Continuer { id: b.id, h: 1.0 });
+    assert!((heures(&e, t, t) - jour - 1.0).abs() < 0.01);
+    // Une journée réglée à la main grandit aussi.
+    let mut e = depart.clone();
+    faire(&mut e, t, Action::Journee { d: t, h: 2.0 });
+    let id = premier_bloc(&e, t, t).id;
+    let jour = heures(&e, t, t);
+    faire(&mut e, t, Action::Continuer { id, h: 0.5 });
+    assert!((heures(&e, t, t) - jour - 0.5).abs() < 0.01);
+    // Un travail fini : son estimation monte, et ce qui est fait reste fait.
+    let mut e = depart;
+    let id = premier_bloc(&e, t, t).id;
+    for s in &mut e.plan.travail_mut(&id).unwrap().parties {
+        (s.p, s.main) = (100.0, true);
+    }
+    let total = e.plan.travail(&id).unwrap().total();
+    let facteur = e.plan.travail(&id).unwrap().effort.facteur();
+    for n in 1..=2 {
+        let h = 0.5;
+        faire(&mut e, t, Action::Continuer { id: id.clone(), h });
+        assert!(proche(du_jour(&e, t, &id), 0.5));
+        faire(&mut e, t, noter(t, &id, 0.5));
+        let i = e.plan.travail(&id).unwrap();
+        assert!(proche(i.total(), total + n as f64 * 0.5 / facteur));
+        assert!(i.fait() > 99.0, "{}", i.fait());
+    }
 }
 
 fn noter(d: i64, id: &str, h: f64) -> Action {

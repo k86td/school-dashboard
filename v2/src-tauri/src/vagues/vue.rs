@@ -469,7 +469,8 @@ fn noms_courts(sigles: &[String]) -> Vec<String> {
 /// Le nom d'une partie dans une phrase : « Voir ch. 1, puis voir ch. 2 ». Un
 /// nom qui ne commence pas par un mot de l'app reste tel quel.
 fn en_suite(nom: &str) -> String {
-    const MOTS: [&str; 6] = [
+    const MOTS: [&str; 7] = [
+        "Continuer",
         "Voir ",
         "Exercices",
         "Réviser ",
