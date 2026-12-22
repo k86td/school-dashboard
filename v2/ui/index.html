@@ -9,22 +9,27 @@
     <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
     <script src="theme.js"></script>
   </head>
-  <body data-page="aujourdhui">
+  <body data-page="aujourdhui" class="vide">
     <header class="barre-haut">
       <h1 id="titre-page">Aujourd'hui</h1>
     </header>
 
-    <!-- « Aujourd'hui » et « Session » : la même page, avec la même vague et la
-         même journée. .p-ses n'est que dans « Session », .p-auj que dans
-         « Aujourd'hui », .plein attend un plan (voir session/). -->
-    <main id="page-session" class="vg vide">
-      <section class="mer plein">
+    <!-- Tant que le plan est vide, « Aujourd'hui » et « Session » montrent ceci. -->
+    <main id="page-vide" class="vg">
+      <div id="se-vide"></div>
+      <div id="autour"></div>
+    </main>
+
+    <!-- L'aperçu : quoi étudier maintenant et ce qui s'en vient (voir session/). -->
+    <main id="page-aujourdhui" class="vg"></main>
+
+    <main id="page-session" class="vg" hidden>
+      <section class="mer">
         <div class="wrap rang">
           <div id="leg" class="leg"></div>
           <span class="sp"></span>
-          <button type="button" class="txt p-auj" id="v-ses">Voir la session</button>
-          <span class="s p-ses" id="max-nom">Maximum par semaine</span>
-          <span class="step p-ses" role="group" aria-labelledby="max-nom">
+          <span class="s" id="max-nom">Maximum par semaine</span>
+          <span class="step" role="group" aria-labelledby="max-nom">
             <button type="button" class="ico" id="capm" aria-label="Moins d'heures par semaine">−</button>
             <b id="cap"></b>
             <button type="button" class="ico" id="capp" aria-label="Plus d'heures par semaine">+</button>
@@ -41,7 +46,7 @@
           </div>
         </div>
       </section>
-      <section class="sem plein p-ses">
+      <section class="sem">
         <div class="wrap">
           <div id="sem"></div>
           <div id="sj">
@@ -60,25 +65,17 @@
         </div>
       </section>
       <div class="wrap">
-        <div class="plein">
-          <div id="al"></div>
-          <div class="tabs p-ses" role="tablist">
-            <button type="button" role="tab" id="tj">Journée</button>
-            <button type="button" role="tab" id="tp">Plan de la session</button>
-          </div>
-          <div class="cols">
-            <div class="col" id="gauche">
-              <section class="col" id="jour"></section>
-              <section class="col p-auj" id="si-temps"></section>
-            </div>
-            <section class="col p-ses" id="plan"></section>
-            <div class="col p-auj" id="droite">
-              <section class="col" id="a-venir"></section>
-            </div>
-          </div>
+        <div id="al"></div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tj">Journée</button>
+          <button type="button" role="tab" id="tp">Plan de la session</button>
         </div>
-        <div id="se-vide"></div>
-        <div id="autour" class="p-auj"></div>
+        <div class="cols">
+          <div class="col" id="gauche">
+            <section class="col" id="jour"></section>
+          </div>
+          <section class="col" id="plan"></section>
+        </div>
       </div>
     </main>
 

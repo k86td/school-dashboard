@@ -1,9 +1,8 @@
 # Dashboard d'étude V2
 
-App de bureau Rust + Tauri v2. Trois pages : « Aujourd'hui » dit quoi étudier et combien de
-temps, avec la vague, « Si j'ai le temps » et « À venir » ; « Session » montre la même vague et la
-même journée, plus la semaine jour par jour et tout le plan, que l'app propose et que tu règles
-comme tu veux ; « Organiser » lit tes plans de cours et PDF de
+App de bureau Rust + Tauri v2. Trois pages : « Aujourd'hui », un aperçu, dit quoi étudier
+maintenant et ce qui s'en vient ; « Session » montre la vague d'effort, la semaine jour par jour,
+la journée et tout le plan, que l'app propose et que tu règles comme tu veux ; « Organiser » lit tes plans de cours et PDF de
 projet. L'étude se fait dans LearnHarness.
 La V1 (artifact Claude) reste dans `../src/` et n'est pas touchée.
 
@@ -48,9 +47,9 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    nouvelle session.
 4. **Échéances** : ajoute la balise `[sd]` dans tes événements SchoolDashboard (format plus bas).
    Sans `poids` ni `effort`, la ligne prend une valeur par défaut et le signale.
-5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : la vague,
-   ce que le plan met aujourd'hui (« C'est fait » le note), puis « Si j'ai le temps ».
-   Si Google ou LearnHarness manque, un avis le dit, avec le bouton pour régler ça.
+5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : ce que
+   le plan met aujourd'hui (« C'est fait » le note) et les prochaines échéances.
+   Si Google ou LearnHarness manque, un avis le dit dans « Session », avec le bouton pour régler ça.
 6. **Organiser** : dépose un plan de cours ou un PDF de projet (glisser-déposer ou « Choisir des
    fichiers »). L'app en garde une copie (`~/.local/share/ca.k86td.dashboard-etude/organiser/`
    sous Linux) et la fait lire en arrière-plan par Claude Code (`claude -p`, lecture seule,
@@ -116,8 +115,8 @@ code de lecture et de vérification que le vrai, seule l'exécution de `claude` 
 - `ui/` : l'écran, en HTML, CSS et JS simples, sans build. Style Material Design 3 : rôles de
   couleur tirés de la graine `#4C7A4E` (schéma « tonal spot » de material-color-utilities), clair
   et sombre, barre de navigation en bas (Aujourd'hui, Session, Organiser, Réglages).
-  `ui/session/` : « Aujourd'hui » et « Session », la même page en modules (vague, semaine,
-  journée, plan, fiches) ; chacune montre ses morceaux. Roboto si elle est
+  `ui/session/` : « Session » en modules (vague, semaine, journée, plan, fiches) et son
+  aperçu « Aujourd'hui ». Roboto si elle est
   installée, sinon la police du système (la CSP de l'app ne charge rien d'Internet).
 - `src-tauri/src/lib.rs` : point d'entrée commun au bureau et au futur mobile.
 - `src-tauri/src/today.rs` : ce que « Aujourd'hui » et « Session » lisent en s'ouvrant (commande

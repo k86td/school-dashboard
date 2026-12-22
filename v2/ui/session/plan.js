@@ -1,6 +1,6 @@
 // Le plan de la session : tous les travaux, dans une liste repliable.
 import { agir, ui, vue } from "./etat.js";
-import { $, $$, barre, dire, esc, fmt, maj, nom, pastille, pourcent, quand, travail } from "./outils.js";
+import { $, $$, barre, dire, esc, fmt, nom, pastille, pourcent, travail } from "./outils.js";
 import { ajouterUnTravail, ouvrirEstimations, ouvrirFiche } from "./fiches.js";
 import { ouvrirRetention } from "./revisions.js";
 import { claudePret, reglageClaude, verifier } from "./claude.js";
@@ -91,7 +91,7 @@ export function plan() {
   brancherCartes(el);
 }
 
-export function brancherCartes(el) {
+function brancherCartes(el) {
   for (const c of $$("[data-id]", el)) {
     const { id } = c.dataset;
     c.querySelector(".nom").addEventListener("click", () => ouvrirFiche(id));
@@ -102,16 +102,13 @@ export function brancherCartes(el) {
   }
 }
 
-// La carte d'un travail ; `courte` : sans le réglage d'effort.
-export function carte(i, { courte = false } = {}) {
+// La carte d'un travail.
+function carte(i) {
   const details = [`<b>${i.fait} %</b>`];
   if (i.actif && i.reste >= 0.1) details.push(`reste ${fmt(i.reste)}`);
   if (i.poids != null) details.push(`vaut ${pourcent(i.poids)} %`);
-  if (courte) details.unshift(`${maj(quand(i.d))}${i.heure ? `, ${heureFr(i.heure)}` : ""}`);
   const retard = i.actif && i.retard >= 0.25 ? `<br><span class="late">${fmt(i.retard)} de retard</span>` : "";
-  const droite = courte
-    ? ""
-    : i.actif
+  const droite = i.actif
     ? choixEffort(i)
     : i.retire && i.d >= vue.aujourdhui
       ? '<button type="button" class="ton" data-remettre>Remettre dans le plan</button>'

@@ -15,7 +15,6 @@ import {
   quand,
   semaineDe,
   somme,
-  surAujourdhui,
   titreRevision,
   travail,
 } from "./outils.js";
@@ -43,7 +42,7 @@ export function journee() {
   const avance = auj && fait ? `<p class="s">${fmt(fait)} de fait${reste ? `, ${fmt(reste)} à faire` : ". C'est tout pour aujourd'hui."}</p>` : "";
   el.innerHTML = `
     <div class="rang serre">
-      <div><h2>${auj && !surAujourdhui() ? "Aujourd'hui" : maj(jourLong(d))}</h2>${avance}${j.reglee ? '<button type="button" class="txt lien" id="ja">Remettre la journée en auto</button>' : ""}</div>
+      <div><h2>${auj ? "Aujourd'hui" : maj(jourLong(d))}</h2>${avance}${j.reglee ? '<button type="button" class="txt lien" id="ja">Remettre la journée en auto</button>' : ""}</div>
       <span class="sp"></span>
       ${
         passe
@@ -83,7 +82,7 @@ const titre = (i, droite) =>
   `<p class="nom">${pastille(i)}<span>${esc(nom(i))}</span><span class="sp"></span><span>${droite}</span></p>`;
 
 // Le message « TP 2 : 34 % → 47 % ».
-const avancement = (id) => (avant, apres) => {
+export const avancement = (id) => (avant, apres) => {
   const [a, b] = [travail(id, avant).fait, travail(id, apres).fait];
   const suit = travail(id, apres).parties.some((s) => s.suit && s.p < 100);
   if (a === b && suit) return `${nom(travail(id))} : noté. Le % suit LearnHarness.`;

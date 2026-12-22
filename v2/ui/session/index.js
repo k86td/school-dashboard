@@ -1,5 +1,5 @@
-// « Aujourd'hui » et « Session » : elles s'ouvrent, se redessinent et suivent
-// le même plan.
+// « Session » et son aperçu « Aujourd'hui » : ils s'ouvrent, se redessinent et
+// suivent le même plan.
 import { agir, oublierApercu, recevoir, ui, vue } from "./etat.js";
 import { $, couleur, esc, fmt, surAujourdhui } from "./outils.js";
 import { drapeaux, petite, tire, vagues } from "./vague.js";
@@ -7,7 +7,7 @@ import { semaine } from "./semaine.js";
 import { journee } from "./journee.js";
 import { plan } from "./plan.js";
 import { alerte } from "./alerte.js";
-import { autour, coursLus, suite } from "./aujourdhui.js";
+import { autour, coursLus, aujourdhui } from "./aujourdhui.js";
 import { ajouterUnTravail, ficheOuverte, repeindre } from "./fiches.js";
 import { chercherClaude } from "./claude.js";
 
@@ -31,18 +31,17 @@ function onglets() {
   $("#plan").hidden = ui.onglet !== "plan";
 }
 
+const enVue = () => !($("#page-session").hidden && $("#page-aujourdhui").hidden);
+
 // Ce qui a été lu en plus du plan : avis, dossiers à relier, cours.
 let lu = { avis: [], a_relier: [], cours: [] };
 
 export function toutDessiner() {
-  if (!vue || $("#page-session").hidden) return;
-  if (surAujourdhui()) ui.jour = vue.aujourdhui;
+  if (!vue || !enVue()) return;
   const vide = !vue.travaux.some((i) => i.actif || i.retire) && vue.total.every((h) => h === 0);
-  $("#page-session").classList.toggle("vide", vide);
-  $("#se-vide").hidden = !vide;
+  document.body.classList.toggle("vide", vide);
   // Les avis passent après la journée, pour qu'elle reste en haut.
-  if (vide) $("#se-vide").after($("#autour"));
-  else $("#droite").prepend($("#autour"));
+  $(vide ? "#page-vide" : "#gauche").append($("#autour"));
   if (vide) {
     $("#se-vide").innerHTML =
       `<div class="card centre"><p>Pour voir ta session en vagues, dépose un plan de cours dans Organiser, ou ajoute un travail à la main.</p><div class="act centre"><button type="button" class="fill" id="v-org">Organiser</button><button type="button" class="ton" id="v-aj">Ajouter un travail</button></div></div>${coursLus(lu.cours)}`;
@@ -51,13 +50,18 @@ export function toutDessiner() {
     petite();
     return;
   }
+  if (surAujourdhui()) {
+    aujourdhui();
+    petite();
+    if (ficheOuverte()) repeindre();
+    return;
+  }
   entete();
   vagues();
   semaine();
   alerte();
   journee();
-  if (surAujourdhui()) suite();
-  else plan();
+  plan();
   if (!tire) {
     drapeaux();
     if (ficheOuverte()) repeindre();
@@ -67,7 +71,7 @@ export function toutDessiner() {
 // Pendant un geste : la vague et la semaine seulement, pour ne pas toucher
 // au curseur qu'on tient.
 export function dessinerApercu() {
-  if ($("#page-session").matches(".vide")) return;
+  if (document.body.matches(".vide") || $("#page-session").hidden) return;
   entete();
   vagues(true);
   semaine();
@@ -107,8 +111,6 @@ const changerLeMax = (h) =>
 $("#capm").addEventListener("click", () => changerLeMax(-1));
 $("#capp").addEventListener("click", () => changerLeMax(1));
 
-$("#v-ses").addEventListener("click", () => montrerPage("session"));
-
 // La page change : ce qu'on sait déjà se montre tout de suite, puis on relit.
 document.addEventListener("ouvrir-session", () => {
   toutDessiner();
@@ -127,7 +129,7 @@ const relire = () => {
     jourVu = dateDuJour();
     ui.jour = null;
   }
-  if (!$("#page-session").hidden) ouvrir();
+  if (enVue()) ouvrir();
 };
 window.addEventListener("focus", relire);
 setInterval(() => jourVu !== dateDuJour() && relire(), 60_000);

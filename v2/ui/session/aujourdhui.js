@@ -1,13 +1,13 @@
-// Ce que « Aujourd'hui » montre autour de la vague et de la journée : les
-// avis, ce qui arrive bientôt et de quoi s'avancer.
-import { agir, vue } from "./etat.js";
-import { $, $$, esc, fmt, jourCourtSemaine, journeeDe, maj, nom, pastille, pluriel, quand, travail } from "./outils.js";
-import { brancherCartes, carte } from "./plan.js";
-import { ajouterUnTravail } from "./fiches.js";
+// « Aujourd'hui » : un aperçu de la session. Quoi étudier maintenant, et ce qui
+// s'en vient ; tout le reste se règle dans « Session ». Les avis sont ici aussi.
+import { agir, ui, vue } from "./etat.js";
+import { $, $$, esc, fmt, jourLong, journeeDe, maj, nom, pastille, pluriel, quand, somme, titreRevision, travail } from "./outils.js";
+import { avancement } from "./journee.js";
+import { noterUneSeance } from "./seances.js";
 
 const { invoke } = window.__TAURI__.core;
 
-const PROCHAINS = 5;
+const PROCHAINS = 3;
 
 // ---- Les avis, et le dossier LearnHarness d'un cours ---------------------------
 
@@ -64,39 +64,105 @@ export const coursLus = (cours) =>
         .join("")}</section>`
     : "";
 
-// ---- À venir, et « Si j'ai le temps » --------------------------------------------
+// ---- L'aperçu ------------------------------------------------------------------
 
-export function suite() {
-  const venir = vue.travaux.filter((i) => i.actif).sort((a, b) => a.d - b.d);
-  const el = $("#a-venir");
-  el.innerHTML = `<div class="rang serre"><h2>À venir</h2><span class="sp"></span><button type="button" class="ton" data-a="aj">Ajouter</button></div>
-    ${venir.slice(0, PROCHAINS).map((i) => carte(i, { courte: true })).join("") || '<p class="card">Rien à venir.</p>'}
-    <button type="button" class="ton" data-a="plan">Voir tout le plan</button>`;
-  el.querySelector("[data-a=aj]").addEventListener("click", ajouterUnTravail);
-  el.querySelector("[data-a=plan]").addEventListener("click", () => {
-    $("#tp").click();
-    montrerPage("session");
-    $("#plan").scrollIntoView({ block: "start" });
-  });
-  brancherCartes(el);
+const CROCHET = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></svg>';
 
-  const blocs = vue.si_temps.map(([d, k]) => [d, journeeDe(d).blocs.find((b) => b.k === k)]);
-  const plus = $("#si-temps");
-  plus.hidden = !blocs.length;
-  plus.innerHTML = `<h2>Si j'ai le temps</h2>${blocs
-    .map(([d, b], n) => {
+const allerA = (d) => {
+  ui.jour = d;
+  montrerPage("session");
+};
+
+// Ce qui reste à faire aujourd'hui, le plus pressé en premier, puis les
+// révisions courtes.
+function aFaire(t) {
+  const j = journeeDe(t);
+  const blocs = [...j.blocs].sort((a, b) => travail(b.id).urgence - travail(a.id).urgence);
+  return [
+    ...blocs.map((b) => {
       const i = travail(b.id);
-      return `<div class="card ok">
-        <p class="nom">${pastille(i)}<span>${esc(nom(i))}</span><span class="sp"></span><span>${fmt(b.h)}</span></p>
-        <p>${esc(b.quoi.join(", puis "))}</p>
-        <div class="rang"><p class="s">Prévu ${jourCourtSemaine(d)} · ${i.examen ? "examen" : "remise"} ${quand(i.d)}</p><span class="sp"></span><button type="button" class="ton" data-n="${n}">Faire aujourd'hui</button></div>
-      </div>`;
-    })
-    .join("")}`;
-  for (const q of $$("[data-n]", plus)) {
-    const [d, b] = blocs[+q.dataset.n];
-    q.addEventListener("click", () =>
-      agir({ type: "deplacer", d, k: b.k, vers: vue.aujourdhui }, `${maj(nom(travail(b.id)))} : ajouté à aujourd'hui.`),
-    );
-  }
+      return {
+        i,
+        h: b.h,
+        titre: nom(i),
+        quoi: b.quoi.join(", puis "),
+        echeance: `${i.examen ? "Examen" : "Remise"} ${quand(i.d)}`,
+        bloc: b,
+        fait: () => agir({ type: "noter", d: t, id: b.id, h: b.h, bloc: b.k }, avancement(b.id)),
+      };
+    }),
+    ...j.rappels.map((r) => ({
+      i: travail(r.id),
+      h: r.h,
+      titre: titreRevision(r.partie),
+      quoi: `Révision courte, ${vue.cours[travail(r.id).c].court}`,
+      fait: () => agir({ type: "revision_faite", d: t, k: r.k }, `${titreRevision(r.partie)} : fait.`),
+    })),
+  ];
+}
+
+export function aujourdhui() {
+  const t = vue.aujourdhui;
+  const [un, ...autres] = aFaire(t);
+  const fait = somme(journeeDe(t).faits.map((f) => f.h));
+  const reste = somme([un, ...autres].map((x) => x?.h ?? 0));
+  const hier = t > vue.debut ? journeeDe(t - 1).manques : [];
+  const venir = vue.travaux
+    .filter((i) => i.actif && i !== un?.i)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, PROCHAINS);
+  // Tout est fait : de quoi s'avancer, si le cœur y est.
+  const [avance] = un ? [] : vue.si_temps;
+  const plus = avance && journeeDe(avance[0]).blocs.find((b) => b.k === avance[1]);
+
+  const etat = un
+    ? `${fmt(reste)} à faire${fait ? `, ${fmt(fait)} de fait` : ""}`
+    : fait
+      ? `C'est tout pour aujourd'hui, ${fmt(fait)} de fait.`
+      : "Rien de prévu aujourd'hui.";
+  const el = $("#page-aujourdhui");
+  el.innerHTML = `
+    <div class="auj-tete"><h2>${maj(jourLong(t))}</h2><p>${etat}</p>
+      ${hier.length ? `<button type="button" class="txt lien" data-a="hier">Hier, il reste ${fmt(somme(hier.map((m) => m.h)))} à noter</button>` : ""}</div>
+    ${
+      un
+        ? `<section class="card auj-un">
+      <p class="nom">${pastille(un.i)}<span>${esc(un.titre)}</span><span class="sp"></span><span>${fmt(un.h)}</span></p>
+      <p>${esc(un.quoi)}</p>
+      ${un.echeance ? `<p class="s">${un.echeance}</p>` : ""}
+      <div class="act"><button type="button" class="fill" data-fait="0">C'est fait</button>${un.bloc ? '<button type="button" class="ton" data-a="cr">Compte rendu</button>' : ""}</div>
+    </section>`
+        : ""
+    }
+    ${
+      plus
+        ? `<section class="card ok auj-un"><p class="s">Si tu as encore du temps</p>
+      <p class="nom">${pastille(travail(plus.id))}<span>${esc(nom(travail(plus.id)))}</span><span class="sp"></span><span>${fmt(plus.h)}</span></p>
+      <p>${esc(plus.quoi.join(", puis "))}</p>
+      <div class="act"><button type="button" class="ton" data-a="avance">Faire aujourd'hui</button></div></section>`
+        : ""
+    }
+    <div class="lignes">${autres
+      .map(
+        (x, n) =>
+          `<div>${pastille(x.i)}<p>${esc(x.titre)}<span class="s">${esc(x.quoi)}</span></p><span class="s">${fmt(x.h)}</span><button type="button" class="ico rond" data-fait="${n + 1}" aria-label="${esc(x.titre)} : c'est fait" title="C'est fait">${CROCHET}</button></div>`,
+      )
+      .join("")}</div>
+    <section class="auj-suite"><h3>À venir</h3>
+      <div class="lignes">${venir.map((i) => `<div>${pastille(i)}<p>${esc(nom(i))}</p><span class="s">${quand(i.d)}</span></div>`).join("") || "<div><p>Rien à venir.</p></div>"}</div>
+      <button type="button" class="txt" data-a="session">Voir la session</button>
+    </section>`;
+
+  const taches = [un, ...autres];
+  for (const b of $$("[data-fait]", el)) b.addEventListener("click", () => taches[+b.dataset.fait].fait());
+  const clic = (a, f) => el.querySelector(`[data-a=${a}]`)?.addEventListener("click", f);
+  clic("cr", () => noterUneSeance(t, { bloc: un.bloc }));
+  clic("hier", () => allerA(t - 1));
+  clic("session", () => allerA(t));
+  clic("avance", () =>
+    agir(
+      { type: "deplacer", d: avance[0], k: plus.k, vers: t },
+      `${maj(nom(travail(plus.id)))} : ajouté à aujourd'hui.`,
+    ),
+  );
 }

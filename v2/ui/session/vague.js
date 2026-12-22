@@ -20,7 +20,6 @@ import {
   semaineChoisie,
   somme,
   journeeDe,
-  surAujourdhui,
 } from "./outils.js";
 import { ouvrirFiche } from "./fiches.js";
 import { semaine, choisirJour } from "./semaine.js";
@@ -443,8 +442,6 @@ export const bougerLaSemaine = (h) => {
 
 export function choisirSemaine(w) {
   const n = Math.max(0, Math.min(nbSemaines() - 1, w));
-  // Dans « Aujourd'hui », une autre semaine s'ouvre dans « Session ».
-  if (n !== semaineChoisie() && surAujourdhui()) montrerPage("session");
   if (n !== semaineChoisie()) choisirJour(n === vue.w0 ? vue.aujourdhui : lundi(n));
 }
 

@@ -1,5 +1,5 @@
-/* « Aujourd'hui » et « Session » : la vague, la semaine, la journée, le plan
-   et leurs fiches. Les couleurs viennent des rôles M3 de style.css ; seules celles des
+/* « Session » : la vague, la semaine, la journée, le plan et leurs fiches ;
+   et « Aujourd'hui », son aperçu. Les couleurs viennent des rôles M3 de style.css ; seules celles des
    cours et du ciel de la vague sont propres à cette page. */
 :root {
   --sky: #dff1ec;
@@ -55,10 +55,10 @@
   max-width: none;
   padding: 0 0 96px;
 }
-body:is([data-page="session"], [data-page="aujourdhui"]) {
+body[data-page="session"] {
   overflow-x: clip;
 }
-body:is([data-page="session"], [data-page="aujourdhui"]) .barre-haut {
+body[data-page="session"]:not(.vide) .barre-haut {
   position: static;
   height: 56px;
   width: min(100%, 1200px);
@@ -71,14 +71,94 @@ body:is([data-page="session"], [data-page="aujourdhui"]) .barre-haut {
   max-width: 40rem;
   margin: 16px auto;
 }
-/* Les morceaux propres à une des deux pages, et ceux qui attendent un plan. */
-body[data-page="aujourdhui"] .p-ses,
-body[data-page="session"] .p-auj,
-.vide .plein {
-  display: none !important;
+/* Sans plan, une seule page d'accueil pour « Aujourd'hui » et « Session ». */
+.vide :is(#page-aujourdhui, #page-session),
+body:not(.vide) #page-vide,
+body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
+  display: none;
 }
-body[data-page="aujourdhui"] #gauche {
-  display: grid !important;
+
+/* ---- « Aujourd'hui » : l'aperçu ---- */
+#page-aujourdhui {
+  max-width: 36rem;
+}
+.auj-tete {
+  padding-block: 8px 20px;
+}
+.vg .auj-tete h2 {
+  font-size: 28px;
+}
+.auj-tete p {
+  margin-top: 4px;
+  font-size: 16px;
+}
+.vg .auj-tete .lien {
+  margin-top: 4px;
+}
+.vg .auj-un {
+  padding: 20px;
+  border-radius: 24px;
+}
+.vg .auj-un .nom {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.auj-un .act {
+  margin-top: 8px;
+}
+.lignes {
+  margin-top: 8px;
+}
+.lignes > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding-inline: 20px 8px;
+}
+.lignes > div + div {
+  border-top: 1px solid var(--line);
+}
+.lignes p {
+  flex: 1;
+  padding-block: 8px;
+}
+.lignes .s {
+  white-space: nowrap;
+}
+.lignes p .s {
+  display: block;
+  white-space: normal;
+}
+.lignes .dot {
+  align-self: flex-start;
+  margin-top: 13px;
+}
+.rond svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--pri);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.auj-suite {
+  margin-top: 32px;
+}
+.vg .auj-suite h3 {
+  padding-inline: 20px;
+}
+.auj-suite .lignes > div {
+  min-height: 44px;
+  padding-inline-end: 20px;
+}
+.auj-suite .lignes .dot {
+  align-self: center;
+  margin: 0;
+}
+.auj-suite > .txt {
+  margin: 8px 0 0 10px;
 }
 .wrap {
   max-width: 1200px;
@@ -417,11 +497,6 @@ body[data-page="aujourdhui"] #gauche {
   min-height: 0;
   padding: 0;
   border-radius: 10px;
-}
-
-/* Dans « Aujourd'hui », la vague laisse la place à la journée. */
-body[data-page="aujourdhui"] #mer {
-  height: 220px;
 }
 
 /* La poignée qu'on tire. */
@@ -1111,8 +1186,7 @@ form.al.info {
   .col[hidden] {
     display: grid !important;
   }
-  #gauche,
-  #droite {
+  #gauche {
     gap: 24px;
   }
   #fiche {

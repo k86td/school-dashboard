@@ -86,14 +86,12 @@ function montrerPage(page) {
     } else b.removeAttribute("aria-current");
   }
   document.body.dataset.page = page;
-  // « Aujourd'hui » et « Session » partagent la même page.
-  const montree = page === "aujourdhui" ? "session" : page;
-  for (const p of ["session", "organiser", "reglages"]) {
-    document.getElementById(`page-${p}`).hidden = p !== montree;
+  for (const p of ["aujourdhui", "session", "organiser", "reglages"]) {
+    document.getElementById(`page-${p}`).hidden = p !== page;
   }
   window.scrollTo(0, 0);
   if (page === "organiser") afficherOrganiser();
-  else if (montree === "session") relireLePlan();
+  else if (page !== "reglages") relireLePlan();
 }
 
 for (const b of document.querySelectorAll("#onglets button")) {
