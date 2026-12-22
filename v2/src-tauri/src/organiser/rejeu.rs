@@ -219,15 +219,18 @@ mod tests {
         verifier_mat_1910(&mat.resultat().unwrap());
     }
 
-    /// De bout en bout avec le vrai PDF, s'il est là (il n'est pas dans le
-    /// dépôt : mets-le dans tests/donnees-organiser/prive/MAT-1910.pdf).
+    /// De bout en bout avec le vrai PDF, s'il est là (dans pdf/ pendant le
+    /// test sur lenoovo-pad, sinon dans prive/, ignoré par git).
     #[test]
     fn rejeu_du_vrai_pdf() {
-        let pdf = Path::new(DONNEES).join("prive").join("MAT-1910.pdf");
-        if !pdf.exists() {
-            eprintln!("{} absent : test sauté", pdf.display());
+        let Some(pdf) = ["pdf/MAT-1910_85859.pdf", "prive/MAT-1910.pdf"]
+            .iter()
+            .map(|f| Path::new(DONNEES).join(f))
+            .find(|p| p.exists())
+        else {
+            eprintln!("PDF MAT-1910 absent : test sauté");
             return;
-        }
+        };
         let rejeu = Rejeu {
             dossier: Path::new(DONNEES).join("cassettes"),
         };
