@@ -127,7 +127,7 @@ pub fn cours_a_relier(
 /// Nombre d'échéances montrées dans « À venir ».
 const A_VENIR_MAX: usize = 8;
 
-/// Une échéance de la bande « À venir » : « MAT-1910 · Partiel 1 · 26 févr. · J-70 ».
+/// Une échéance de la bande « À venir » : « MAT-1910 · Partiel 1 · 26 févr. · dans 70 jours ».
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct AVenir {
     /// Id de l'échéance, pour l'ouvrir dans « Modifier ».

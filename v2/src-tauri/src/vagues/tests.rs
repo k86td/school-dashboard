@@ -761,6 +761,21 @@ fn ce_qui_n_est_pas_note_devient_du_retard() {
     assert!(!etat.plan.manques.contains_key(&d));
     assert_eq!(etat.plan.faits[&d][0].h, m.h);
     assert!(etat.plan.travail(&m.id).unwrap().retard < retard);
+    // L'ajouter après coup, sans passer par ce qui était prévu, suffit aussi.
+    faire(
+        &mut etat,
+        t,
+        Action::Noter {
+            d: d.0 + 1,
+            id: m.id.clone(),
+            h: 0.5,
+            parties: None,
+            note: String::new(),
+            bloc: None,
+            manque: None,
+        },
+    );
+    assert!(etat.plan.manques.is_empty());
 }
 
 #[test]

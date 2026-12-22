@@ -1,8 +1,10 @@
 # Dashboard d'étude V2
 
-App de bureau Rust + Tauri v2. Deux pages : « Aujourd'hui » dit quoi étudier, dans quel ordre
-et combien de temps, avec la bande « À venir » (prochaines remises et examens, jours restants) ;
-« Organiser » lit tes plans de cours et PDF de projet. L'étude se fait dans LearnHarness.
+App de bureau Rust + Tauri v2. Trois pages : « Aujourd'hui » dit quoi étudier et combien de
+temps, avec la bande « À venir » (prochaines remises et examens, jours restants) ; « Session »
+montre les vagues d'effort jusqu'à la fin de la session, la semaine jour par jour et le plan, que
+l'app propose et que tu règles comme tu veux ; « Organiser » lit tes plans de cours et PDF de
+projet. L'étude se fait dans LearnHarness.
 La V1 (artifact Claude) reste dans `../src/` et n'est pas touchée.
 
 ## Lancer
@@ -46,8 +48,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    nouvelle session.
 4. **Échéances** : ajoute la balise `[sd]` dans tes événements SchoolDashboard (format plus bas).
    Sans `poids` ni `effort`, la ligne prend une valeur par défaut et le signale.
-5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : le temps dispo
-   en haut (heures d'école par semaine ÷ 7, réglable), la liste triée, puis « Si j'ai le temps ».
+5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : le temps prévu
+   en haut, ce que le plan met aujourd'hui (« C'est fait » le note), puis « Si j'ai le temps ».
    Si Google ou LearnHarness manque, un avis en haut le dit, avec le bouton pour régler ça.
 6. **Organiser** : dépose un plan de cours ou un PDF de projet (glisser-déposer ou « Choisir des
    fichiers »). L'app en garde une copie (`~/.local/share/ca.k86td.dashboard-etude/organiser/`
@@ -69,10 +71,26 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    depuis sa dernière analyse est marqué « Changée : avant … », avec Mettre à jour ou Garder
    l'ancienne ; une échéance modifiée à la main ou supprimée n'est pas remise.
    Le reste (titre, chapitres, ton texte dans l'événement) ne bouge pas.
-   La liste du jour remplit ton temps dispo en blocs d'au moins 30 minutes, quatre au plus,
-   ce qui arrive bientôt d'abord (poids × travail restant ÷ jours restants²). L'app ne demande
-   le dossier LearnHarness que d'un cours qui a des échéances, une fois.
-8. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
+   L'app ne demande le dossier LearnHarness que d'un cours qui a des échéances, une fois.
+8. **Session** : tout se fait à la main, et l'automatique remplit le reste.
+   - Tire la poignée de la vague (une semaine) ou celle d'une journée ; glisse un bloc vers un
+     autre jour ; vise un temps ou un % ; ajoute des heures, ce jour-là ou chaque jour, pour
+     prendre de l'avance dans un cours. « Remettre en auto » rend la main à l'app. « Annuler »
+     défait le dernier geste.
+   - Une journée passée se corrige : ce qui était prévu et pas noté y reste en pointillés, et
+     « Ajouter ce que j'ai oublié » le note après coup. À minuit, ce qui n'est pas noté devient
+     du retard, réparti de nouveau.
+   - Touche un travail dans le plan pour changer ses champs, ses parties, leurs % et leur durée.
+     « Estimations standard » règle la durée de départ de chaque sorte de travail.
+   - Le % d'un chapitre suit LearnHarness (les notions vues) ; un % mis à la main l'emporte,
+     jusqu'à « Suivre LearnHarness ».
+   - Révisions courtes : 15 minutes, 2, 7 et 21 jours après un chapitre fini. Tout se règle.
+   - Avec Google connecté, chaque séance notée est copiée dans SchoolDashboard (`type=etude`).
+9. **L'aide de Claude**, facultative : « Raconter à Claude » traduit un texte libre en % (« Alex a
+   fini le boîtier, le firmware est à 70 % ») et « Vérifier LearnHarness avec Claude » estime ce
+   que tu maîtrises d'après tes questions réussies et ratées. Claude propose, tu confirmes. Sans
+   Claude Code installé, ou l'aide coupée au bas du plan, la page n'en parle pas.
+10. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
 
 ## Tester l'analyse sans compte Claude
 
@@ -98,12 +116,12 @@ code de lecture et de vérification que le vrai, seule l'exécution de `claude` 
 
 - `ui/` : l'écran, en HTML, CSS et JS simples, sans build. Style Material Design 3 : rôles de
   couleur tirés de la graine `#4C7A4E` (schéma « tonal spot » de material-color-utilities), clair
-  et sombre, barre de navigation en bas (Aujourd'hui, Organiser, Réglages). Roboto si elle est
+  et sombre, barre de navigation en bas (Aujourd'hui, Session, Organiser, Réglages).
+  `ui/session/` : la page « Session », en modules (vague, semaine, journée, plan, fiches). Roboto si elle est
   installée, sinon la police du système (la CSP de l'app ne charge rien d'Internet).
 - `src-tauri/src/lib.rs` : point d'entrée commun au bureau et au futur mobile.
-- `src-tauri/src/today.rs` : l'écran « Aujourd'hui » (commande `today`) : le temps dispo (heures
-  d'école par jour, en attendant le vrai temps libre), la liste triée qui le remplit, « Si j'ai le
-  temps », et un avis simple quand Google ou LearnHarness manque.
+- `src-tauri/src/today.rs` : l'écran « Aujourd'hui » (commande `today`) : les blocs que le plan
+  met aujourd'hui, « Si j'ai le temps », et un avis simple quand Google ou LearnHarness manque.
 - `src-tauri/src/learnharness/` : lecture seule de LearnHarness derrière le trait `Source` ;
   `fichiers.rs` lit les sessions (`chats/*.json`) et leur cours (dossier LearnHarness nommé
   par son sigle, ex. `MAT-1900`), avec leur progression « 7/12 vus » : notions du plan
@@ -123,20 +141,22 @@ code de lecture et de vérification que le vrai, seule l'exécution de `claude` 
   `jeton_d_acces_app` donne un jeton valide (rafraîchi au besoin) aux tâches qui liront
   l'agenda. Portées demandées : liste des agendas (lecture) et événements (lecture et écriture).
   Commandes `etat_google`, `connecter_google`, `deconnecter_google` (révoque aussi le jeton).
-- `src-tauri/src/priorities.rs` : le calcul des priorités. Travail restant = effort × (1 −
-  progression) × écart du cours ; pression = travail restant ÷ heures d'école d'ici l'échéance ;
-  score = poids × pression. Un examen propose la matière non vue tant que tout n'est pas vu ;
-  les TP et projets d'équipe sont dans la même liste. Poids ou effort absent : 30 % et 10 h
-  pour un examen, 10 % et 5 h pour une remise, signalé sur la ligne. Commande `priorites`
-  (l'écran donne la date du jour) ; `today::repartir` range la liste dans le temps dispo.
+- `src-tauri/src/vagues/` : la page « Session ». `modele.rs` est ce qui est gardé (clé `plan` de
+  `reglages.json`), `calcul.rs` répartit le travail restant en semaines puis en journées,
+  `suivi.rs` suit les échéances, LearnHarness et les journées qui passent, `actions.rs` applique
+  les gestes, `vue.rs` prépare ce que l'écran reçoit, `aide.rs` parle à Claude. L'écran demande un
+  aperçu (`essayer_action`) pendant un geste, puis `agir` ; `annuler_action` revient en arrière.
+  `tests/donnees-vagues/` compare le calcul à celui de la maquette validée.
+- `src-tauri/src/priorities.rs` : les heures d'école par semaine et l'urgence d'un travail, pour
+  l'ordre des lignes du jour.
 - `src-tauri/src/organiser/` : la page « Organiser ». `mod.rs` garde les documents, les
   propositions et les échéances gardées dans l'app (`organiser.json`), et fait tourner la file
   d'analyse dans un fil à part. `claude.rs` cache Claude Code derrière le trait `Analyseur` :
   consigne en français, `--allowedTools Read`, résultat JSON vérifié (vraies dates, poids 0–100).
   Les tests passent par un faux analyseur et un faux script `claude`.
 - `src-tauri/src/settings.rs` : fichier de réglages local, `reglages.json` dans le dossier de
-  config de l'app (`~/.config/ca.k86td.dashboard-etude/` sous Linux) : heures d'école par semaine
-  et dossier LearnHarness. Fichier absent = valeurs par défaut. Panneau « Réglages » sous l'écran
+  config de l'app (`~/.config/ca.k86td.dashboard-etude/` sous Linux) : heures d'école par semaine,
+  dossier LearnHarness et plan de la session. Un fichier d'avant se lit toujours. Fichier absent = valeurs par défaut. Panneau « Réglages » sous l'écran
   (commandes `reglages` et `enregistrer_reglages`).
 
 ## Balise des échéances dans SchoolDashboard

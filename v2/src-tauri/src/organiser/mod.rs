@@ -1445,6 +1445,20 @@ mod tests {
             (e.date.as_str(), e.heure, e.poids),
             ("2027-03-05", None, Some(35.0))
         );
+        // Depuis la page Session : le nom, le cours et la sorte aussi.
+        let tout = Changement {
+            titre: Some("Quiz surprise".into()),
+            cours: Some(String::new()),
+            sorte: Some(crate::calendar::Sorte::Quiz),
+            ..c.clone()
+        };
+        modifier_locale(&m, &id, &tout).unwrap();
+        let e = m.charger().unwrap().echeances_locales[0].clone();
+        assert_eq!((e.titre.as_str(), e.cours), ("Quiz surprise", None));
+        assert_eq!(
+            (e.sorte, e.genre),
+            (Some(crate::calendar::Sorte::Quiz), Genre::Examen)
+        );
         assert!(modifier_locale(&m, "autre", &c).is_err());
         let mauvais = Changement {
             date: "mars".into(),
@@ -1453,6 +1467,48 @@ mod tests {
         assert!(modifier_locale(&m, &id, &mauvais).is_err());
         supprimer_locale(&m, &id).unwrap();
         assert!(m.charger().unwrap().echeances_locales.is_empty());
+        let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    /// Un fichier d'avant la page Session se lit tel quel, et ses chapitres
+    /// servent même quand ils n'ont pas été confirmés.
+    #[test]
+    fn chapitres_d_un_ancien_fichier() {
+        let a: Atelier = serde_json::from_value(serde_json::json!({
+            "documents": [],
+            "echeances_locales": [{
+                "id": "GEL-9999/quiz-1", "genre": "examen", "titre": "Quiz 1",
+                "cours": "GEL-9999", "date": "2027-01-29", "heure": null,
+                "poids": 5.0, "chapitres": ["c1"]
+            }],
+            "chapitres": { "GEL-9999": [{ "id": "c1", "titre": "Confirmé" }] }
+        }))
+        .unwrap();
+        assert_eq!(a.echeances_locales[0].titre, "Quiz 1");
+        assert_eq!(a.chapitres_connus()["GEL-9999"][0].titre, "Confirmé");
+
+        let m = magasin("chapitres-connus");
+        ajouter_document(&m, "plan.pdf", b"%PDF", None, "2026-11-20").unwrap();
+        let faux = Faux(Mutex::new(Vec::new()));
+        traiter_file(&m, &faux, &|_| Contexte::default(), &Vec::new).unwrap();
+        let mut a = m.charger().unwrap();
+        assert!(a.chapitres.is_empty());
+        let cours = a.documents[0].cours().unwrap();
+        let trouves = a.documents[0].resultat.clone().unwrap().chapitres;
+        assert_eq!(
+            a.chapitres_connus()
+                .get(&cours)
+                .cloned()
+                .unwrap_or_default(),
+            trouves
+        );
+        // Ceux qu'il a confirmés passent avant.
+        let siens = vec![Chapitre {
+            id: "c1".into(),
+            titre: "Le mien".into(),
+        }];
+        a.chapitres.insert(cours.clone(), siens.clone());
+        assert_eq!(a.chapitres_connus()[&cours], siens);
         let _ = fs::remove_dir_all(&m.dossier);
     }
 

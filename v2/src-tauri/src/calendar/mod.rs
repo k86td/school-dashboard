@@ -963,6 +963,67 @@ mod tests {
     }
 
     #[test]
+    fn appliquer_un_nom_un_cours_et_une_sorte() {
+        let mut ev = serde_json::json!({
+            "id": "ev1",
+            "summary": "Travail 1",
+            "description": "[sd] type=remise cours=GEL-9999 echeance=GEL-9999/travail-1 poids=5\n----\nNotes",
+            "start": { "date": "2027-03-05" },
+            "end": { "date": "2027-03-06" }
+        });
+        let c = Changement {
+            date: "2027-03-05".into(),
+            poids: Some(5.0),
+            effort: Some(4.5),
+            titre: Some("Quiz surprise".into()),
+            cours: Some("MAT-9998".into()),
+            sorte: Some(Sorte::Quiz),
+            ..Changement::default()
+        };
+        appliquer(&mut ev, &c, "America/Toronto");
+        let lue = echeance(&serde_json::from_value(ev.clone()).unwrap()).unwrap();
+        // L'id ne bouge pas : le plan retrouve son travail.
+        assert_eq!(lue.id, "GEL-9999/travail-1");
+        assert_eq!(lue.titre, "Quiz surprise");
+        assert_eq!(lue.cours.as_deref(), Some("MAT-9998"));
+        assert_eq!((lue.sorte, lue.genre), (Some(Sorte::Quiz), Genre::Examen));
+        assert_eq!(lue.effort, Some(4.5));
+        // Sans cours : la clé part.
+        let c = Changement {
+            cours: Some(String::new()),
+            ..c
+        };
+        appliquer(&mut ev, &c, "America/Toronto");
+        assert!(!ev["description"].as_str().unwrap().contains("cours="));
+    }
+
+    /// Une séance notée est copiée dans l'agenda, sans devenir une échéance.
+    #[test]
+    fn copie_d_une_seance() {
+        let ev = Seance {
+            date: "2027-01-31".into(),
+            echeance: "GEL-9999/tp-1".into(),
+            titre: "TP 1".into(),
+            cours: Some("GEL-9999".into()),
+            heures: 1.5,
+            quoi: vec!["Firmware : 40 % → 70 %".into()],
+            note: "Alex a fini le boîtier.".into(),
+        }
+        .evenement();
+        assert_eq!(ev["summary"], "TP 1 : 1 h 30");
+        assert_eq!(ev["start"]["date"], "2027-01-31");
+        assert_eq!(ev["end"]["date"], "2027-02-01");
+        let description = ev["description"].as_str().unwrap();
+        assert!(description.starts_with(
+            "[sd] type=etude cours=GEL-9999 echeance=GEL-9999/tp-1 statut=complet heures=1.5\n----\n"
+        ));
+        assert!(description.contains("Alex a fini le boîtier."));
+        let mut lu = ev.clone();
+        lu["id"] = "ev9".into();
+        assert!(echeance(&serde_json::from_value(lu).unwrap()).is_none());
+    }
+
+    #[test]
     fn sortes_d_echeances() {
         assert_eq!(Sorte::depuis("Laboratoire"), Some(Sorte::Labo));
         assert_eq!(Sorte::depuis("travail pratique"), Some(Sorte::Tp));

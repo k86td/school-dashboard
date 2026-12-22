@@ -875,6 +875,8 @@ html {
   padding: 0 20px 28px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Le champ choisi ne passe pas sous les boutons du bas. */
+  scroll-padding-bottom: 76px;
 }
 /* « Garder » reste à portée quand la fiche est longue. */
 .finir {
@@ -1014,6 +1016,14 @@ html {
   margin-top: 12px;
 }
 
+@media (max-width: 480px) {
+  .vg .sem .ico {
+    width: 36px;
+  }
+  .sem .step b {
+    min-width: 58px;
+  }
+}
 @media (max-width: 380px) {
   .vg .hd {
     font-size: 12.5px;

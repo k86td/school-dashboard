@@ -483,6 +483,11 @@ impl Etat {
                 noter(p, *d, id, h, parties.as_ref(), note, *d < t)?;
                 if let Some((j, k)) = manque {
                     oublier(p, *j, k);
+                } else if let Some(l) = p.manques.get_mut(&Jour(*d)) {
+                    // Noter le même travail ce jour-là répond à ce qui était
+                    // prévu et pas noté.
+                    l.retain(|m| m.id != *id);
+                    p.manques.retain(|_, l| !l.is_empty());
                 }
             }
             Action::Corriger {
