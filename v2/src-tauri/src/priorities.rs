@@ -7,11 +7,15 @@
 //!   réel/prévu du cours.
 //! - **Pression** = travail restant ÷ heures d'école d'ici l'échéance.
 //!   Au-dessus de 1, le temps ne suffit pas.
-//! - **Score** = pondération (% de la note) × pression.
+//! - **Urgence** (le score) = pondération (% de la note) × travail restant
+//!   ÷ jours restants². Diviser par le carré des jours fait monter vite ce
+//!   qui arrive bientôt : un gros projet dans quatre mois ne passe pas
+//!   devant une remise dans un mois.
 //!
-//! La liste suit le score, du plus haut au plus bas. Le temps proposé pour
-//! aujourd'hui est la part du jour du travail restant (travail restant ÷
-//! jours restants).
+//! La liste suit l'urgence, de la plus haute à la plus basse. Le temps
+//! proposé pour aujourd'hui part de la part du jour du travail restant
+//! (travail restant ÷ jours restants), en blocs d'au moins 30 minutes (voir
+//! `today::repartir`).
 //!
 //! Règle d'examen : tant que toute la matière d'un examen n'est pas vue, sa
 //! ligne propose de voir la matière non vue. Une fois tout vu, il ne reste
@@ -200,7 +204,7 @@ fn priorite(e: &Echeance, aujourdhui: i64, entrees: &Entrees) -> Option<Priorite
         minutes_restantes,
         minutes_du_jour,
         pression,
-        score: poids * pression,
+        score: poids * heures_restantes / (jours * jours),
         estimation_par_defaut: e.poids.is_none() || e.effort.is_none(),
     })
 }
@@ -319,7 +323,7 @@ mod tests {
         assert_eq!(p.minutes_restantes, 360); // 10 h × 60 %
         assert_eq!(p.minutes_du_jour, 60); // 360 ÷ 6
         assert!((p.pression - 0.5).abs() < 1e-6); // 6 h ÷ (6 j × 2 h)
-        assert!((p.score - 12.5).abs() < 1e-4); // 25 × 0,5
+        assert!((p.score - 25.0 * 6.0 / 36.0).abs() < 1e-4); // 25 % × 6 h ÷ 6 j²
         assert_eq!(p.quoi, "Voir la matière non vue");
         assert_eq!(p.progression, Some(Progression { vus: 4, total: 10 }));
         assert!(!p.estimation_par_defaut);
@@ -378,6 +382,19 @@ mod tests {
     }
 
     #[test]
+    fn ce_qui_arrive_bientot_passe_devant() {
+        // Un projet de 15 h dans 115 jours contre une étape de 6 h dans 31.
+        let mut projet = echeance("projet", Genre::Remise, "GEL-9999", "2027-06-01");
+        projet.poids = Some(15.0);
+        projet.effort = Some(15.0);
+        let mut etape = echeance("etape", Genre::Remise, "GEL-9999", "2027-03-08");
+        etape.poids = Some(5.0);
+        etape.effort = Some(6.0);
+        let liste = calcul(&[projet, etape], &[]);
+        assert_eq!(liste[0].echeance, "etape");
+    }
+
+    #[test]
     fn valeurs_par_defaut_signalees() {
         let mut v1 = echeance("v1", Genre::Examen, "MAT-1900", "2027-02-16");
         v1.poids = None;
@@ -385,7 +402,7 @@ mod tests {
         let p = &calcul(&[v1], &[])[0];
         assert!(p.estimation_par_defaut);
         assert_eq!(p.minutes_restantes, (EFFORT_EXAMEN_H * 60.0) as u32);
-        assert!((p.score - POIDS_EXAMEN * 0.5).abs() < 1e-4); // 10 h ÷ 20 h
+        assert!((p.score - POIDS_EXAMEN * 10.0 / 100.0).abs() < 1e-4); // 10 h ÷ 10 j²
     }
 
     #[test]

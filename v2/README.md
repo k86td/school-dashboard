@@ -63,11 +63,15 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    marquée « Passée », sans rien demander. Avant la première analyse, lance `claude` une fois
    dans un terminal pour te connecter à ton compte : sinon l'analyse échoue et la carte le dit.
 7. **Réorganiser en cours de session** : touche une carte d'« À venir » ou une ligne du jour
-   pour ouvrir « Modifier » : date, heure (vide : toute la journée), poids, ou Supprimer (deux
-   touchers ; dans SchoolDashboard, l'événement va dans la corbeille de Google Agenda). Un plan
-   de cours mis à jour : Réanalyser. Une échéance déjà confirmée dont la date, l'heure ou le
-   poids a changé est marquée « Changée : avant … », avec Mettre à jour ou Garder l'ancienne.
-   Le reste (titre, effort, chapitres, ton texte dans l'événement) ne bouge pas.
+   pour ouvrir « Modifier » : date, heure (vide : toute la journée), poids, travail estimé en
+   heures, ou Supprimer (deux touchers ; dans SchoolDashboard, l'événement va dans la corbeille
+   de Google Agenda). Un plan de cours mis à jour : Réanalyser. Seul ce que le document a changé
+   depuis sa dernière analyse est marqué « Changée : avant … », avec Mettre à jour ou Garder
+   l'ancienne ; une échéance modifiée à la main ou supprimée n'est pas remise.
+   Le reste (titre, chapitres, ton texte dans l'événement) ne bouge pas.
+   La liste du jour remplit ton temps dispo en blocs d'au moins 30 minutes, quatre au plus,
+   ce qui arrive bientôt d'abord (poids × travail restant ÷ jours restants²). L'app ne demande
+   le dossier LearnHarness que d'un cours qui a des échéances, une fois.
 8. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
 
 ## Tester l'analyse sans compte Claude

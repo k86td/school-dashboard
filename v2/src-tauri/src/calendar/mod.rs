@@ -348,6 +348,9 @@ pub struct NouvelleEcheance {
     pub chapitres: Vec<String>,
     #[serde(default)]
     pub sorte: Option<Sorte>,
+    /// Heures estimées, données dans « Modifier ». `None` : selon la sorte.
+    #[serde(default)]
+    pub effort: Option<f32>,
 }
 
 impl NouvelleEcheance {
@@ -366,6 +369,9 @@ impl NouvelleEcheance {
         b.push_str(&format!(" echeance={}", self.id));
         if let Some(p) = self.poids {
             b.push_str(&format!(" poids={p}"));
+        }
+        if let Some(h) = self.effort {
+            b.push_str(&format!(" effort={h}"));
         }
         if !self.chapitres.is_empty() {
             b.push_str(&format!(" chapitres={}", self.chapitres.join(",")));
@@ -419,7 +425,7 @@ impl NouvelleEcheance {
             date: self.date.clone(),
             heure: self.heure.clone(),
             poids: self.poids,
-            effort: None,
+            effort: self.effort,
             chapitres: self.chapitres.clone(),
             sorte: self.sorte,
         }
@@ -456,6 +462,9 @@ pub struct Changement {
     pub heure: Option<String>,
     /// % de la note, ou `None` : pas de poids (valeur par défaut).
     pub poids: Option<f32>,
+    /// Heures de travail estimées, ou `None` : estimation selon la sorte.
+    #[serde(default)]
+    pub effort: Option<f32>,
 }
 
 impl Changement {
@@ -478,6 +487,11 @@ impl Changement {
         if let Some(p) = self.poids {
             if !(p.is_finite() && (0.0..=100.0).contains(&p)) {
                 return Err("Le poids doit être entre 0 et 100 %.".into());
+            }
+        }
+        if let Some(h) = self.effort {
+            if !(h.is_finite() && h > 0.0 && h <= 500.0) {
+                return Err("L'effort doit être entre 0 et 500 heures.".into());
             }
         }
         Ok(())
@@ -532,6 +546,8 @@ pub fn appliquer(ev: &mut serde_json::Value, c: &Changement, fuseau: &str) {
     let description = ev["description"].as_str().unwrap_or("").to_string();
     let poids = c.poids.map(|p| p.to_string());
     let description = changer_cle(&description, "poids", poids.as_deref());
+    let effort = c.effort.map(|h| h.to_string());
+    let description = changer_cle(&description, "effort", effort.as_deref());
     let examen =
         balise(&description).is_some_and(|b| b.get("type").map(String::as_str) == Some("examen"));
     let duree = match (
@@ -712,6 +728,7 @@ mod tests {
             poids: Some(30.0),
             chapitres: vec!["c1".into(), "c2".into()],
             sorte: Some(Sorte::Examen),
+            effort: None,
         };
         assert!(e.balise().ends_with(" sorte=examen"));
         let ev = e.evenement("America/Toronto");
@@ -803,6 +820,7 @@ mod tests {
             date: date.into(),
             heure: heure.map(String::from),
             poids,
+            effort: None,
         };
         assert!(c("2027-03-12", Some("18:30"), Some(25.0))
             .verifier()
@@ -828,6 +846,7 @@ mod tests {
             date: "2027-03-12".into(),
             heure: Some("09:00".into()),
             poids: Some(35.0),
+            effort: None,
         };
         appliquer(&mut ev, &c, "America/Vancouver");
         // La durée (1 h 50) et le fuseau de l'événement sont gardés.
@@ -850,6 +869,7 @@ mod tests {
             date: "2027-03-19".into(),
             heure: None,
             poids: None,
+            effort: None,
         };
         appliquer(&mut ev, &c, "America/Toronto");
         assert_eq!(ev["start"], serde_json::json!({ "date": "2027-03-19" }));
@@ -860,6 +880,7 @@ mod tests {
             date: "2027-03-19".into(),
             heure: Some("13:00".into()),
             poids: None,
+            effort: None,
         };
         appliquer(&mut ev, &c, "America/Toronto");
         assert_eq!(ev["end"]["dateTime"], "2027-03-19T16:00:00");

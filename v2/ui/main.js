@@ -80,7 +80,6 @@ function ligne(l) {
   if (l.progression) puces.append(puce(`${l.progression.vus}/${l.progression.total} vus`));
   li.append(puces);
   if (l.progression) li.append(progres(l.progression));
-  if (l.estimation_par_defaut) li.append(div("note", "Poids ou effort absent : valeur par défaut."));
   return li;
 }
 
@@ -146,30 +145,30 @@ function avis(a) {
 }
 
 // Un dossier LearnHarness sans sigle : on demande une seule fois son cours.
-function aNommer(d) {
+// Un cours qui a des échéances sans dossier LearnHarness connu : « Dans
+// quel dossier LearnHarness étudies-tu GEL-9999 ? », avec les dossiers sans
+// sigle (le plus récent d'abord), OK ou « Pas dans LearnHarness ».
+function aRelier(c) {
   const li = document.createElement("li");
   const form = document.createElement("form");
   const question = document.createElement("label");
-  question.textContent = `Quel cours est le dossier « ${d.chemin} » ?`;
-  const champ = document.createElement("input");
-  champ.type = "text";
-  champ.placeholder = "MAT-1900";
-  champ.spellcheck = false;
-  champ.autocapitalize = "characters";
-  question.append(champ);
+  question.textContent = `Dans quel dossier LearnHarness étudies-tu ${c.sigle} ?`;
+  const choix = document.createElement("select");
+  for (const d of c.dossiers) choix.append(new Option(d.chemin, d.id));
+  question.append(choix);
   const ok = document.createElement("button");
   ok.type = "submit";
   ok.textContent = "OK";
   ok.className = "texte";
-  const pasUnCours = document.createElement("button");
-  pasUnCours.type = "button";
-  pasUnCours.textContent = "Pas un cours";
-  pasUnCours.className = "texte";
+  const aucun = document.createElement("button");
+  aucun.type = "button";
+  aucun.textContent = "Pas dans LearnHarness";
+  aucun.className = "texte";
   const info = document.createElement("p");
   info.className = "discret";
-  const nommer = async (sigle) => {
+  const agir = async (action) => {
     try {
-      remplirReglages(await invoke("nommer_dossier", { id: d.id, nom: d.nom, sigle }));
+      remplirReglages(await action());
       afficher();
     } catch (erreur) {
       info.textContent = String(erreur);
@@ -177,10 +176,11 @@ function aNommer(d) {
   };
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    nommer(champ.value);
+    const d = c.dossiers.find((x) => x.id === choix.value);
+    agir(() => invoke("nommer_dossier", { id: d.id, nom: d.nom, sigle: c.sigle }));
   });
-  pasUnCours.addEventListener("click", () => nommer(null));
-  form.append(question, ok, pasUnCours, info);
+  aucun.addEventListener("click", () => agir(() => invoke("cours_hors_learnharness", { sigle: c.sigle })));
+  form.append(question, ok, aucun, info);
   li.append(form);
   return li;
 }
@@ -269,6 +269,7 @@ function ouvrirModifier(id) {
   document.getElementById("modifier-date").value = e.date;
   document.getElementById("modifier-heure").value = e.heure ?? "";
   document.getElementById("modifier-poids").value = e.poids ?? "";
+  document.getElementById("modifier-effort").value = e.effort ?? "";
   const supprimer = document.getElementById("modifier-supprimer");
   supprimer.textContent = "Supprimer";
   delete supprimer.dataset.confirmer;
@@ -297,10 +298,13 @@ document.getElementById("modifier-form").addEventListener("submit", (ev) => {
   const heure = document.getElementById("modifier-heure").value.slice(0, 5) || null;
   const texte = document.getElementById("modifier-poids").value.trim().replace(",", ".");
   const poids = texte === "" ? null : Number(texte);
+  const texteEffort = document.getElementById("modifier-effort").value.trim().replace(",", ".");
+  const effort = texteEffort === "" ? null : Number(texteEffort);
   if (!date) return erreurModifier("Choisis une date.");
   if (poids != null && !(poids >= 0 && poids <= 100)) return erreurModifier("Le poids doit être entre 0 et 100 %.");
+  if (effort != null && !(effort > 0 && effort <= 500)) return erreurModifier("L'effort doit être entre 0 et 500 heures.");
   agirModifier(() =>
-    invoke("modifier_echeance", { id: e.id, evenement: e.evenement, changement: { date, heure, poids } }),
+    invoke("modifier_echeance", { id: e.id, evenement: e.evenement, changement: { date, heure, poids, effort } }),
   );
 });
 
@@ -339,7 +343,7 @@ async function afficher() {
   dispo.textContent = a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
   dispo.hidden = !dispo.textContent || document.getElementById("page-aujourdhui").hidden;
   document.getElementById("avis").replaceChildren(...a.avis.map(avis));
-  document.getElementById("a-nommer").replaceChildren(...(a.a_nommer ?? []).map(aNommer));
+  document.getElementById("a-nommer").replaceChildren(...(a.a_relier ?? []).map(aRelier));
   document.getElementById("lignes").replaceChildren(...a.lignes.map(ligne));
   document.getElementById("bloc-lignes").hidden = a.lignes.length === 0;
   document.getElementById("si-temps").replaceChildren(...a.si_jai_le_temps.map(ligne));

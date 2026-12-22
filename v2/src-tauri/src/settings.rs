@@ -41,6 +41,9 @@ pub struct Reglages {
     /// Commande qui lance Claude Code pour la page « Organiser ». `None` :
     /// `claude`, cherché dans le PATH.
     pub commande_claude: Option<String>,
+    /// Sigles de cours qui ont des échéances mais pas de dossier dans
+    /// LearnHarness : l'app ne demande plus leur dossier.
+    pub cours_hors_learnharness: Vec<String>,
 }
 
 /// Le sigle d'un dossier LearnHarness, donné une seule fois dans l'app.
@@ -190,7 +193,9 @@ pub fn reglages(app: tauri::AppHandle) -> Result<Panneau, String> {
 pub fn enregistrer_reglages(app: tauri::AppHandle, reglages: Reglages) -> Result<Panneau, String> {
     let mut reglages = reglages.valider()?;
     // Le formulaire ne montre pas les sigles des dossiers : on garde ceux du fichier.
-    reglages.sigles_dossiers = de_l_app(&app)?.sigles_dossiers;
+    let fichier = de_l_app(&app)?;
+    reglages.sigles_dossiers = fichier.sigles_dossiers;
+    reglages.cours_hors_learnharness = fichier.cours_hors_learnharness;
     sauver(&chemin(&app)?, &reglages)?;
     Ok(panneau(reglages))
 }
@@ -222,6 +227,24 @@ pub fn nommer_dossier(
     sigle: Option<String>,
 ) -> Result<Panneau, String> {
     let reglages = nommer(de_l_app(&app)?, id, nom, sigle)?;
+    sauver(&chemin(&app)?, &reglages)?;
+    Ok(panneau(reglages))
+}
+
+/// Note qu'un cours n'a pas de dossier dans LearnHarness (bouton « Pas dans
+/// LearnHarness ») : l'app ne le demande plus.
+pub fn hors_learnharness(mut reglages: Reglages, sigle: &str) -> Result<Reglages, String> {
+    let sigle = normaliser_sigle(sigle)?;
+    if !reglages.cours_hors_learnharness.contains(&sigle) {
+        reglages.cours_hors_learnharness.push(sigle);
+    }
+    Ok(reglages)
+}
+
+/// Commande appelée par l'écran : un cours sans dossier LearnHarness.
+#[tauri::command]
+pub fn cours_hors_learnharness(app: tauri::AppHandle, sigle: String) -> Result<Panneau, String> {
+    let reglages = hors_learnharness(de_l_app(&app)?, &sigle)?;
     sauver(&chemin(&app)?, &reglages)?;
     Ok(panneau(reglages))
 }
@@ -273,6 +296,7 @@ mod tests {
                 },
             )]),
             commande_claude: Some("/run/current-system/sw/bin/claude".into()),
+            cours_hors_learnharness: vec!["GEL-9999".into()],
         };
         sauver(&f, &r).unwrap();
         assert_eq!(charger(&f), Ok(r));

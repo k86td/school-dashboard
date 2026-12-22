@@ -34,9 +34,6 @@ pub struct Ligne {
     pub jours_restants: u32,
     /// « 7/12 vus », pour un examen.
     pub progression: Option<Progression>,
-    /// Vrai si le poids ou l'effort manquait et qu'une valeur par défaut a
-    /// été prise : la ligne le signale.
-    pub estimation_par_defaut: bool,
 }
 
 /// Ce que l'écran peut proposer de faire à côté d'un avis.
@@ -65,8 +62,9 @@ pub struct Aujourdhui {
     /// Texte à montrer quand la liste est vide et qu'aucun avis ne
     /// l'explique déjà.
     pub vide: Option<String>,
-    /// Dossiers LearnHarness dont l'écran demande le sigle.
-    pub a_nommer: Vec<DossierANommer>,
+    /// Cours qui ont des échéances mais aucun dossier LearnHarness connu :
+    /// l'écran demande dans quel dossier ils s'étudient.
+    pub a_relier: Vec<CoursARelier>,
     /// La progression de chaque cours lue dans LearnHarness, montrée quand la
     /// liste est vide (pas encore d'échéances) : on voit que la lecture marche.
     pub cours: Vec<ApercuCours>,
@@ -75,6 +73,46 @@ pub struct Aujourdhui {
     /// Toutes les échéances à venir, telles quelles : « Modifier » s'ouvre
     /// avec leur jour, leur heure et leur poids.
     pub echeances: Vec<Echeance>,
+}
+
+/// Un cours qui a des échéances (ex. GEL-9999) sans dossier LearnHarness
+/// connu : « Dans quel dossier LearnHarness étudies-tu GEL-9999 ? ». Les
+/// dossiers proposés sont ceux qui n'ont pas encore de sigle, le plus
+/// récemment utilisé d'abord.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CoursARelier {
+    pub sigle: String,
+    pub dossiers: Vec<DossierANommer>,
+}
+
+/// Les cours à relier : ceux des échéances à venir qui n'ont ni dossier
+/// LearnHarness, ni la mention « pas dans LearnHarness ». Rien à demander
+/// s'il n'y a aucun dossier sans sigle à proposer. Un dossier d'une session
+/// finie n'est donc jamais demandé pour lui-même.
+pub fn cours_a_relier(
+    aujourdhui: &str,
+    echeances: &[Echeance],
+    connus: &[String],
+    hors_learnharness: &[String],
+    dossiers: &[DossierANommer],
+) -> Vec<CoursARelier> {
+    if dossiers.is_empty() {
+        return Vec::new();
+    }
+    let mut sigles: Vec<String> = Vec::new();
+    for e in echeances.iter().filter(|e| e.date.as_str() >= aujourdhui) {
+        let Some(c) = &e.cours else { continue };
+        if !connus.contains(c) && !hors_learnharness.contains(c) && !sigles.contains(c) {
+            sigles.push(c.clone());
+        }
+    }
+    sigles
+        .into_iter()
+        .map(|sigle| CoursARelier {
+            sigle,
+            dossiers: dossiers.to_vec(),
+        })
+        .collect()
 }
 
 /// Nombre d'échéances montrées dans « À venir ».
@@ -230,7 +268,8 @@ pub fn assembler_avec(
             noms_cours = l.noms_cours;
             let nb_sessions = l.sessions.len();
             let c = par_cours(l.sessions);
-            // Des dossiers à nommer : l'écran demande leur sigle à la place.
+            // Des dossiers sans sigle : l'écran les proposera pour les cours
+            // des échéances, pas d'avis ici.
             if c.is_empty() && a_nommer.is_empty() {
                 avis.push(if l.nb_dossiers == 0 {
                     Avis {
@@ -280,8 +319,8 @@ pub fn assembler_avec(
             lignes: Vec::new(),
             si_jai_le_temps: Vec::new(),
             avis,
-            vide: None,
-            a_nommer,
+            vide: Some("Pour commencer, dépose un plan de cours dans Organiser.".into()),
+            a_relier: Vec::new(),
             cours: apercu,
             a_venir: Vec::new(),
             echeances: Vec::new(),
@@ -302,13 +341,20 @@ pub fn assembler_avec(
         .cloned()
         .collect();
     ecran.avis = avis;
-    ecran.a_nommer = a_nommer;
+    let connus: Vec<String> = cours.iter().map(|c| c.sigle.clone()).collect();
+    ecran.a_relier = cours_a_relier(
+        aujourdhui,
+        &echeances,
+        &connus,
+        &reglages.cours_hors_learnharness,
+        &a_nommer,
+    );
     if ecran.lignes.is_empty() && ecran.si_jai_le_temps.is_empty() {
         ecran.cours = apercu;
     }
     if classees.is_empty() {
         ecran.vide = Some(if echeances.is_empty() {
-            "Aucune échéance à venir dans SchoolDashboard.".into()
+            "Aucune échéance à venir. Dépose un plan de cours dans Organiser.".into()
         } else {
             "Rien à faire aujourd'hui.".into()
         });
@@ -316,14 +362,30 @@ pub fn assembler_avec(
     ecran
 }
 
-/// Range les priorités (déjà triées) dans le temps disponible : chaque
-/// ligne prend sa part du jour, coupée au temps encore libre. Quand il n'en
-/// reste plus, la suite va dans « Si j'ai le temps », avec sa part du jour.
+/// Un bloc d'étude dure au moins 30 minutes : moins, ça ne vaut pas la
+/// peine de s'y mettre.
+pub const BLOC_MIN: u32 = 30;
+
+/// Au plus quatre blocs par jour, pour que la liste reste courte.
+pub const LIGNES_MAX: usize = 4;
+
+fn aux_5_minutes(minutes: u32) -> u32 {
+    minutes.div_ceil(5) * 5
+}
+
+/// Range les priorités (déjà triées) dans le temps disponible, en blocs
+/// d'au moins 30 minutes (sauf s'il reste moins de travail que ça), quatre
+/// au plus. Chaque bloc prend sa part du jour ; le temps qui reste ensuite
+/// va aux premières lignes, jusqu'à leur travail restant. Ce qui ne rentre
+/// pas va dans « Si j'ai le temps ».
 pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
     let mut libre = minutes_dispo;
-    let mut lignes = Vec::new();
+    let mut lignes: Vec<Ligne> = Vec::new();
+    let mut restes: Vec<u32> = Vec::new();
     let mut si_jai_le_temps = Vec::new();
     for p in priorites {
+        let reste = aux_5_minutes(p.minutes_restantes);
+        let bloc = aux_5_minutes(p.minutes_du_jour.max(BLOC_MIN)).min(reste);
         let mut ligne = Ligne {
             id: p.echeance.clone(),
             cours: p.cours.clone().unwrap_or_else(|| "—".into()),
@@ -334,15 +396,23 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
             minutes: p.minutes_du_jour,
             jours_restants: p.jours_restants,
             progression: p.progression,
-            estimation_par_defaut: p.estimation_par_defaut,
         };
-        if libre == 0 {
-            si_jai_le_temps.push(ligne);
-        } else {
-            ligne.minutes = ligne.minutes.min(libre);
-            libre -= ligne.minutes;
+        let pris = bloc.min(libre);
+        if lignes.len() < LIGNES_MAX && pris > 0 && pris >= bloc.min(BLOC_MIN) {
+            ligne.minutes = pris;
+            libre -= pris;
             lignes.push(ligne);
+            restes.push(reste);
+        } else {
+            ligne.minutes = bloc;
+            si_jai_le_temps.push(ligne);
         }
+    }
+    // Le temps qui reste va aux premières lignes, sans dépasser leur travail.
+    for (ligne, reste) in lignes.iter_mut().zip(&restes) {
+        let ajout = (reste.saturating_sub(ligne.minutes).min(libre) / 5) * 5;
+        ligne.minutes += ajout;
+        libre -= ajout;
     }
     Aujourdhui {
         minutes_dispo,
@@ -350,7 +420,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
         si_jai_le_temps,
         avis: Vec::new(),
         vide: None,
-        a_nommer: Vec::new(),
+        a_relier: Vec::new(),
         cours: Vec::new(),
         a_venir: Vec::new(),
         echeances: Vec::new(),
@@ -450,6 +520,26 @@ pub(crate) mod tests {
             a.lignes[0].progression,
             Some(Progression { vus: 7, total: 12 })
         );
+    }
+
+    #[test]
+    fn blocs_d_au_moins_30_minutes() {
+        // Six échéances lointaines : parts du jour de 5 à 15 min.
+        let mut liste: Vec<Priorite> = (0..6).map(|i| priorite(&format!("e{i}"), 5 + i)).collect();
+        for p in &mut liste {
+            p.minutes_restantes = 600;
+        }
+        let a = repartir(&liste, 130);
+        let minutes: Vec<u32> = a.lignes.iter().map(|l| l.minutes).collect();
+        // Quatre blocs de 30 min, puis les 10 min qui restent au premier.
+        assert_eq!(minutes, [40, 30, 30, 30]);
+        assert_eq!(a.si_jai_le_temps.len(), 2);
+        assert_eq!(a.si_jai_le_temps[0].minutes, 30);
+        // Un petit travail reste petit : 10 min, pas 30.
+        let mut petit = priorite("petit", 5);
+        petit.minutes_restantes = 10;
+        let a = repartir(&[petit], 130);
+        assert_eq!(a.lignes[0].minutes, 10);
     }
 
     #[test]
@@ -557,7 +647,10 @@ pub(crate) mod tests {
     fn google_pas_configure() {
         let a = ecran(Echeances::PasConfigure, Ok(mat(4, 10)));
         assert!(a.lignes.is_empty());
-        assert_eq!(a.vide, None);
+        assert_eq!(
+            a.vide.as_deref(),
+            Some("Pour commencer, dépose un plan de cours dans Organiser.")
+        );
         assert_eq!(a.avis.len(), 1);
         assert_eq!(a.avis[0].action, Some(Action::OuvrirReglages));
     }
@@ -581,9 +674,10 @@ pub(crate) mod tests {
         let a = ecran(Echeances::Lues(vec![partiel()]), Ok(Vec::new()));
         assert_eq!(a.avis.len(), 1);
         assert_eq!(a.avis[0].action, Some(Action::OuvrirReglages));
-        // Rien vu : 10 h sur 6 jours, part du jour 100 min.
+        // Rien vu : 10 h sur 6 jours, part du jour 100 min, puis le reste
+        // du temps dispo va à cette seule ligne.
         assert_eq!(a.lignes.len(), 1);
-        assert_eq!(a.lignes[0].minutes, 100);
+        assert_eq!(a.lignes[0].minutes, a.minutes_dispo.max(100));
         assert_eq!(a.lignes[0].progression, None);
     }
 
@@ -636,8 +730,30 @@ pub(crate) mod tests {
             Ok(lecture),
         );
         assert!(a.avis.is_empty());
-        assert_eq!(a.a_nommer.len(), 1);
+        // MAT-1900 a une échéance mais pas de dossier : on propose Math2.
+        assert_eq!(a.a_relier.len(), 1);
+        assert_eq!(a.a_relier[0].sigle, "MAT-1900");
+        assert_eq!(a.a_relier[0].dossiers[0].nom, "Math2");
         assert_eq!(a.lignes.len(), 1);
+        // « Pas dans LearnHarness » : on ne le demande plus.
+        let mut r = reglages();
+        r.cours_hors_learnharness = vec!["MAT-1900".into()];
+        let lecture = Lecture {
+            sessions: vec![session(None, None)],
+            a_nommer: vec![DossierANommer {
+                id: "f_math".into(),
+                nom: "Math2".into(),
+                chemin: "Automne 2026 / Math2".into(),
+            }],
+            ..Lecture::default()
+        };
+        let a = assembler(
+            "2027-02-06",
+            &r,
+            Echeances::Lues(vec![partiel()]),
+            Ok(lecture),
+        );
+        assert!(a.a_relier.is_empty());
     }
 
     #[test]
@@ -657,19 +773,11 @@ pub(crate) mod tests {
         let sans = ecran(Echeances::Lues(Vec::new()), Ok(mat(0, 1)));
         assert_eq!(
             sans.vide.as_deref(),
-            Some("Aucune échéance à venir dans SchoolDashboard.")
+            Some("Aucune échéance à venir. Dépose un plan de cours dans Organiser.")
         );
         // Un examen dont toute la matière est vue : rien à faire.
         let fini = ecran(Echeances::Lues(vec![partiel()]), Ok(mat(10, 10)));
         assert_eq!(fini.vide.as_deref(), Some("Rien à faire aujourd'hui."));
-    }
-
-    #[test]
-    fn ligne_signale_l_estimation_par_defaut() {
-        let mut e = partiel();
-        e.poids = None;
-        let a = ecran(Echeances::Lues(vec![e]), Ok(mat(4, 10)));
-        assert!(a.lignes[0].estimation_par_defaut);
     }
 
     /// Données faites avec le code de LearnHarness, rangées comme chez Tristan :
@@ -716,10 +824,39 @@ pub(crate) mod tests {
     fn premier_lancement_sur_une_vraie_structure() {
         let l = lecture_reelle(&[]).unwrap();
         assert_eq!(l.sessions.len(), 11);
-        let e = assembler("2026-12-18", &reglages(), Echeances::PasConfigure, Ok(l));
-        // Un sigle demandé par cours ; ni le semestre, ni « Hiver 2027 » (vide),
-        // ni la session hors dossier.
-        let chemins: Vec<&str> = e.a_nommer.iter().map(|d| d.chemin.as_str()).collect();
+        // Sans échéance, rien n'est demandé : pas de sigle pour la session
+        // d'automne finie.
+        let e = assembler(
+            "2026-12-18",
+            &reglages(),
+            Echeances::PasConfigure,
+            Ok(l.clone()),
+        );
+        assert!(e.a_relier.is_empty());
+        assert!(e.cours.is_empty());
+        // Une échéance de GEL-9999 : une seule question, avec les dossiers
+        // sans sigle (ni le semestre, ni « Hiver 2027 » vide, ni la session
+        // hors dossier), le plus récent d'abord.
+        let e = assembler_avec(
+            "2026-12-18",
+            &reglages(),
+            Echeances::PasConfigure,
+            Ok(l),
+            vec![echeance(
+                "GEL-9999/intra",
+                Genre::Examen,
+                "GEL-9999",
+                "2027-03-05",
+            )],
+        );
+        assert_eq!(e.a_relier.len(), 1);
+        assert_eq!(e.a_relier[0].sigle, "GEL-9999");
+        let mut chemins: Vec<&str> = e.a_relier[0]
+            .dossiers
+            .iter()
+            .map(|d| d.chemin.as_str())
+            .collect();
+        chemins.sort();
         assert_eq!(
             chemins,
             [
@@ -730,8 +867,6 @@ pub(crate) mod tests {
                 "Automne 2026 / OSA",
             ]
         );
-        assert!(e.cours.is_empty());
-        assert_eq!(e.avis.len(), 1, "{:?}", e.avis);
     }
 
     #[test]
@@ -742,7 +877,7 @@ pub(crate) mod tests {
             Echeances::PasConfigure,
             lecture_reelle(&SIGLES),
         );
-        assert!(e.a_nommer.is_empty());
+        assert!(e.a_relier.is_empty());
         let p = |vus, total| Some(Progression { vus, total });
         let vu: Vec<(&str, Option<&str>, Option<Progression>, usize)> = e
             .cours
@@ -804,6 +939,7 @@ pub(crate) mod tests {
                 poids: Some(30.0),
                 chapitres: Vec::new(),
                 sorte: None,
+                effort: None,
             }
             .en_echeance()
         };
@@ -842,6 +978,7 @@ pub(crate) mod tests {
             poids: None,
             chapitres: Vec::new(),
             sorte: None,
+            effort: None,
         }
         .en_echeance();
         let e = assembler_avec(

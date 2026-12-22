@@ -109,6 +109,8 @@ pub struct Avant {
     pub date: String,
     pub heure: Option<String>,
     pub poids: Option<f32>,
+    #[serde(default)]
+    pub effort: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,6 +302,7 @@ pub fn propositions(
                     poids: e.poids,
                     chapitres: e.chapitres.clone(),
                     sorte: e.sorte,
+                    effort: None,
                 },
                 // AAAA-MM-JJ se compare comme du texte.
                 choix: if e.date.as_str() < aujourdhui {
@@ -345,7 +348,53 @@ pub fn comparer(propositions: &mut [Proposition], existantes: &[Echeance]) {
                 date: x.date.clone(),
                 heure: x.heure.clone(),
                 poids: x.poids,
+                effort: x.effort,
             });
+        }
+    }
+}
+
+/// Réanalyser ne montre que ce que le document a changé depuis sa dernière
+/// analyse. Une échéance que le document donne comme avant garde ce qui en
+/// a été fait : confirmée (et toujours là), elle est « déjà confirmée »,
+/// même si elle a été modifiée à la main depuis ; supprimée ou ignorée, elle
+/// reste ignorée. Seules les échéances nouvelles ou changées dans le
+/// document restent à comparer.
+pub fn suivre_l_analyse_precedente(
+    nouvelles: &mut [Proposition],
+    anciennes: &[Proposition],
+    existantes: &[Echeance],
+) {
+    for p in nouvelles
+        .iter_mut()
+        .filter(|p| p.choix == Choix::AConfirmer)
+    {
+        let Some(a) = anciennes.iter().find(|a| a.echeance.id == p.echeance.id) else {
+            continue;
+        };
+        let (e, v) = (&p.echeance, &a.echeance);
+        let meme = e.date == v.date
+            && e.heure == v.heure
+            && match (e.poids, v.poids) {
+                (Some(x), Some(y)) => (x - y).abs() <= 0.005,
+                (None, None) => true,
+                _ => false,
+            };
+        if !meme {
+            continue;
+        }
+        let confirmee = matches!(
+            a.choix,
+            Choix::DansSchoolDashboard | Choix::GardeeDansLApp | Choix::DejaLa | Choix::MiseAJour
+        );
+        if confirmee {
+            p.choix = if existantes.iter().any(|x| x.id == e.id) {
+                Choix::DejaLa
+            } else {
+                Choix::Ignoree
+            };
+        } else if a.choix == Choix::Ignoree {
+            p.choix = Choix::Ignoree;
         }
     }
 }
@@ -423,7 +472,9 @@ pub fn traiter_file(
             let cours = r.cours.clone().or_else(|| doc.cours_choisi.clone());
             let mut p = propositions(r, cours.as_deref(), &ctx.aujourdhui);
             if p.iter().any(|p| p.choix == Choix::AConfirmer) {
-                comparer(&mut p, &existantes());
+                let deja = existantes();
+                suivre_l_analyse_precedente(&mut p, &doc.propositions, &deja);
+                comparer(&mut p, &deja);
             }
             p
         });
@@ -511,6 +562,7 @@ pub fn changement_de(p: &Proposition) -> Option<Changement> {
         date: p.echeance.date.clone(),
         heure: p.echeance.heure.clone(),
         poids: p.echeance.poids.or(avant.poids),
+        effort: avant.effort,
     })
 }
 
@@ -526,6 +578,7 @@ pub fn modifier_locale(magasin: &Magasin, id: &str, c: &Changement) -> Result<()
         e.date = c.date.clone();
         e.heure = c.heure.clone();
         e.poids = c.poids;
+        e.effort = c.effort;
         Ok(())
     })
 }
@@ -1331,6 +1384,7 @@ mod tests {
             date: "2027-03-05".into(),
             heure: None,
             poids: Some(35.0),
+            effort: None,
         };
         modifier_locale(&m, &id, &c).unwrap();
         let e = m.charger().unwrap().echeances_locales[0].clone();
@@ -1347,5 +1401,38 @@ mod tests {
         supprimer_locale(&m, &id).unwrap();
         assert!(m.charger().unwrap().echeances_locales.is_empty());
         let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    #[test]
+    fn reanalyser_ne_defait_pas_une_modif_a_la_main() {
+        let r = claude::lire_resultat(include_str!(
+            "../../tests/donnees-organiser/mat-1910-reponse.json"
+        ))
+        .unwrap();
+        let mut anciennes = propositions(&r, Some("MAT-1910"), "2026-09-01");
+        for a in &mut anciennes {
+            a.choix = Choix::GardeeDansLApp;
+        }
+        let (e0, e1) = (anciennes[0].echeance.clone(), anciennes[1].echeance.clone());
+        // L'examen 1 a été mis à 40 % à la main ; l'examen 2 a été supprimé.
+        let existantes = vec![
+            deja(&e0.id, "", &e0.date, e0.heure.as_deref(), Some(40.0)),
+            deja(
+                &anciennes[2].echeance.id,
+                "",
+                &anciennes[2].echeance.date,
+                None,
+                None,
+            ),
+        ];
+        let mut p = propositions(&r, Some("MAT-1910"), "2026-09-01");
+        // Le document a changé la date de l'examen 3 seulement.
+        p[2].echeance.date = "2026-12-21".into();
+        suivre_l_analyse_precedente(&mut p, &anciennes, &existantes);
+        comparer(&mut p, &existantes);
+        assert_eq!(p[0].choix, Choix::DejaLa, "la modif à la main reste");
+        assert_eq!(p[1].choix, Choix::Ignoree, "supprimée, elle ne revient pas");
+        assert_eq!(p[2].choix, Choix::Changee, "le document a changé");
+        assert_eq!(e1.id, p[1].echeance.id);
     }
 }

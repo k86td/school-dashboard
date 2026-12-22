@@ -32,6 +32,7 @@ pub fn run() {
             settings::enregistrer_reglages,
             settings::nommer_dossier,
             settings::oublier_dossier,
+            settings::cours_hors_learnharness,
             google::etat_google,
             google::connecter_google,
             google::deconnecter_google,

@@ -372,7 +372,8 @@ select option {
   color: var(--md-on-surface);
 }
 /* Champ seul (sigle d'un dossier) : mêmes mesures, sans étiquette. */
-#a-nommer input {
+#a-nommer input,
+#a-nommer select {
   display: block;
   height: 56px;
   padding: 0 16px;
@@ -381,7 +382,8 @@ select option {
   background: transparent;
   font: 400 16px/24px var(--police);
 }
-#a-nommer input:focus {
+#a-nommer input:focus,
+#a-nommer select:focus {
   outline: 2px solid var(--md-on-tertiary-container);
   outline-offset: -1px;
 }
@@ -441,11 +443,15 @@ select option {
 #a-nommer label {
   flex: 1 1 100%;
 }
-#a-nommer input {
+#a-nommer input,
+#a-nommer select {
   width: 100%;
   max-width: 12rem;
   margin-top: 8px;
   color: var(--md-on-tertiary-container);
+}
+#a-nommer select {
+  max-width: none;
 }
 #a-nommer p {
   flex: 1 1 100%;

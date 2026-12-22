@@ -60,6 +60,9 @@ impl FichiersLocaux {
         let dossier = dossier_reel(&self.dossier);
         let org = lire_organisation(&dossier)?;
         let mut sessions = lire_sessions(&dossier.join("chats"))?;
+        // La plus récente d'abord : les dossiers à nommer suivent cet ordre,
+        // pour que le dossier du semestre en cours vienne en premier.
+        sessions.sort_by(|a, b| b.modifiee.cmp(&a.modifiee).then_with(|| a.id.cmp(&b.id)));
         let mut a_nommer: Vec<DossierANommer> = Vec::new();
         let mut noms_cours = HashMap::new();
         if let Some(org) = &org {
@@ -86,8 +89,6 @@ impl FichiersLocaux {
                 }
             }
         }
-        sessions.sort_by(|a, b| b.modifiee.cmp(&a.modifiee).then_with(|| a.id.cmp(&b.id)));
-        a_nommer.sort_by(|a, b| a.chemin.cmp(&b.chemin));
         Ok(Lecture {
             sessions,
             a_nommer,
