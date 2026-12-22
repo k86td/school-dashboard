@@ -1,4 +1,4 @@
-//! Ce que la page « Session » reçoit : le plan et son calcul, prêts à
+//! Ce que les pages « Aujourd'hui » et « Session » reçoivent : le plan et son calcul, prêts à
 //! dessiner. Les jours sont des numéros de jour (voir [`Jour`]).
 
 use std::collections::BTreeMap;
@@ -34,6 +34,9 @@ pub struct Vue {
     /// Semaines tirées à la main.
     pub tirees: Vec<usize>,
     pub journees: Vec<VueJournee>,
+    /// « Si j'ai le temps » : les prochains blocs de travaux qui ne sont pas
+    /// prévus aujourd'hui, par jour et clé.
+    pub si_temps: Vec<(i64, String)>,
     /// Le travail qui ne rentre plus avant son échéance, le pire d'abord.
     pub manque: Option<(String, f64)>,
     /// La semaine qui dépasse le plus le maximum : (numéro, heures de trop).
@@ -85,6 +88,10 @@ pub struct VueTravail {
     pub actif: bool,
     pub retire: bool,
     pub absent: bool,
+    /// Gardée dans l'app, pas dans SchoolDashboard.
+    pub dans_l_app: bool,
+    /// Pour mettre le plus pressé en haut de la journée.
+    pub urgence: f64,
     pub parties: Vec<VuePartie>,
 }
 
@@ -243,6 +250,8 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
             actif: i.actif(t),
             retire: i.retire,
             absent: i.absent,
+            dans_l_app: i.evenement.is_empty(),
+            urgence: crate::priorities::urgence(i.poids, i.sorte, i.reste(), i.date.0 - t),
             parties: i
                 .parties
                 .iter()
@@ -254,6 +263,7 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
                 .collect(),
         })
         .collect();
+    let journees = journees(&c);
     let manque = c.manque.iter().max_by(|a, b| a.1.total_cmp(&b.1)).cloned();
     let depasse = (c.w0..c.semaines)
         .filter(|&w| c.total[w] > etat.max + DEPASSEMENT)
@@ -289,7 +299,8 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
             .filter(|d| d.0 >= c.debut)
             .map(|d| c.semaine_de(d.0))
             .collect(),
-        journees: journees(&c),
+        si_temps: si_temps(&journees, t),
+        journees,
         manque,
         depasse,
         retard_total: plan
@@ -310,6 +321,26 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
         aide_claude: plan.aide_claude,
         vu: plan.vu,
     }
+}
+
+/// Travaux montrés dans « Si j'ai le temps ».
+const AVANCE_MAX: usize = 3;
+
+fn si_temps(journees: &[VueJournee], t: i64) -> Vec<(i64, String)> {
+    let mut deja: Vec<&str> = Vec::new();
+    let mut l = Vec::new();
+    for j in journees.iter().filter(|j| j.d >= t) {
+        for b in &j.blocs {
+            if deja.contains(&b.id.as_str()) {
+                continue;
+            }
+            deja.push(&b.id);
+            if j.d > t && l.len() < AVANCE_MAX {
+                l.push((j.d, b.k.clone()));
+            }
+        }
+    }
+    l
 }
 
 /// Toutes les journées de la session, passées et à venir.

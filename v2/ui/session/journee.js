@@ -15,6 +15,7 @@ import {
   quand,
   semaineDe,
   somme,
+  surAujourdhui,
   titreRevision,
   travail,
 } from "./outils.js";
@@ -35,9 +36,14 @@ export function journee() {
   const seances = j.faits.filter((f) => !f.rappel);
   const el = $("#jour");
   const rien = !j.faits.length && !j.manques.length && !j.blocs.length && !j.rappels.length;
+  // Le plus pressé en haut.
+  const blocs = [...j.blocs].sort((a, b) => travail(b.id).urgence - travail(a.id).urgence);
+  const fait = somme(j.faits.map((f) => f.h));
+  const reste = somme([...j.blocs, ...j.rappels].map((b) => b.h));
+  const avance = auj && fait ? `<p class="s">${fmt(fait)} de fait${reste ? `, ${fmt(reste)} à faire` : ". C'est tout pour aujourd'hui."}</p>` : "";
   el.innerHTML = `
     <div class="rang serre">
-      <div><h2>${auj ? "Aujourd'hui" : maj(jourLong(d))}</h2>${j.reglee ? '<button type="button" class="txt lien" id="ja">Remettre la journée en auto</button>' : ""}</div>
+      <div><h2>${auj && !surAujourdhui() ? "Aujourd'hui" : maj(jourLong(d))}</h2>${avance}${j.reglee ? '<button type="button" class="txt lien" id="ja">Remettre la journée en auto</button>' : ""}</div>
       <span class="sp"></span>
       ${
         passe
@@ -47,7 +53,7 @@ export function journee() {
     </div>
     ${seances.map(carteFaite).join("")}
     ${j.manques.map(carteOubliee).join("")}
-    ${j.blocs.map((b, n) => carteBloc(b, n, auj)).join("")}
+    ${blocs.map((b, n) => carteBloc(b, n, auj)).join("")}
     ${carteRevisions(j, auj)}
     ${j.lus.map(ligneLue).join("")}
     ${rien ? `<p class="card">${passe ? "Rien de noté cette journée-là." : "Rien de prévu cette journée-là."}</p>` : ""}
@@ -69,7 +75,7 @@ export function journee() {
   clic("#rac", () => raconter(d));
   for (const c of $$("[data-f]", el)) brancherFaite(c, d, seances.find((f) => f.k === c.dataset.f));
   for (const c of $$("[data-r]", el)) brancherOubliee(c, d, j.manques.find((m) => m.k === c.dataset.r));
-  for (const c of $$("[data-b]", el)) brancherBloc(c, d, j.blocs[+c.dataset.b], auj);
+  for (const c of $$("[data-b]", el)) brancherBloc(c, d, blocs[+c.dataset.b], auj);
   brancherRevisions(el, d, j);
 }
 

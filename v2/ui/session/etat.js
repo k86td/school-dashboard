@@ -1,4 +1,4 @@
-// La page « Session » : l'état affiché, les aperçus et les gestes.
+// « Aujourd'hui » et « Session » : l'état affiché, les aperçus et les gestes.
 //
 // Tout le calcul est côté Rust (`vagues`). L'écran reçoit une « vue »
 // complète : `garde` est la dernière gardée, `vue` celle qu'on montre

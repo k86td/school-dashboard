@@ -9,89 +9,76 @@
     <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
     <script src="theme.js"></script>
   </head>
-  <body>
+  <body data-page="aujourdhui">
     <header class="barre-haut">
       <h1 id="titre-page">Aujourd'hui</h1>
-      <span id="dispo" class="puce-dispo" hidden></span>
     </header>
 
-    <main id="page-aujourdhui">
-      <ul id="avis" class="bannieres"></ul>
-      <ul id="a-nommer" class="bannieres"></ul>
-      <section id="bande-a-venir" hidden>
-        <h2 class="titre-section">À venir</h2>
-        <ul id="a-venir" class="carrousel"></ul>
-      </section>
-      <section id="bloc-lignes" hidden>
-        <h2 class="titre-section">À étudier aujourd'hui</h2>
-        <ol id="lignes" class="lignes"></ol>
-      </section>
-      <p id="vide" class="carte vide" hidden></p>
-      <section id="mes-cours" hidden>
-        <h2 class="titre-section">Tes cours dans LearnHarness</h2>
-        <ul id="cours" class="lignes"></ul>
-      </section>
-      <section id="plus-tard" hidden>
-        <h2 class="titre-section">Si j'ai le temps</h2>
-        <ol id="si-temps" class="lignes discretes"></ol>
-      </section>
-    </main>
-
-    <!-- La page « Session » : vague, semaine, journée, plan (voir session/). -->
-    <main id="page-session" class="vg" hidden>
-      <div id="se-vide" class="carte vide" hidden></div>
-      <div id="se-tout" hidden>
-        <section class="mer">
-          <div class="wrap rang">
-            <div id="leg" class="leg"></div>
-            <span class="sp"></span>
-            <span class="s" id="max-nom">Maximum par semaine</span>
-            <span class="step" role="group" aria-labelledby="max-nom">
-              <button type="button" class="ico" id="capm" aria-label="Moins d'heures par semaine">−</button>
-              <b id="cap"></b>
-              <button type="button" class="ico" id="capp" aria-label="Plus d'heures par semaine">+</button>
-            </span>
-          </div>
-          <div class="wrap">
-            <div id="mer">
-              <svg id="mer-svg" role="img" aria-label="Heures d'étude par semaine et par cours"></svg>
-              <div id="flags"></div>
-              <button type="button" id="poi" class="poi" role="slider" aria-label="Heures de la semaine choisie" aria-valuemin="0">
-                <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
-              </button>
-              <div id="bul" hidden></div>
-            </div>
-          </div>
-        </section>
-        <section class="sem">
-          <div class="wrap">
-            <div id="sem"></div>
-            <div id="sj">
-              <div id="s7"></div>
-              <button type="button" id="pj" class="poi pt" role="slider" aria-label="Heures de la journée choisie" aria-valuemin="0">
-                <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
-              </button>
-            </div>
-            <div class="leg bas">
-              <span><i class="ech fait"></i>Fait</span>
-              <span><i class="ech moi"></i>Réglé par toi</span>
-              <span><i class="ech auto"></i>Proposé</span>
-              <span><i class="ech rate"></i>Prévu, pas noté</span>
-              <span><i class="ech rv"></i>Révision courte</span>
-            </div>
-          </div>
-        </section>
+    <!-- « Aujourd'hui » et « Session » : la même page, avec la même vague et la
+         même journée. .p-ses n'est que dans « Session », .p-auj que dans
+         « Aujourd'hui », .plein attend un plan (voir session/). -->
+    <main id="page-session" class="vg vide">
+      <section class="mer plein">
+        <div class="wrap rang">
+          <div id="leg" class="leg"></div>
+          <span class="sp"></span>
+          <button type="button" class="txt p-auj" id="v-ses">Voir la session</button>
+          <span class="s p-ses" id="max-nom">Maximum par semaine</span>
+          <span class="step p-ses" role="group" aria-labelledby="max-nom">
+            <button type="button" class="ico" id="capm" aria-label="Moins d'heures par semaine">−</button>
+            <b id="cap"></b>
+            <button type="button" class="ico" id="capp" aria-label="Plus d'heures par semaine">+</button>
+          </span>
+        </div>
         <div class="wrap">
+          <div id="mer">
+            <svg id="mer-svg" role="img" aria-label="Heures d'étude par semaine et par cours"></svg>
+            <div id="flags"></div>
+            <button type="button" id="poi" class="poi" role="slider" aria-label="Heures de la semaine choisie" aria-valuemin="0">
+              <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
+            </button>
+            <div id="bul" hidden></div>
+          </div>
+        </div>
+      </section>
+      <section class="sem plein p-ses">
+        <div class="wrap">
+          <div id="sem"></div>
+          <div id="sj">
+            <div id="s7"></div>
+            <button type="button" id="pj" class="poi pt" role="slider" aria-label="Heures de la journée choisie" aria-valuemin="0">
+              <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
+            </button>
+          </div>
+          <div class="leg bas">
+            <span><i class="ech fait"></i>Fait</span>
+            <span><i class="ech moi"></i>Réglé par toi</span>
+            <span><i class="ech auto"></i>Proposé</span>
+            <span><i class="ech rate"></i>Prévu, pas noté</span>
+            <span><i class="ech rv"></i>Révision courte</span>
+          </div>
+        </div>
+      </section>
+      <div class="wrap">
+        <div class="plein">
           <div id="al"></div>
-          <div class="tabs" role="tablist">
+          <div class="tabs p-ses" role="tablist">
             <button type="button" role="tab" id="tj">Journée</button>
             <button type="button" role="tab" id="tp">Plan de la session</button>
           </div>
           <div class="cols">
-            <section class="col" id="jour"></section>
-            <section class="col" id="plan"></section>
+            <div class="col" id="gauche">
+              <section class="col" id="jour"></section>
+              <section class="col p-auj" id="si-temps"></section>
+            </div>
+            <section class="col p-ses" id="plan"></section>
+            <div class="col p-auj" id="droite">
+              <section class="col" id="a-venir"></section>
+            </div>
           </div>
         </div>
+        <div id="se-vide"></div>
+        <div id="autour" class="p-auj"></div>
       </div>
     </main>
 
@@ -185,35 +172,6 @@
         <span class="etiquette">Réglages</span>
       </button>
     </nav>
-    <dialog id="modifier" aria-labelledby="modifier-titre">
-      <form id="modifier-form" method="dialog">
-        <h2 id="modifier-titre">Modifier l'échéance</h2>
-        <p id="modifier-quoi" class="support"></p>
-        <label class="champ">
-          <span class="etiquette-champ">Date</span>
-          <input id="modifier-date" type="date" required />
-        </label>
-        <label class="champ">
-          <span class="etiquette-champ">Heure (vide : toute la journée)</span>
-          <input id="modifier-heure" type="time" />
-        </label>
-        <label class="champ">
-          <span class="etiquette-champ">Poids en % de la note (vide : valeur par défaut)</span>
-          <input id="modifier-poids" type="number" min="0" max="100" step="any" inputmode="decimal" />
-        </label>
-        <label class="champ">
-          <span class="etiquette-champ">Travail estimé en heures (vide : selon le type)</span>
-          <input id="modifier-effort" type="number" min="0" max="500" step="any" inputmode="decimal" />
-        </label>
-        <p id="modifier-erreur" class="erreur" hidden></p>
-        <div class="actions-dialogue">
-          <button id="modifier-supprimer" type="button" class="texte danger">Supprimer</button>
-          <span class="espace"></span>
-          <button id="modifier-annuler" type="button" class="texte">Annuler</button>
-          <button id="modifier-enregistrer" type="submit" class="plein">Enregistrer</button>
-        </div>
-      </form>
-    </dialog>
     <!-- La vague en petit : épinglée en haut quand on défile, et dans les fiches. -->
     <div id="mini" class="vg" hidden>
       <svg preserveAspectRatio="none" aria-hidden="true"></svg>

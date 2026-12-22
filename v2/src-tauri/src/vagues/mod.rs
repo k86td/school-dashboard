@@ -123,6 +123,17 @@ pub fn suites(avant: &Plan, apres: &Plan) -> Vec<Suite> {
             s.push(Suite::Ajouter(nouvelle(i)));
             continue;
         };
+        if a.absent != i.absent {
+            s.push(if i.absent {
+                Suite::Supprimer {
+                    id: a.id.clone(),
+                    evenement: a.evenement.clone(),
+                }
+            } else {
+                Suite::Ajouter(nouvelle(i))
+            });
+            continue;
+        }
         let (x, y) = (nouvelle(a), nouvelle(i));
         if x == y || i.absent {
             continue;
@@ -216,12 +227,23 @@ fn jour_du_plan(e: &Etat) -> i64 {
     e.plan.jour.unwrap_or_default().0
 }
 
-/// Commande : la page « Session », relue au complet.
+/// Ce que les pages « Aujourd'hui » et « Session » reçoivent en s'ouvrant.
+#[derive(serde::Serialize)]
+pub struct Ouverture {
+    pub vue: Vue,
+    #[serde(flatten)]
+    pub autour: crate::today::Autour,
+}
+
+/// Commande : ouvre « Aujourd'hui » ou « Session », tout relu.
 #[tauri::command]
-pub async fn session(app: tauri::AppHandle, aujourdhui: String) -> Result<Vue, String> {
-    let (_, etat) = crate::today::preparer(&app, &aujourdhui).await?;
+pub async fn session(app: tauri::AppHandle, aujourdhui: String) -> Result<Ouverture, String> {
+    let (autour, etat) = crate::today::preparer(&app, &aujourdhui).await?;
     copier_les_seances(&app);
-    Ok(vue::vue(&etat, jour_du_plan(&etat)))
+    Ok(Ouverture {
+        vue: vue::vue(&etat, jour_du_plan(&etat)),
+        autour,
+    })
 }
 
 /// Commande : l'effet d'une action, sans rien garder (pendant un geste).

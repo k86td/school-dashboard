@@ -193,6 +193,9 @@ pub enum Action {
         cours: Option<String>,
         sorte: Sorte,
         d: i64,
+        /// HH:MM ; rien : toute la journée.
+        #[serde(default)]
+        heure: Option<String>,
         poids: Option<f32>,
         parties: Vec<PartieModifiee>,
     },
@@ -209,6 +212,10 @@ pub enum Action {
         id: String,
     },
     Remettre {
+        id: String,
+    },
+    /// Supprimer un travail et son échéance. Ce qui a été noté reste.
+    Supprimer {
         id: String,
     },
     /// Le prof a publié un examen : des parties de plus à préparer.
@@ -606,6 +613,7 @@ impl Etat {
                 cours,
                 sorte,
                 d,
+                heure,
                 poids,
                 parties,
             } => {
@@ -621,6 +629,7 @@ impl Etat {
                 i.cours = sigle(cours)?;
                 i.sorte = *sorte;
                 i.date = Jour(*d);
+                i.heure = heure.clone().filter(|h| !h.is_empty());
                 i.poids = *poids;
                 i.touche = true;
             }
@@ -673,14 +682,11 @@ impl Etat {
             }
             Action::Retirer { id } => {
                 p.travail_mut(id).ok_or(INCONNU)?.retire = true;
-                for l in p.blocs.values_mut() {
-                    l.retain(|b| b.id.as_ref() != Some(id) || b.cours.is_some());
-                }
-                p.blocs.retain(|_, l| !l.is_empty());
-                for l in p.manques.values_mut() {
-                    l.retain(|m| m.id != *id);
-                }
-                p.manques.retain(|_, l| !l.is_empty());
+                vider(p, id);
+            }
+            Action::Supprimer { id } => {
+                p.travail_mut(id).ok_or(INCONNU)?.absent = true;
+                vider(p, id);
             }
             Action::Remettre { id } => {
                 p.travail_mut(id).ok_or(INCONNU)?.retire = false;
@@ -968,6 +974,18 @@ fn retirer(p: &mut Plan, d: i64, k: &str) -> Option<Fait> {
         }
     }
     Some(f)
+}
+
+/// Enlève du plan ce qui était prévu pour un travail.
+fn vider(p: &mut Plan, id: &str) {
+    for l in p.blocs.values_mut() {
+        l.retain(|b| b.id.as_deref() != Some(id) || b.cours.is_some());
+    }
+    p.blocs.retain(|_, l| !l.is_empty());
+    for l in p.manques.values_mut() {
+        l.retain(|m| m.id != id);
+    }
+    p.manques.retain(|_, l| !l.is_empty());
 }
 
 fn oublier(p: &mut Plan, d: i64, k: &str) {

@@ -1,18 +1,19 @@
-// La page « Session » : elle s'ouvre, se redessine et suit le plan.
+// « Aujourd'hui » et « Session » : elles s'ouvrent, se redessinent et suivent
+// le même plan.
 import { agir, oublierApercu, recevoir, ui, vue } from "./etat.js";
-import { $, fmt, couleur, esc } from "./outils.js";
+import { $, couleur, esc, fmt, surAujourdhui } from "./outils.js";
 import { drapeaux, petite, tire, vagues } from "./vague.js";
 import { semaine } from "./semaine.js";
 import { journee } from "./journee.js";
 import { plan } from "./plan.js";
 import { alerte } from "./alerte.js";
+import { autour, coursLus, suite } from "./aujourdhui.js";
 import { ajouterUnTravail, ficheOuverte, repeindre } from "./fiches.js";
 import { chercherClaude } from "./claude.js";
 
 const { invoke } = window.__TAURI__.core;
 
 function entete() {
-  $("#titre-page").textContent = "Session";
   $("#cap").textContent = `${String(vue.max).replace(".", ",")} h`;
   const noms = vue.cours
     .map((c, n) => (c.actif || vue.couches[n].some((h) => h > 0) ? [c, n] : null))
@@ -26,18 +27,25 @@ function entete() {
 function onglets() {
   $("#tj").setAttribute("aria-selected", ui.onglet === "jour");
   $("#tp").setAttribute("aria-selected", ui.onglet === "plan");
-  $("#jour").hidden = ui.onglet !== "jour";
+  $("#gauche").hidden = ui.onglet !== "jour";
   $("#plan").hidden = ui.onglet !== "plan";
 }
 
+// Ce qui a été lu en plus du plan : avis, dossiers à relier, cours.
+let lu = { avis: [], a_relier: [], cours: [] };
+
 export function toutDessiner() {
   if (!vue || $("#page-session").hidden) return;
+  if (surAujourdhui()) ui.jour = vue.aujourdhui;
   const vide = !vue.travaux.some((i) => i.actif || i.retire) && vue.total.every((h) => h === 0);
+  $("#page-session").classList.toggle("vide", vide);
   $("#se-vide").hidden = !vide;
-  $("#se-tout").hidden = vide;
+  // Les avis passent après la journée, pour qu'elle reste en haut.
+  if (vide) $("#se-vide").after($("#autour"));
+  else $("#droite").prepend($("#autour"));
   if (vide) {
     $("#se-vide").innerHTML =
-      '<p>Pour voir ta session en vagues, dépose un plan de cours dans Organiser, ou ajoute un travail à la main.</p><div class="act centre"><button type="button" class="fill" id="v-org">Organiser</button><button type="button" class="ton" id="v-aj">Ajouter un travail</button></div>';
+      `<div class="card centre"><p>Pour voir ta session en vagues, dépose un plan de cours dans Organiser, ou ajoute un travail à la main.</p><div class="act centre"><button type="button" class="fill" id="v-org">Organiser</button><button type="button" class="ton" id="v-aj">Ajouter un travail</button></div></div>${coursLus(lu.cours)}`;
     $("#v-org").addEventListener("click", () => montrerPage("organiser"));
     $("#v-aj").addEventListener("click", ajouterUnTravail);
     petite();
@@ -48,7 +56,8 @@ export function toutDessiner() {
   semaine();
   alerte();
   journee();
-  plan();
+  if (surAujourdhui()) suite();
+  else plan();
   if (!tire) {
     drapeaux();
     if (ficheOuverte()) repeindre();
@@ -58,7 +67,7 @@ export function toutDessiner() {
 // Pendant un geste : la vague et la semaine seulement, pour ne pas toucher
 // au curseur qu'on tient.
 export function dessinerApercu() {
-  if ($("#se-tout").hidden) return;
+  if ($("#page-session").matches(".vide")) return;
   entete();
   vagues(true);
   semaine();
@@ -67,17 +76,18 @@ export function dessinerApercu() {
 
 async function ouvrir() {
   try {
-    const v = await invoke("session", { aujourdhui: dateDuJour() });
+    const recu = await invoke("session", { aujourdhui: dateDuJour() });
     // Un geste ou une fiche en cours : on ne tire pas le tapis.
     if (tire || ficheOuverte()) return;
     oublierApercu();
-    recevoir(v);
+    recevoir(recu.vue);
+    lu = recu;
+    autour(lu);
     toutDessiner();
     chercherClaude().then((change) => change && toutDessiner());
   } catch (erreur) {
     if (!vue) {
-      $("#se-vide").hidden = false;
-      $("#se-vide").textContent = String(erreur);
+      $("#se-vide").innerHTML = `<p class="card centre">${esc(String(erreur))}</p>`;
     } else avertir(String(erreur));
   }
 }
@@ -97,7 +107,13 @@ const changerLeMax = (h) =>
 $("#capm").addEventListener("click", () => changerLeMax(-1));
 $("#capp").addEventListener("click", () => changerLeMax(1));
 
-document.addEventListener("ouvrir-session", ouvrir);
+$("#v-ses").addEventListener("click", () => montrerPage("session"));
+
+// La page change : ce qu'on sait déjà se montre tout de suite, puis on relit.
+document.addEventListener("ouvrir-session", () => {
+  toutDessiner();
+  ouvrir();
+});
 document.addEventListener("plan-change", (e) => {
   recevoir(e.detail);
   toutDessiner();
@@ -115,3 +131,5 @@ const relire = () => {
 };
 window.addEventListener("focus", relire);
 setInterval(() => jourVu !== dateDuJour() && relire(), 60_000);
+
+ouvrir();

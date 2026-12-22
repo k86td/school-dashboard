@@ -52,6 +52,9 @@ export const fmtCourt = (h) =>
     : `${Math.floor(quart(h))}:${String(Math.round((quart(h) % 1) * 60)).padStart(2, "0")}`;
 export const pourcent = (n) => String(n).replace(".", ",");
 
+// « Aujourd'hui » et « Session » sont la même page, avec d'autres morceaux.
+export const surAujourdhui = () => document.body.dataset.page === "aujourdhui";
+
 // ---- Travaux et journées de la vue affichée.
 export const travail = (id, v = vue) => v.travaux.find((i) => i.id === id);
 export const journeeDe = (d, v = vue) => v.journees[d - v.debut];

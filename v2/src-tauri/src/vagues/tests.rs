@@ -426,6 +426,7 @@ fn les_noms_changes_suivent_partout() {
         cours: Some("gel 9999".into()),
         sorte: Sorte::Examen,
         d: t + 12,
+        heure: Some("13:30".into()),
         poids: Some(20.0),
         parties,
     };
@@ -855,6 +856,7 @@ fn l_agenda_suit_le_plan_et_l_annulation() {
             cours: i.cours.clone(),
             sorte: Sorte::Projet,
             d: i.date.0 + 1,
+            heure: None,
             poids: i.poids,
             parties,
         },
@@ -896,6 +898,19 @@ fn l_agenda_suit_le_plan_et_l_annulation() {
     assert!(matches!(&s[..], [Suite::Ajouter(n)] if n.id == "MAT-9998/devoir-5"));
     let s = suites(&e.plan, &avant.plan);
     assert!(matches!(&s[..], [Suite::Supprimer { id, .. }] if id == "MAT-9998/devoir-5"));
+    // Supprimer enlève aussi l'échéance, mais garde ce qui a été noté ;
+    // annuler la remet.
+    let mut sans = e.clone();
+    faire(&mut sans, t, Action::Supprimer { id: "tp2".into() });
+    let s = suites(&e.plan, &sans.plan);
+    assert!(matches!(&s[..], [Suite::Supprimer { evenement, .. }] if evenement == "ev-tp2"));
+    assert!(sans.plan.travail("tp2").is_some());
+    assert!(repartir(&sans.plan, t)
+        .journee(t)
+        .iter()
+        .all(|b| b.id != "tp2"));
+    let s = suites(&sans.plan, &e.plan);
+    assert!(matches!(&s[..], [Suite::Ajouter(n)] if n.id == "tp2"));
     // Retirer du plan garde l'échéance.
     let avant = e.clone();
     faire(&mut e, t, Action::Retirer { id: "tp2".into() });

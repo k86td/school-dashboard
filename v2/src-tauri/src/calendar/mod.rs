@@ -358,7 +358,7 @@ pub struct NouvelleEcheance {
     pub chapitres: Vec<String>,
     #[serde(default)]
     pub sorte: Option<Sorte>,
-    /// Heures estimées, données dans « Modifier ». `None` : selon la sorte.
+    /// Heures estimées, données dans la fiche. `None` : selon la sorte.
     #[serde(default)]
     pub effort: Option<f32>,
 }
@@ -504,7 +504,7 @@ fn lendemain(date: &str) -> String {
     }
 }
 
-/// Ce que « Modifier » change dans une échéance déjà confirmée. Le reste
+/// Ce que la fiche d'un travail change dans une échéance déjà confirmée. Le reste
 /// (chapitres, texte libre) reste tel quel.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Changement {

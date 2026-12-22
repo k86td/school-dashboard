@@ -165,7 +165,7 @@ function peindreFiche(id) {
   };
   db.innerHTML = `
     <div class="pilef">
-      <p>${maj(jourLong(i.d))}${passe ? ", passé" : `, ${quand(i.d)}`}${i.heure ? `, ${heureFr(i.heure)}` : ""}${i.poids != null ? ` · vaut ${pourcent(i.poids)} %` : ""}</p>
+      <p>${maj(jourLong(i.d))}${passe ? ", passé" : `, ${quand(i.d)}`}${i.heure ? `, ${heureFr(i.heure)}` : ""}${i.poids != null ? ` · vaut ${pourcent(i.poids)} %` : ""}${i.dans_l_app ? " · gardé dans l'app" : ""}</p>
       ${barre(i)}
       <p><b>${i.fait} %</b> · reste ${fmt(i.reste)}${i.retard >= 0.25 ? ` · <span class="late">${fmt(i.retard)} de retard</span>` : ""}</p>
     </div>
@@ -194,7 +194,11 @@ function peindreFiche(id) {
             .join("")}</section>`
         : ""
     }
-    ${passe ? "" : `<button type="button" class="txt rouge" id="fx">${i.retire ? "Remettre dans le plan" : "Retirer du plan"}</button>`}`;
+    ${
+      passe
+        ? ""
+        : `<div class="act centre"><button type="button" class="txt" id="fx">${i.retire ? "Remettre dans le plan" : "Retirer du plan"}</button><button type="button" class="txt rouge" id="fs">Supprimer l'échéance</button></div>`
+    }`;
   clic("#fmo", () => editerChamps(id));
   clic("#fpr", () => examenPublie(id));
   brancherEffort(db, id);
@@ -225,6 +229,14 @@ function peindreFiche(id) {
     const n = $("#etn").value.trim();
     if (n) agir({ type: "ajouter_partie", id, nom: n }, `Partie ajoutée : ${n}, 1 h 30.`);
   });
+  // Supprimer demande un second toucher.
+  clic("#fs", async (v) => {
+    const b = v.currentTarget;
+    if (!b.dataset.sur) {
+      b.dataset.sur = "1";
+      b.textContent = "Supprimer pour vrai ?";
+    } else if (await agir({ type: "supprimer", id }, `${nom(i)} est supprimé.`)) fermer();
+  });
   clic("#fx", async () => {
     const message = i.retire
       ? `${nom(i)} est de retour dans le plan.`
@@ -242,6 +254,7 @@ function editerChamps(id, partie) {
     cours: i.cours,
     sorte: i.sorte,
     d: i.d,
+    heure: i.heure,
     poids: i.poids,
     parties: i.parties.map((s) => ({ avant: s.nom, nom: s.nom, h: s.h, lh: s.lh })),
   };
@@ -257,6 +270,7 @@ function editerChamps(id, partie) {
       <div class="g2">${champCours(e.cours)}
         <label class="f">Sorte<select id="ck">${optionsSortes(e.sorte)}</select></label>
         <label class="f">Date<input type="date" id="cd" value="${iso(e.d)}"${passe ? "" : ` min="${iso(vue.aujourdhui)}"`}></label>
+        <label class="f">Heure, si elle est connue<input type="time" id="cq" value="${e.heure ?? ""}"></label>
         <label class="f">Vaut (% de la note)<input type="number" inputmode="decimal" id="cw" min="0" max="100" step="any" value="${e.poids ?? ""}"></label>
         <label class="f">Durée totale, en heures<input type="number" inputmode="decimal" id="ct" min="0.25" max="500" step="0.25" value="${quart(total())}"></label>
       </div>
@@ -286,6 +300,7 @@ function editerChamps(id, partie) {
       e.sorte = q.target.value;
       change();
     });
+    $("#cq").addEventListener("change", (q) => (e.heure = q.target.value.slice(0, 5) || null));
     $("#cw").addEventListener("input", (q) => {
       e.poids = q.target.value === "" ? null : Math.max(0, Math.min(100, nombreDe(q.target.value)));
     });

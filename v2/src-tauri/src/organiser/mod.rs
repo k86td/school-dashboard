@@ -987,29 +987,6 @@ pub async fn mettre_a_jour(
     vue(&app)
 }
 
-/// Commande : « Modifier » une échéance depuis « Aujourd'hui » (jour,
-/// heure, poids).
-#[tauri::command]
-pub async fn modifier_echeance(
-    app: tauri::AppHandle,
-    id: String,
-    evenement: String,
-    changement: Changement,
-) -> Result<(), String> {
-    changer(&app, &id, &evenement, changement).await
-}
-
-/// Commande : supprime une échéance depuis « Aujourd'hui ». Dans
-/// SchoolDashboard, elle va dans la corbeille de Google Agenda.
-#[tauri::command]
-pub async fn supprimer_echeance(
-    app: tauri::AppHandle,
-    id: String,
-    evenement: String,
-) -> Result<(), String> {
-    supprimer(&app, &id, &evenement).await
-}
-
 /// Supprime une échéance là où elle est gardée.
 pub(crate) async fn supprimer(
     app: &tauri::AppHandle,

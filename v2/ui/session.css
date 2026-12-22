@@ -1,5 +1,5 @@
-/* La page « Session » : la vague, la semaine, la journée, le plan et leurs
-   fiches. Les couleurs viennent des rôles M3 de style.css ; seules celles des
+/* « Aujourd'hui » et « Session » : la vague, la semaine, la journée, le plan
+   et leurs fiches. Les couleurs viennent des rôles M3 de style.css ; seules celles des
    cours et du ciel de la vague sont propres à cette page. */
 :root {
   --sky: #dff1ec;
@@ -55,10 +55,10 @@
   max-width: none;
   padding: 0 0 96px;
 }
-body[data-page="session"] {
+body:is([data-page="session"], [data-page="aujourdhui"]) {
   overflow-x: clip;
 }
-body[data-page="session"] .barre-haut {
+body:is([data-page="session"], [data-page="aujourdhui"]) .barre-haut {
   position: static;
   height: 56px;
   width: min(100%, 1200px);
@@ -66,8 +66,19 @@ body[data-page="session"] .barre-haut {
   padding-inline: max(16px, 4vw);
 }
 #se-vide {
+  display: grid;
+  gap: 24px;
   max-width: 40rem;
   margin: 16px auto;
+}
+/* Les morceaux propres à une des deux pages, et ceux qui attendent un plan. */
+body[data-page="aujourdhui"] .p-ses,
+body[data-page="session"] .p-auj,
+.vide .plein {
+  display: none !important;
+}
+body[data-page="aujourdhui"] #gauche {
+  display: grid !important;
 }
 .wrap {
   max-width: 1200px;
@@ -408,6 +419,11 @@ body[data-page="session"] .barre-haut {
   border-radius: 10px;
 }
 
+/* Dans « Aujourd'hui », la vague laisse la place à la journée. */
+body[data-page="aujourdhui"] #mer {
+  height: 220px;
+}
+
 /* La poignée qu'on tire. */
 .vg .poi {
   position: absolute;
@@ -701,6 +717,33 @@ html {
 .al button {
   font-weight: 600;
 }
+#autour {
+  display: grid;
+  gap: 10px;
+}
+#autour:empty {
+  display: none;
+}
+#autour > * {
+  margin: 0;
+}
+#se-vide + #autour {
+  max-width: 40rem;
+  margin: 24px auto;
+}
+.al.info {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+.al.info .f {
+  flex: 1 1 16rem;
+  color: inherit;
+}
+form.al.info {
+  flex-wrap: wrap;
+  align-items: end;
+  padding: 14px 16px;
+}
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -733,6 +776,10 @@ html {
   padding: 14px 16px;
   border-radius: 16px;
   background: var(--card);
+}
+.card.centre {
+  justify-items: center;
+  text-align: center;
 }
 .card.ok {
   background: none;
@@ -1010,12 +1057,6 @@ html {
   color: #205026;
 }
 
-/* « C'est fait » sur une ligne de la page Aujourd'hui. */
-.lignes .bouton.fait {
-  justify-self: start;
-  margin-top: 12px;
-}
-
 @media (max-width: 480px) {
   .vg .sem .ico {
     width: 36px;
@@ -1069,6 +1110,10 @@ html {
   }
   .col[hidden] {
     display: grid !important;
+  }
+  #gauche,
+  #droite {
+    gap: 24px;
   }
   #fiche {
     margin: auto;

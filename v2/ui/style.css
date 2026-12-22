@@ -135,13 +135,6 @@ p {
   line-height: 28px;
   font-weight: 400;
 }
-.puce-dispo {
-  padding: 6px 12px;
-  border-radius: var(--forme-s);
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  font-weight: 500;
-}
 main {
   max-width: 40rem;
   margin: 0 auto;
@@ -219,8 +212,7 @@ main {
   font-weight: 500;
   letter-spacing: 0.15px;
 }
-.support,
-.discret {
+.support {
   color: var(--md-on-surface-variant);
 }
 .petit {
@@ -256,7 +248,6 @@ button,
 }
 .bouton,
 .liste button,
-.bannieres button,
 #documents button {
   display: inline-flex;
   align-items: center;
@@ -292,7 +283,6 @@ button.texte {
 /* Couche d'état au survol et à l'appui. */
 .bouton::after,
 .liste button::after,
-.bannieres button::after,
 #documents button::after {
   content: "";
   position: absolute;
@@ -303,13 +293,11 @@ button.texte {
 }
 .bouton:hover::after,
 .liste button:hover::after,
-.bannieres button:hover::after,
 #documents button:hover::after {
   opacity: 0.08;
 }
 .bouton:active::after,
 .liste button:active::after,
-.bannieres button:active::after,
 #documents button:active::after {
   opacity: 0.12;
 }
@@ -371,22 +359,6 @@ select option {
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
 }
-/* Champ seul (sigle d'un dossier) : mêmes mesures, sans étiquette. */
-#a-nommer input,
-#a-nommer select {
-  display: block;
-  height: 56px;
-  padding: 0 16px;
-  border: 1px solid var(--md-on-tertiary-container);
-  border-radius: 12px;
-  background: transparent;
-  font: 400 16px/24px var(--police);
-}
-#a-nommer input:focus,
-#a-nommer select:focus {
-  outline: 2px solid var(--md-on-tertiary-container);
-  outline-offset: -1px;
-}
 .rangee {
   display: flex;
   flex-wrap: wrap;
@@ -406,15 +378,6 @@ select option {
 }
 
 /* Bannières : un avis (Google ou LearnHarness manque), un sigle à donner. */
-.bannieres {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-.bannieres:empty {
-  display: none;
-}
-.bannieres li,
 .banniere {
   display: flex;
   flex-wrap: wrap;
@@ -425,185 +388,6 @@ select option {
   border-radius: var(--forme-m);
   background: var(--md-tertiary-container);
   color: var(--md-on-tertiary-container);
-}
-.bannieres li > span {
-  flex: 1 1 14rem;
-}
-.bannieres button {
-  color: var(--md-on-tertiary-container);
-  padding: 0 12px;
-}
-#a-nommer form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  width: 100%;
-}
-#a-nommer label {
-  flex: 1 1 100%;
-}
-#a-nommer input,
-#a-nommer select {
-  width: 100%;
-  max-width: 12rem;
-  margin-top: 8px;
-  color: var(--md-on-tertiary-container);
-}
-#a-nommer select {
-  max-width: none;
-}
-#a-nommer p {
-  flex: 1 1 100%;
-}
-
-/* À venir : cartes qui défilent de côté. */
-.carrousel {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  list-style: none;
-  margin: 0 -16px;
-  padding: 0 16px 4px;
-  scroll-snap-type: x mandatory;
-  scroll-padding: 0 16px;
-  scrollbar-width: none;
-}
-.carrousel li {
-  flex: 0 0 11rem;
-  scroll-snap-align: start;
-  padding: 12px 16px;
-  border-radius: var(--forme-m);
-  border: 1px solid var(--md-outline-variant);
-  background: var(--md-surface);
-}
-.carrousel li.examen {
-  border: 0;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-}
-.carrousel .quand {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
-}
-.carrousel .jours {
-  font-size: 20px;
-  line-height: 32px;
-  white-space: nowrap;
-}
-.carrousel .titre {
-  font-weight: 500;
-}
-.carrousel .discret {
-  font-size: 12px;
-  line-height: 16px;
-}
-.carrousel li.examen .discret {
-  color: inherit;
-  opacity: 0.8;
-}
-
-/* La liste du jour : une carte par ligne, son rang dans un rond. */
-.lignes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  counter-reset: rang;
-}
-.lignes li {
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  gap: 0 16px;
-  margin: 0 0 8px;
-  padding: 16px;
-  border-radius: var(--forme-m);
-  background: var(--md-surface-container-low);
-  box-shadow: var(--elevation-1);
-}
-ol.lignes > li {
-  counter-increment: rang;
-}
-ol.lignes > li::before {
-  content: counter(rang);
-  grid-row: span 4;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  font-size: 16px;
-  font-weight: 500;
-}
-ul.lignes li {
-  grid-template-columns: 1fr;
-}
-.lignes li > * {
-  grid-column: 2;
-}
-ul.lignes li > * {
-  grid-column: 1;
-}
-.lignes .titre {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 500;
-}
-.lignes.discretes li {
-  background: transparent;
-  border: 1px solid var(--md-outline-variant);
-  box-shadow: none;
-}
-.lignes.discretes > li::before {
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface-variant);
-}
-.lignes .note {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--md-tertiary);
-}
-
-/* Puces (assist chips) : durée, jours restants, progression. */
-.puces {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-.puce {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--md-outline-variant);
-  border-radius: var(--forme-s);
-  font-weight: 500;
-  color: var(--md-on-surface-variant);
-}
-.puce.forte {
-  border: 0;
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-}
-
-/* Indicateur de progression linéaire (X/Y vus). */
-.progres {
-  height: 4px;
-  margin-top: 12px;
-  border-radius: 2px;
-  background: var(--md-secondary-container);
-  overflow: hidden;
-}
-.progres > span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--md-primary);
 }
 
 /* Organiser : zone de dépôt, cartes de document, propositions. */
@@ -891,64 +675,6 @@ select {
   margin: 0;
 }
 
-/* Une carte d'« À venir » ou une ligne du jour s'ouvre dans « Modifier ». */
-.cliquable {
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-}
-.cliquable::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 0.15s;
-  pointer-events: none;
-}
-.cliquable:hover::after {
-  opacity: 0.08;
-}
-.cliquable:active::after {
-  opacity: 0.12;
-}
-
-/* Fenêtre « Modifier » : basic dialog M3 (surface-container-high, coins de
-   28 dp, 24 dp de marge, titre en headline small, boutons à droite). */
-dialog#modifier {
-  width: min(560px, calc(100vw - 48px));
-  max-width: none;
-  padding: 24px;
-  border: 0;
-  border-radius: 28px;
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface);
-}
-dialog#modifier::backdrop {
-  background: rgb(0 0 0 / 0.32);
-}
-dialog#modifier h2 {
-  margin: 0 0 8px;
-  font: 400 24px/32px var(--police);
-}
-dialog#modifier .support {
-  margin: 0 0 16px;
-}
-dialog#modifier .champ {
-  border-color: var(--md-outline);
-}
-.actions-dialogue {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.actions-dialogue .espace {
-  flex: 1;
-}
-button.danger {
-  color: var(--md-error);
-}
 .erreur {
   margin: 0 0 8px;
   font-size: 14px;
@@ -963,40 +689,4 @@ button.danger {
 .champ input[type="date"]::-webkit-calendar-picker-indicator,
 .champ input[type="time"]::-webkit-calendar-picker-indicator {
   opacity: 0.7;
-}
-#modifier button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 20px;
-  background: none;
-  color: var(--md-primary);
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-  white-space: nowrap;
-}
-#modifier button.texte {
-  padding: 0 12px;
-}
-#modifier button.plein {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-}
-#modifier button.danger {
-  color: var(--md-error);
-}
-#modifier button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-#modifier button:hover::after {
-  opacity: 0.08;
 }

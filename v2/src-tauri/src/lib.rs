@@ -28,7 +28,6 @@ pub mod vagues;
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            today::today,
             learnharness::sessions_learnharness,
             learnharness::progression_learnharness,
             settings::reglages,
@@ -47,8 +46,6 @@ pub fn run() {
             organiser::confirmer_echeance,
             organiser::confirmer_tout,
             organiser::mettre_a_jour,
-            organiser::modifier_echeance,
-            organiser::supprimer_echeance,
             organiser::ignorer_echeance,
             organiser::garder_chapitres,
             vagues::session,

@@ -1,9 +1,9 @@
 # Dashboard d'étude V2
 
 App de bureau Rust + Tauri v2. Trois pages : « Aujourd'hui » dit quoi étudier et combien de
-temps, avec la bande « À venir » (prochaines remises et examens, jours restants) ; « Session »
-montre les vagues d'effort jusqu'à la fin de la session, la semaine jour par jour et le plan, que
-l'app propose et que tu règles comme tu veux ; « Organiser » lit tes plans de cours et PDF de
+temps, avec la vague, « Si j'ai le temps » et « À venir » ; « Session » montre la même vague et la
+même journée, plus la semaine jour par jour et tout le plan, que l'app propose et que tu règles
+comme tu veux ; « Organiser » lit tes plans de cours et PDF de
 projet. L'étude se fait dans LearnHarness.
 La V1 (artifact Claude) reste dans `../src/` et n'est pas touchée.
 
@@ -48,9 +48,9 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    nouvelle session.
 4. **Échéances** : ajoute la balise `[sd]` dans tes événements SchoolDashboard (format plus bas).
    Sans `poids` ni `effort`, la ligne prend une valeur par défaut et le signale.
-5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : le temps prévu
-   en haut, ce que le plan met aujourd'hui (« C'est fait » le note), puis « Si j'ai le temps ».
-   Si Google ou LearnHarness manque, un avis en haut le dit, avec le bouton pour régler ça.
+5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : la vague,
+   ce que le plan met aujourd'hui (« C'est fait » le note), puis « Si j'ai le temps ».
+   Si Google ou LearnHarness manque, un avis le dit, avec le bouton pour régler ça.
 6. **Organiser** : dépose un plan de cours ou un PDF de projet (glisser-déposer ou « Choisir des
    fichiers »). L'app en garde une copie (`~/.local/share/ca.k86td.dashboard-etude/organiser/`
    sous Linux) et la fait lire en arrière-plan par Claude Code (`claude -p`, lecture seule,
@@ -64,10 +64,9 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    échéances d'un document ; une date déjà passée (plan de cours d'une session finie) est
    marquée « Passée », sans rien demander. Avant la première analyse, lance `claude` une fois
    dans un terminal pour te connecter à ton compte : sinon l'analyse échoue et la carte le dit.
-7. **Réorganiser en cours de session** : touche une carte d'« À venir » ou une ligne du jour
-   pour ouvrir « Modifier » : date, heure (vide : toute la journée), poids, travail estimé en
-   heures, ou Supprimer (deux touchers ; dans SchoolDashboard, l'événement va dans la corbeille
-   de Google Agenda). Un plan de cours mis à jour : Réanalyser. Seul ce que le document a changé
+7. **Réorganiser en cours de session** : touche un travail, dans « À venir » ou dans le plan, pour
+   ouvrir sa fiche : « Modifier les champs » (nom, cours, date, heure, poids, durée) ou Supprimer
+   (deux touchers ; dans SchoolDashboard, l'événement va dans la corbeille de Google Agenda). Un plan de cours mis à jour : Réanalyser. Seul ce que le document a changé
    depuis sa dernière analyse est marqué « Changée : avant … », avec Mettre à jour ou Garder
    l'ancienne ; une échéance modifiée à la main ou supprimée n'est pas remise.
    Le reste (titre, chapitres, ton texte dans l'événement) ne bouge pas.
@@ -117,11 +116,12 @@ code de lecture et de vérification que le vrai, seule l'exécution de `claude` 
 - `ui/` : l'écran, en HTML, CSS et JS simples, sans build. Style Material Design 3 : rôles de
   couleur tirés de la graine `#4C7A4E` (schéma « tonal spot » de material-color-utilities), clair
   et sombre, barre de navigation en bas (Aujourd'hui, Session, Organiser, Réglages).
-  `ui/session/` : la page « Session », en modules (vague, semaine, journée, plan, fiches). Roboto si elle est
+  `ui/session/` : « Aujourd'hui » et « Session », la même page en modules (vague, semaine,
+  journée, plan, fiches) ; chacune montre ses morceaux. Roboto si elle est
   installée, sinon la police du système (la CSP de l'app ne charge rien d'Internet).
 - `src-tauri/src/lib.rs` : point d'entrée commun au bureau et au futur mobile.
-- `src-tauri/src/today.rs` : l'écran « Aujourd'hui » (commande `today`) : les blocs que le plan
-  met aujourd'hui, « Si j'ai le temps », et un avis simple quand Google ou LearnHarness manque.
+- `src-tauri/src/today.rs` : ce que « Aujourd'hui » et « Session » lisent en s'ouvrant (commande
+  `session`) : échéances, LearnHarness et plan, avec un avis simple quand une source manque.
 - `src-tauri/src/learnharness/` : lecture seule de LearnHarness derrière le trait `Source` ;
   `fichiers.rs` lit les sessions (`chats/*.json`) et leur cours (dossier LearnHarness nommé
   par son sigle, ex. `MAT-1900`), avec leur progression « 7/12 vus » : notions du plan
