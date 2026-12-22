@@ -20,6 +20,24 @@ function jours(n) {
   return n === 0 ? "aujourd'hui" : `J-${n}`;
 }
 
+// Nom affiché de chaque sorte d'échéance.
+const SORTES = {
+  examen: "Examen",
+  quiz: "Quiz",
+  devoir: "Devoir",
+  tp: "TP",
+  labo: "Labo",
+  rapport: "Rapport",
+  projet: "Projet",
+  etape: "Étape de projet",
+  presentation: "Présentation",
+  autre: "Remise",
+};
+
+function nomSorte(e) {
+  return e.sorte ? SORTES[e.sorte] ?? e.sorte : e.genre === "examen" ? "Examen" : "Remise";
+}
+
 // « 33,33 » : nombre à la française, deux décimales au plus.
 function nombre(n) {
   return new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 }).format(n);
@@ -57,7 +75,7 @@ function ligne(l) {
   const li = document.createElement("li");
   li.append(div("titre", `${l.cours} · ${l.echeance}`), div("support", l.quoi));
   const puces = div("puces");
-  puces.append(puce(duree(l.minutes), true), puce(jours(l.jours_restants)));
+  puces.append(puce(duree(l.minutes), true), puce(jours(l.jours_restants)), puce(nomSorte(l)));
   if (l.progression) puces.append(puce(`${l.progression.vus}/${l.progression.total} vus`));
   li.append(puces);
   if (l.progression) li.append(progres(l.progression));
@@ -82,7 +100,7 @@ function aVenir(e) {
   const li = document.createElement("li");
   if (e.genre === "examen") li.className = "examen";
   const quand = e.jours_restants === 0 ? "Aujourd'hui" : `Dans ${e.jours_restants} j`;
-  li.append(div("quand", jourCourt(e.date)), div("jours", quand), div("titre", e.cours ? `${e.cours} · ${e.titre}` : e.titre));
+  li.append(div("quand", `${jourCourt(e.date)} · ${nomSorte(e)}`), div("jours", quand), div("titre", e.cours ? `${e.cours} · ${e.titre}` : e.titre));
   const morceaux = [];
   if (e.heure) morceaux.push(heureFr(e.heure));
   if (e.poids != null) morceaux.push(`${nombre(e.poids)}\u00a0%`);

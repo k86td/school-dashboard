@@ -90,7 +90,7 @@ function proposition(doc, p, index) {
   titre.textContent = e.titre;
   const details = document.createElement("div");
   details.className = "support";
-  const morceaux = [jourCourt(e.date) + (e.heure ? ` ${heureFr(e.heure)}` : "")];
+  const morceaux = [nomSorte(e), jourCourt(e.date) + (e.heure ? ` ${heureFr(e.heure)}` : "")];
   if (e.poids != null) morceaux.push(`${nombre(e.poids)}\u00a0%`);
   if (e.chapitres.length) morceaux.push(chapitresCourts(e.chapitres));
   details.textContent = morceaux.join(" · ");

@@ -122,7 +122,7 @@ pub fn enregistrer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::calendar::Genre;
+    use crate::calendar::{Genre, Sorte};
     use crate::organiser::claude::consigne;
 
     const DONNEES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/donnees-organiser");
@@ -168,7 +168,11 @@ mod tests {
     }
 
     fn cassettes() -> Vec<Cassette> {
-        let mut v: Vec<Cassette> = fs::read_dir(Path::new(DONNEES).join("cassettes"))
+        cassettes_de("cassettes")
+    }
+
+    fn cassettes_de(dossier: &str) -> Vec<Cassette> {
+        let mut v: Vec<Cassette> = fs::read_dir(Path::new(DONNEES).join(dossier))
             .unwrap()
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
@@ -217,6 +221,66 @@ mod tests {
             .find(|c| c.document.contains("MAT-1910"))
             .expect("cassette MAT-1910");
         verifier_mat_1910(&mat.resultat().unwrap());
+        let gel = cassettes
+            .iter()
+            .find(|c| c.document.contains("GEL-9999"))
+            .expect("cassette GEL-9999");
+        verifier_gel_9999(&gel.resultat().unwrap());
+    }
+
+    /// Les cassettes faites avec une consigne précédente (vraies réponses
+    /// de claude -p) se lisent toujours : le code de lecture reste compatible.
+    #[test]
+    fn anciennes_cassettes_lisibles() {
+        let anciennes = cassettes_de("cassettes/anciennes");
+        assert!(!anciennes.is_empty());
+        for c in &anciennes {
+            let r = c.resultat().unwrap();
+            assert!(!r.echeances.is_empty(), "{}", c.document);
+        }
+    }
+
+    /// Plan de cours fictif GEL-9999 (tests/donnees-organiser/pdf/) : toutes
+    /// les formes d'échéances (étapes d'un projet d'équipe, quiz, TP, labo,
+    /// examen, présentation), et le devoir sans date laissé de côté.
+    fn verifier_gel_9999(r: &Resultat) {
+        assert_eq!(r.cours.as_deref(), Some("GEL-9999"));
+        let vues: Vec<(&str, Option<Sorte>, Genre, Option<f32>)> = r
+            .echeances
+            .iter()
+            .map(|e| (e.date.as_str(), e.sorte, e.genre, e.poids))
+            .collect();
+        assert_eq!(
+            vues,
+            [
+                ("2027-01-22", Some(Sorte::Etape), Genre::Remise, Some(5.0)),
+                ("2027-01-29", Some(Sorte::Quiz), Genre::Examen, Some(5.0)),
+                ("2027-02-05", Some(Sorte::Tp), Genre::Remise, Some(7.5)),
+                ("2027-02-12", Some(Sorte::Labo), Genre::Remise, Some(10.0)),
+                ("2027-02-26", Some(Sorte::Tp), Genre::Remise, Some(7.5)),
+                ("2027-03-05", Some(Sorte::Examen), Genre::Examen, Some(25.0)),
+                ("2027-03-19", Some(Sorte::Etape), Genre::Remise, Some(10.0)),
+                ("2027-04-02", Some(Sorte::Quiz), Genre::Examen, Some(8.0)),
+                (
+                    "2027-04-09",
+                    Some(Sorte::Presentation),
+                    Genre::Remise,
+                    Some(5.0)
+                ),
+                ("2027-04-16", Some(Sorte::Projet), Genre::Remise, Some(15.0)),
+            ]
+        );
+        assert!(r.echeances.iter().all(|e| !e.titre.contains("Devoir 3")));
+        assert_eq!(r.chapitres.len(), 7);
+    }
+
+    #[test]
+    fn rejeu_du_plan_fictif() {
+        let rejeu = Rejeu {
+            dossier: Path::new(DONNEES).join("cassettes"),
+        };
+        let pdf = Path::new(DONNEES).join("pdf").join("GEL-9999-fictif.pdf");
+        verifier_gel_9999(&rejeu.analyser(&pdf, &Contexte::default()).unwrap());
     }
 
     /// De bout en bout avec le vrai PDF, s'il est là (dans pdf/ pendant le

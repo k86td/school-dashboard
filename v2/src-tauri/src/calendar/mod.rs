@@ -68,6 +68,83 @@ pub enum Genre {
     Remise,
 }
 
+/// La sorte d'échéance, plus fine que le genre : ce que le plan de cours
+/// ou l'énoncé dit (examen, quiz, TP, labo, rapport, projet, étape d'un
+/// projet d'équipe, présentation, devoir). Le genre en découle : un examen
+/// ou un quiz se prépare en étudiant la matière, le reste est un travail à
+/// remettre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sorte {
+    Examen,
+    Quiz,
+    Devoir,
+    Tp,
+    Labo,
+    Rapport,
+    Projet,
+    Etape,
+    Presentation,
+    Autre,
+}
+
+impl Sorte {
+    pub const TOUTES: [Sorte; 10] = [
+        Sorte::Examen,
+        Sorte::Quiz,
+        Sorte::Devoir,
+        Sorte::Tp,
+        Sorte::Labo,
+        Sorte::Rapport,
+        Sorte::Projet,
+        Sorte::Etape,
+        Sorte::Presentation,
+        Sorte::Autre,
+    ];
+
+    /// Le mot de la balise et de la consigne (« tp », « etape »…).
+    pub fn cle(self) -> &'static str {
+        match self {
+            Sorte::Examen => "examen",
+            Sorte::Quiz => "quiz",
+            Sorte::Devoir => "devoir",
+            Sorte::Tp => "tp",
+            Sorte::Labo => "labo",
+            Sorte::Rapport => "rapport",
+            Sorte::Projet => "projet",
+            Sorte::Etape => "etape",
+            Sorte::Presentation => "presentation",
+            Sorte::Autre => "autre",
+        }
+    }
+
+    /// Lit une sorte, avec les mots qu'un plan de cours emploie souvent.
+    pub fn depuis(texte: &str) -> Option<Sorte> {
+        let t = texte.trim().to_lowercase().replace(['é', 'è'], "e");
+        let t = t.as_str();
+        Some(match t {
+            "examen" | "partiel" | "intra" | "final" | "examen final" => Sorte::Examen,
+            "quiz" | "test" | "mini-test" | "minitest" => Sorte::Quiz,
+            "devoir" | "travail" | "exercices" | "serie" => Sorte::Devoir,
+            "tp" | "travail pratique" | "travaux pratiques" => Sorte::Tp,
+            "labo" | "laboratoire" => Sorte::Labo,
+            "rapport" => Sorte::Rapport,
+            "projet" | "remise de projet" => Sorte::Projet,
+            "etape" | "jalon" | "livrable" => Sorte::Etape,
+            "presentation" | "expose" | "oral" => Sorte::Presentation,
+            "autre" | "remise" => Sorte::Autre,
+            _ => return None,
+        })
+    }
+
+    pub fn genre(self) -> Genre {
+        match self {
+            Sorte::Examen | Sorte::Quiz => Genre::Examen,
+            _ => Genre::Remise,
+        }
+    }
+}
+
 /// Une échéance lue dans l'agenda.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Echeance {
@@ -92,6 +169,8 @@ pub struct Echeance {
     pub effort: Option<f32>,
     /// Chapitres couverts (ex. « c4 », « c5 »). Vide : tout le cours.
     pub chapitres: Vec<String>,
+    /// Sorte précise (clé `sorte` de la balise), si elle est connue.
+    pub sorte: Option<Sorte>,
 }
 
 /// Lit la balise `[sd]` de la première ligne d'une description, comme la
@@ -202,6 +281,7 @@ pub fn echeance(ev: &Evenement) -> Option<Echeance> {
         .and_then(|p| nombre(p, '%'))
         .filter(|p| *p <= 100.0);
     let effort = cles.get("effort").and_then(|e| nombre(e, 'h'));
+    let sorte = cles.get("sorte").and_then(|s| Sorte::depuis(s));
     let chapitres = cles
         .get("chapitres")
         .map(|c| {
@@ -230,6 +310,7 @@ pub fn echeance(ev: &Evenement) -> Option<Echeance> {
         poids,
         effort,
         chapitres,
+        sorte,
     })
 }
 
@@ -265,6 +346,8 @@ pub struct NouvelleEcheance {
     pub poids: Option<f32>,
     #[serde(default)]
     pub chapitres: Vec<String>,
+    #[serde(default)]
+    pub sorte: Option<Sorte>,
 }
 
 impl NouvelleEcheance {
@@ -286,6 +369,9 @@ impl NouvelleEcheance {
         }
         if !self.chapitres.is_empty() {
             b.push_str(&format!(" chapitres={}", self.chapitres.join(",")));
+        }
+        if let Some(s) = self.sorte {
+            b.push_str(&format!(" sorte={}", s.cle()));
         }
         b
     }
@@ -335,6 +421,7 @@ impl NouvelleEcheance {
             poids: self.poids,
             effort: None,
             chapitres: self.chapitres.clone(),
+            sorte: self.sorte,
         }
     }
 }
@@ -503,7 +590,9 @@ mod tests {
             heure: Some("09:30".into()),
             poids: Some(30.0),
             chapitres: vec!["c1".into(), "c2".into()],
+            sorte: Some(Sorte::Examen),
         };
+        assert!(e.balise().ends_with(" sorte=examen"));
         let ev = e.evenement("America/Toronto");
         assert_eq!(ev["start"]["dateTime"], "2027-02-26T09:30:00");
         assert_eq!(ev["end"]["dateTime"], "2027-02-26T12:30:00");
@@ -524,6 +613,7 @@ mod tests {
         assert_eq!(relue.poids, Some(30.0));
         assert_eq!(relue.chapitres, ["c1", "c2"]);
         assert_eq!(relue.cours.as_deref(), Some("MAT-1910"));
+        assert_eq!(relue.sorte, Some(Sorte::Examen));
 
         // Remise sans heure : toute la journée, fin le lendemain.
         let remise = NouvelleEcheance {
@@ -532,6 +622,7 @@ mod tests {
             date: "2027-02-28".into(),
             poids: None,
             chapitres: Vec::new(),
+            sorte: Some(Sorte::Tp),
             ..e
         };
         let ev = remise.evenement("America/Toronto");
@@ -539,7 +630,7 @@ mod tests {
         assert_eq!(ev["end"]["date"], "2027-03-01");
         assert_eq!(
             remise.balise(),
-            "[sd] type=remise cours=MAT-1910 echeance=MAT-1910/examen-partiel-1"
+            "[sd] type=remise cours=MAT-1910 echeance=MAT-1910/examen-partiel-1 sorte=tp"
         );
         assert_eq!(plus_tard("22:45", 180), "23:59");
     }
@@ -553,5 +644,19 @@ mod tests {
             }
         }
         assert_eq!(lire(&EnPanne), Err("hors ligne".into()));
+    }
+
+    #[test]
+    fn sortes_d_echeances() {
+        assert_eq!(Sorte::depuis("Laboratoire"), Some(Sorte::Labo));
+        assert_eq!(Sorte::depuis("travail pratique"), Some(Sorte::Tp));
+        assert_eq!(Sorte::depuis("Présentation"), Some(Sorte::Presentation));
+        assert_eq!(Sorte::depuis("jalon"), Some(Sorte::Etape));
+        assert_eq!(Sorte::depuis("fête"), None);
+        assert_eq!(Sorte::Quiz.genre(), Genre::Examen);
+        assert_eq!(Sorte::Projet.genre(), Genre::Remise);
+        for s in Sorte::TOUTES {
+            assert_eq!(Sorte::depuis(s.cle()), Some(s));
+        }
     }
 }

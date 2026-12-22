@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use crate::calendar::{Echeance, Genre};
+use crate::calendar::{Echeance, Genre, Sorte};
 use crate::learnharness::{par_cours, DossierANommer, Lecture, Progression};
 use crate::priorities::{self, Entrees, Priorite};
 use crate::settings::Reglages;
@@ -25,6 +25,7 @@ pub struct Ligne {
     pub cours: String,
     pub echeance: String,
     pub genre: Genre,
+    pub sorte: Option<Sorte>,
     pub quoi: String,
     pub minutes: u32,
     /// Jours d'ici l'échéance (« J-6 »).
@@ -80,6 +81,7 @@ pub struct AVenir {
     pub cours: Option<String>,
     pub titre: String,
     pub genre: Genre,
+    pub sorte: Option<Sorte>,
     pub date: String,
     pub heure: Option<String>,
     pub jours_restants: u32,
@@ -101,6 +103,7 @@ pub fn a_venir(aujourdhui: &str, echeances: &[Echeance]) -> Vec<AVenir> {
                 cours: e.cours.clone(),
                 titre: e.titre.clone(),
                 genre: e.genre,
+                sorte: e.sorte,
                 date: e.date.clone(),
                 heure: e.heure.clone(),
                 jours_restants: n as u32,
@@ -311,6 +314,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
             cours: p.cours.clone().unwrap_or_else(|| "—".into()),
             echeance: p.titre.clone(),
             genre: p.genre,
+            sorte: p.sorte,
             quoi: p.quoi.clone(),
             minutes: p.minutes_du_jour,
             jours_restants: p.jours_restants,
@@ -395,6 +399,7 @@ pub(crate) mod tests {
             titre: titre.into(),
             cours: Some("MAT-1900".into()),
             genre: Genre::Examen,
+            sorte: None,
             date: "2027-02-12".into(),
             jours_restants: 6,
             quoi: "Voir la matière non vue".into(),
@@ -450,6 +455,7 @@ pub(crate) mod tests {
             poids: Some(25.0),
             effort: Some(10.0),
             chapitres: Vec::new(),
+            sorte: None,
         }
     }
 
@@ -781,6 +787,7 @@ pub(crate) mod tests {
                 heure: Some("09:30".into()),
                 poids: Some(30.0),
                 chapitres: Vec::new(),
+                sorte: None,
             }
             .en_echeance()
         };
@@ -818,6 +825,7 @@ pub(crate) mod tests {
             heure: None,
             poids: None,
             chapitres: Vec::new(),
+            sorte: None,
         }
         .en_echeance();
         let e = assembler_avec(

@@ -28,7 +28,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use crate::calendar::{self, Echeance, Genre};
+use crate::calendar::{self, Echeance, Genre, Sorte};
 use crate::learnharness::{self, Cours, Progression};
 use crate::settings::Reglages;
 
@@ -54,6 +54,7 @@ pub struct Priorite {
     pub titre: String,
     pub cours: Option<String>,
     pub genre: Genre,
+    pub sorte: Option<Sorte>,
     /// Jour de l'échéance, AAAA-MM-JJ.
     pub date: String,
     /// Jours d'ici l'échéance : 0 aujourd'hui, 6 pour « J-6 ».
@@ -120,15 +121,41 @@ pub fn calculer(entrees: &Entrees) -> Vec<Priorite> {
     liste
 }
 
+/// Poids (%) et effort (h) pris quand la balise ne les donne pas : selon la
+/// sorte si elle est connue, sinon selon le genre.
+fn defauts(e: &Echeance) -> (f32, f32) {
+    match e.sorte {
+        Some(Sorte::Quiz) => (5.0, 2.0),
+        Some(Sorte::Devoir) => (5.0, 3.0),
+        Some(Sorte::Labo) => (10.0, 4.0),
+        Some(Sorte::Rapport) | Some(Sorte::Etape) => (10.0, 6.0),
+        Some(Sorte::Projet) => (20.0, 15.0),
+        Some(Sorte::Presentation) => (10.0, 4.0),
+        _ => match e.genre {
+            Genre::Examen => (POIDS_EXAMEN, EFFORT_EXAMEN_H),
+            Genre::Remise => (POIDS_REMISE, EFFORT_REMISE_H),
+        },
+    }
+}
+
+/// Quoi faire aujourd'hui pour cette échéance.
+fn quoi_faire(e: &Echeance) -> &'static str {
+    match (e.sorte, e.genre) {
+        (Some(Sorte::Rapport), _) => "Rédiger le rapport",
+        (Some(Sorte::Presentation), _) => "Préparer la présentation",
+        (Some(Sorte::Projet) | Some(Sorte::Etape), _) => "Avancer le projet",
+        (Some(Sorte::Quiz), _) => "Réviser la matière du quiz",
+        (_, Genre::Examen) => "Voir la matière non vue",
+        (_, Genre::Remise) => "Avancer le travail",
+    }
+}
+
 fn priorite(e: &Echeance, aujourdhui: i64, entrees: &Entrees) -> Option<Priorite> {
     let jours_restants = u32::try_from(jour(&e.date)? - aujourdhui).ok()?;
     // Une échéance d'aujourd'hui a encore cette journée.
     let jours = jours_restants.max(1) as f32;
 
-    let (poids_defaut, effort_defaut) = match e.genre {
-        Genre::Examen => (POIDS_EXAMEN, EFFORT_EXAMEN_H),
-        Genre::Remise => (POIDS_REMISE, EFFORT_REMISE_H),
-    };
+    let (poids_defaut, effort_defaut) = defauts(e);
     let poids = e.poids.unwrap_or(poids_defaut);
     let effort = e.effort.unwrap_or(effort_defaut);
 
@@ -159,15 +186,13 @@ fn priorite(e: &Echeance, aujourdhui: i64, entrees: &Entrees) -> Option<Priorite
     let pression = heures_restantes / (jours * entrees.heures_par_jour.max(0.1));
     let minutes_du_jour = arrondir((minutes_restantes as f32 / jours).ceil() as u32);
 
-    let quoi = match e.genre {
-        Genre::Examen => "Voir la matière non vue",
-        Genre::Remise => "Avancer le travail",
-    };
+    let quoi = quoi_faire(e);
     Some(Priorite {
         echeance: e.id.clone(),
         titre: e.titre.clone(),
         cours: e.cours.clone(),
         genre: e.genre,
+        sorte: e.sorte,
         date: e.date.clone(),
         jours_restants,
         quoi: quoi.into(),
@@ -244,6 +269,7 @@ mod tests {
             poids: Some(25.0),
             effort: Some(10.0),
             chapitres: Vec::new(),
+            sorte: None,
         }
     }
 
@@ -405,5 +431,22 @@ mod tests {
             ecarts: &HashMap::new(),
         });
         assert!(p.is_empty());
+    }
+
+    /// Sans poids ni effort, la sorte choisit les valeurs par défaut et ce
+    /// qu'il y a à faire.
+    #[test]
+    fn defauts_selon_la_sorte() {
+        let mut quiz = echeance("quiz", Genre::Examen, "GEL-9999", "2027-01-29");
+        quiz.poids = None;
+        quiz.effort = None;
+        quiz.sorte = Some(Sorte::Quiz);
+        assert_eq!(defauts(&quiz), (5.0, 2.0));
+        assert_eq!(quoi_faire(&quiz), "Réviser la matière du quiz");
+        let mut rapport = echeance("rapport", Genre::Remise, "GEL-9999", "2027-02-12");
+        rapport.sorte = Some(Sorte::Rapport);
+        assert_eq!(quoi_faire(&rapport), "Rédiger le rapport");
+        let sans = echeance("x", Genre::Examen, "MAT-1900", "2027-02-12");
+        assert_eq!(defauts(&sans), (POIDS_EXAMEN, EFFORT_EXAMEN_H));
     }
 }

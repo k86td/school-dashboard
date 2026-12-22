@@ -54,7 +54,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    sous Linux) et la fait lire en arrière-plan par Claude Code (`claude -p`, lecture seule,
    compte dans ton forfait Claude). Il faut `claude` dans le PATH de l'app ; sinon mets le chemin
    de la commande dans Réglages (ex. `/run/current-system/sw/bin/claude`). Elle propose les
-   échéances (date, heure, poids, chapitres), les chapitres et ce qui n'est pas encore vu dans
+   échéances de toutes formes (examen, quiz, devoir, TP, labo, rapport, remise de projet, étape
+   d'un projet d'équipe, présentation), avec date, heure, poids et chapitres, les chapitres et ce qui n'est pas encore vu dans
    LearnHarness. Rien n'est écrit avant ton clic sur « Confirmer » : avec Google connecté,
    l'échéance va dans SchoolDashboard (sans doublon) ; sinon elle est gardée dans l'app et
    compte quand même dans « Aujourd'hui ». « Tout confirmer » confirme d'un coup toutes les
@@ -75,8 +76,11 @@ code de lecture et de vérification que le vrai, seule l'exécution de `claude` 
   et écrit `tests/donnees-organiser/cassettes/<sha256>.json`. Le PDF n'est pas copié dans le dépôt.
   Dans l'app, `DASHBOARD_ENREGISTRER=<dossier> cargo run` garde aussi chaque réponse en cassette.
 - **Rejouer** dans l'app : `DASHBOARD_ANALYSEUR=rejeu:<dossier> cargo run`, puis dépose le PDF.
-- **Tests** : `cargo test` vérifie que les cassettes suivent la consigne actuelle et que celle du
-  plan de cours MAT-1910 donne ses 3 examens. Avec le PDF dans
+- **Tests** : `cargo test` vérifie que les cassettes suivent la consigne actuelle, que celle du
+  plan de cours MAT-1910 donne ses 3 examens, et que celle du plan de cours fictif GEL-9999
+  (`tests/donnees-organiser/pdf/`, toutes les formes d'échéances) donne ses 10 échéances avec leur
+  sorte. Les vraies réponses faites avec une consigne précédente restent dans `cassettes/anciennes/`
+  et doivent toujours se lire. Avec le PDF dans
   `tests/donnees-organiser/prive/MAT-1910.pdf` (ignoré par git), le test va de bout en bout.
   Si la consigne change : `REGENERER=1 cargo test consigne_de_reference`, puis réenregistre.
 

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::calendar::Genre;
+use crate::calendar::{Genre, Sorte};
 
 /// Temps maximal d'une analyse ; au-delà, Claude Code est arrêté.
 const DUREE_MAX: Duration = Duration::from_secs(15 * 60);
@@ -49,6 +49,9 @@ pub struct EcheanceTrouvee {
     /// % de la note.
     pub poids: Option<f32>,
     pub chapitres: Vec<String>,
+    /// Sorte précise (TP, labo, quiz, étape de projet…).
+    #[serde(default)]
+    pub sorte: Option<Sorte>,
 }
 
 /// Un chapitre du plan de cours (« c3 · Intégrales doubles »).
@@ -241,9 +244,13 @@ Cours de l'étudiant et matière vue dans LearnHarness :
 {cours}
 Trouve :
 1. le sigle du cours (ex. MAT-1910) ;
-2. les échéances datées : examens (type « examen ») et remises de travaux, TP, labos ou \
-projets (type « remise »), avec date, heure si elle est donnée, pondération en % de la note, \
-et chapitres couverts pour un examen ;
+2. toutes les échéances datées, quelle que soit leur forme : examens, quiz, devoirs, TP, \
+labos, rapports, remises de projet, étapes d'un projet d'équipe (proposition, rapport \
+d'étape, prototype…) et présentations. Pour chacune : sa sorte parmi {sortes}, son type \
+(« examen » pour un examen ou un quiz, « remise » pour tout le reste), sa date, l'heure si \
+elle est donnée, sa pondération en % de la note, et les chapitres couverts pour un examen \
+ou un quiz. Une évaluation répétée (ex. « TP 1 à 4, chaque vendredi ») donne une échéance \
+par date si les dates sont écrites ;
 3. la liste des chapitres ou grands thèmes du cours, dans l'ordre (id court c1, c2…) ;
 4. ce qui manque : les chapitres ou thèmes du plan de cours que les notions vues dans \
 LearnHarness ne couvrent pas encore, du plus urgent (prochain examen) au moins urgent.
@@ -253,10 +260,16 @@ prend l'année de la session du document.
 
 Réponds seulement par cet objet JSON, sans texte autour :
 {{\"cours\": \"MAT-1910\" ou null, \"resume\": \"une phrase\", \
-\"echeances\": [{{\"titre\": \"Examen partiel 1\", \"type\": \"examen\", \"date\": \"AAAA-MM-JJ\", \
-\"heure\": \"HH:MM\" ou null, \"poids\": 30 ou null, \"chapitres\": [\"c1\", \"c2\"]}}], \
+\"echeances\": [{{\"titre\": \"Examen partiel 1\", \"sorte\": \"examen\", \"type\": \"examen\", \
+\"date\": \"AAAA-MM-JJ\", \"heure\": \"HH:MM\" ou null, \"poids\": 30 ou null, \
+\"chapitres\": [\"c1\", \"c2\"]}}], \
 \"chapitres\": [{{\"id\": \"c1\", \"titre\": \"...\"}}], \"manque\": [\"...\"]}}",
         aujourdhui = c.aujourdhui,
+        sortes = Sorte::TOUTES
+            .iter()
+            .map(|s| format!("« {} »", s.cle()))
+            .collect::<Vec<_>>()
+            .join(", "),
     )
 }
 
@@ -328,6 +341,7 @@ pub fn lire_resultat(texte: &str) -> Result<Resultat, String> {
         titre: Option<String>,
         #[serde(rename = "type")]
         genre: Option<String>,
+        sorte: Option<String>,
         date: Option<String>,
         heure: Option<String>,
         poids: Option<f32>,
@@ -353,8 +367,17 @@ pub fn lire_resultat(texte: &str) -> Result<Resultat, String> {
         .filter_map(|e| {
             let date = propre(e.date).filter(|d| date_valide(d))?;
             let titre = propre(e.titre)?;
-            let genre = match e.genre.as_deref().map(str::trim) {
-                Some("examen") | Some("Examen") => Genre::Examen,
+            // La sorte dit le genre ; à défaut, le type, qui peut lui-même
+            // être une sorte (« tp »).
+            let sorte = e
+                .sorte
+                .as_deref()
+                .and_then(Sorte::depuis)
+                .or_else(|| e.genre.as_deref().and_then(Sorte::depuis))
+                .filter(|s| *s != Sorte::Autre || e.sorte.is_some());
+            let genre = match (sorte, e.genre.as_deref().map(str::trim)) {
+                (Some(s), _) => s.genre(),
+                (None, Some("examen") | Some("Examen")) => Genre::Examen,
                 _ => Genre::Remise,
             };
             Some(EcheanceTrouvee {
@@ -369,6 +392,7 @@ pub fn lire_resultat(texte: &str) -> Result<Resultat, String> {
                     .map(|c| c.trim().replace([' ', ','], ""))
                     .filter(|c| !c.is_empty())
                     .collect(),
+                sorte,
             })
         })
         .collect();

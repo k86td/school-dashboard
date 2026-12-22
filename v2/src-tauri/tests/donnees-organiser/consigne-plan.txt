@@ -12,11 +12,11 @@ Cours de l'étudiant et matière vue dans LearnHarness :
 
 Trouve :
 1. le sigle du cours (ex. MAT-1910) ;
-2. les échéances datées : examens (type « examen ») et remises de travaux, TP, labos ou projets (type « remise »), avec date, heure si elle est donnée, pondération en % de la note, et chapitres couverts pour un examen ;
+2. toutes les échéances datées, quelle que soit leur forme : examens, quiz, devoirs, TP, labos, rapports, remises de projet, étapes d'un projet d'équipe (proposition, rapport d'étape, prototype…) et présentations. Pour chacune : sa sorte parmi « examen », « quiz », « devoir », « tp », « labo », « rapport », « projet », « etape », « presentation », « autre », son type (« examen » pour un examen ou un quiz, « remise » pour tout le reste), sa date, l'heure si elle est donnée, sa pondération en % de la note, et les chapitres couverts pour un examen ou un quiz. Une évaluation répétée (ex. « TP 1 à 4, chaque vendredi ») donne une échéance par date si les dates sont écrites ;
 3. la liste des chapitres ou grands thèmes du cours, dans l'ordre (id court c1, c2…) ;
 4. ce qui manque : les chapitres ou thèmes du plan de cours que les notions vues dans LearnHarness ne couvrent pas encore, du plus urgent (prochain examen) au moins urgent.
 
 N'invente rien : une échéance sans date précise est laissée de côté. Une date sans année prend l'année de la session du document.
 
 Réponds seulement par cet objet JSON, sans texte autour :
-{"cours": "MAT-1910" ou null, "resume": "une phrase", "echeances": [{"titre": "Examen partiel 1", "type": "examen", "date": "AAAA-MM-JJ", "heure": "HH:MM" ou null, "poids": 30 ou null, "chapitres": ["c1", "c2"]}], "chapitres": [{"id": "c1", "titre": "..."}], "manque": ["..."]}
+{"cours": "MAT-1910" ou null, "resume": "une phrase", "echeances": [{"titre": "Examen partiel 1", "sorte": "examen", "type": "examen", "date": "AAAA-MM-JJ", "heure": "HH:MM" ou null, "poids": 30 ou null, "chapitres": ["c1", "c2"]}], "chapitres": [{"id": "c1", "titre": "..."}], "manque": ["..."]}

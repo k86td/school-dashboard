@@ -279,6 +279,7 @@ pub fn propositions(
                     heure: e.heure.clone(),
                     poids: e.poids,
                     chapitres: e.chapitres.clone(),
+                    sorte: e.sorte,
                 },
                 // AAAA-MM-JJ se compare comme du texte.
                 choix: if e.date.as_str() < aujourdhui {
@@ -776,6 +777,7 @@ mod tests {
                         heure: Some("09:30".into()),
                         poids: Some(30.0),
                         chapitres: vec!["c1".into()],
+                        sorte: None,
                     },
                     EcheanceTrouvee {
                         titre: "Quiz".into(),
@@ -784,6 +786,7 @@ mod tests {
                         heure: None,
                         poids: Some(2.0),
                         chapitres: Vec::new(),
+                        sorte: None,
                     },
                     EcheanceTrouvee {
                         titre: "Quiz".into(),
@@ -792,6 +795,7 @@ mod tests {
                         heure: None,
                         poids: Some(2.0),
                         chapitres: Vec::new(),
+                        sorte: None,
                     },
                 ],
                 chapitres: vec![Chapitre {
