@@ -17,7 +17,7 @@ function duree(minutes) {
 }
 
 function jours(n) {
-  return n === 0 ? "aujourd'hui" : `J-${n}`;
+  return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} jours`;
 }
 
 // Nom affiché de chaque sorte d'échéance.
@@ -70,17 +70,83 @@ function progres(p) {
 }
 
 // Une ligne : « MAT-1900 · Partiel 2 » en titre, quoi faire, puis les puces
-// (« 1 h 10 », « J-6 », « 7/12 vus ») et la barre de progression.
+// (« 1 h 10 », « dans 6 jours », « 7/12 vus ») et la barre du % fait.
 function ligne(l) {
   const li = document.createElement("li");
   cliquable(li, l.id);
   li.append(div("titre", `${l.cours} · ${l.echeance}`), div("support", l.quoi));
   const puces = div("puces");
-  puces.append(puce(duree(l.minutes), true), puce(jours(l.jours_restants)), puce(nomSorte(l)));
-  if (l.progression) puces.append(puce(`${l.progression.vus}/${l.progression.total} vus`));
+  puces.append(puce(duree(l.minutes), true), puce(jours(l.jours_restants)), puce(l.rappel ? "Révision courte" : nomSorte(l)));
+  if (l.fait > 0 && !l.rappel) puces.append(puce(`${l.fait} % fait`));
   li.append(puces);
-  if (l.progression) li.append(progres(l.progression));
+  if (l.fait > 0 && !l.rappel) li.append(progres({ vus: l.fait, total: 100 }));
+  if (l.jour === jourNumero(dateDuJour())) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "bouton tonal fait";
+    b.textContent = "C'est fait";
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      b.disabled = true;
+      cestFait(l).catch((erreur) => {
+        b.disabled = false;
+        avertir(String(erreur));
+      });
+    });
+    li.append(b);
+  }
   return li;
+}
+
+// Message court en bas de l'écran, avec « Annuler » après un geste.
+let finDuMessage;
+function avertir(texte, annulable = false) {
+  const snk = document.getElementById("snk");
+  snk.querySelector("p").textContent = texte;
+  snk.querySelector("button").hidden = !annulable;
+  snk.hidden = false;
+  // Par-dessus la fenêtre ouverte, s'il y en a une.
+  (document.querySelector("dialog[open]") ?? document.body).append(snk);
+  clearTimeout(finDuMessage);
+  finDuMessage = setTimeout(() => (snk.hidden = true), 6500);
+}
+
+document.querySelector("#snk button").addEventListener("click", async () => {
+  document.getElementById("snk").hidden = true;
+  try {
+    const vue = await invoke("annuler_action");
+    document.dispatchEvent(new CustomEvent("plan-change", { detail: vue }));
+    avertir("C'est annulé.");
+    if (!document.getElementById("page-aujourdhui").hidden) afficher();
+  } catch (erreur) {
+    avertir(String(erreur));
+  }
+});
+
+// Un geste sur le plan de la session, gardé tout de suite.
+async function agirSurLePlan(action, message) {
+  const vue = await invoke("agir", { action });
+  document.dispatchEvent(new CustomEvent("plan-change", { detail: vue }));
+  if (message) avertir(message, true);
+  return vue;
+}
+
+// « C'est fait » : la séance est notée dans le plan de la session.
+async function cestFait(l) {
+  await agirSurLePlan(
+    l.rappel
+      ? { type: "revision_faite", d: l.jour, k: l.bloc }
+      : { type: "noter", d: l.jour, id: l.id, h: l.minutes / 60, bloc: l.bloc },
+    `${l.echeance} : ${duree(l.minutes)} notées.`,
+  );
+  await afficher();
+}
+
+// Numéro du jour (jours depuis le 1970-01-01) d'une date AAAA-MM-JJ, comme
+// côté Rust.
+function jourNumero(date) {
+  const [a, m, j] = date.split("-").map(Number);
+  return Math.round(Date.UTC(a, m - 1, j) / 864e5);
 }
 
 // « 26 févr. », à partir de AAAA-MM-JJ, sans décalage de fuseau.
@@ -100,7 +166,7 @@ function aVenir(e) {
   const li = document.createElement("li");
   if (e.genre === "examen") li.className = "examen";
   cliquable(li, e.id);
-  const quand = e.jours_restants === 0 ? "Aujourd'hui" : `Dans ${e.jours_restants} j`;
+  const quand = e.jours_restants === 0 ? "Aujourd'hui" : e.jours_restants === 1 ? "Demain" : `Dans ${e.jours_restants} jours`;
   li.append(div("quand", `${jourCourt(e.date)} · ${nomSorte(e)}`), div("jours", quand), div("titre", e.cours ? `${e.cours} · ${e.titre}` : e.titre));
   const morceaux = [];
   if (e.heure) morceaux.push(heureFr(e.heure));
@@ -189,7 +255,7 @@ function ouvrirReglages() {
   montrerPage("reglages");
 }
 
-// Navigation : Aujourd'hui, Organiser, Réglages (barre du bas).
+// Navigation : Aujourd'hui, Session, Organiser, Réglages (barre du bas).
 function montrerPage(page) {
   for (const b of document.querySelectorAll("#onglets button")) {
     if (b.dataset.page === page) {
@@ -197,12 +263,14 @@ function montrerPage(page) {
       document.getElementById("titre-page").textContent = b.dataset.titre;
     } else b.removeAttribute("aria-current");
   }
-  for (const p of ["aujourdhui", "organiser", "reglages"]) {
+  document.body.dataset.page = page;
+  for (const p of ["aujourdhui", "session", "organiser", "reglages"]) {
     document.getElementById(`page-${p}`).hidden = p !== page;
   }
   document.getElementById("dispo").hidden = page !== "aujourdhui" || !document.getElementById("dispo").textContent;
   window.scrollTo(0, 0);
   if (page === "organiser") afficherOrganiser();
+  else if (page === "session") document.dispatchEvent(new Event("ouvrir-session"));
   else if (page === "aujourdhui") afficher();
 }
 
@@ -323,13 +391,13 @@ document.getElementById("modifier-supprimer").addEventListener("click", (ev) => 
   agirModifier(() => invoke("supprimer_echeance", { id: e.id, evenement: e.evenement }));
 });
 
-// L'écran : temps dispo, liste du jour, « Si j'ai le temps », avis.
+// L'écran : temps prévu, liste du jour, « Si j'ai le temps », avis.
 async function afficher() {
   let a;
   try {
     a = await invoke("today", { aujourdhui: dateDuJour() });
   } catch (erreur) {
-    a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, cours: [], a_venir: [], avis: [{ texte: String(erreur), action: null }] };
+    a = { minutes_prevues: 0, minutes_faites: 0, lignes: [], si_jai_le_temps: [], vide: null, cours: [], a_venir: [], avis: [{ texte: String(erreur), action: null }] };
   }
   // Une échéance dans SchoolDashboard passe avant la même gardée dans l'app.
   echeancesParId = new Map();
@@ -340,7 +408,10 @@ async function afficher() {
   document.getElementById("a-venir").replaceChildren(...prochaines.map(aVenir));
   document.getElementById("bande-a-venir").hidden = prochaines.length === 0;
   const dispo = document.getElementById("dispo");
-  dispo.textContent = a.minutes_dispo > 0 ? `${duree(a.minutes_dispo)} dispo` : "";
+  const temps = [];
+  if (a.minutes_faites > 0) temps.push(`${duree(a.minutes_faites)} fait`);
+  if (a.minutes_prevues > 0) temps.push(`${duree(a.minutes_prevues)} ${a.minutes_faites > 0 ? "à faire" : "prévu"}`);
+  dispo.textContent = temps.join(" · ");
   dispo.hidden = !dispo.textContent || document.getElementById("page-aujourdhui").hidden;
   document.getElementById("avis").replaceChildren(...a.avis.map(avis));
   document.getElementById("a-nommer").replaceChildren(...(a.a_relier ?? []).map(aRelier));
