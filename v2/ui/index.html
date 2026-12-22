@@ -122,6 +122,31 @@
         <span class="etiquette">Réglages</span>
       </button>
     </nav>
+    <dialog id="modifier" aria-labelledby="modifier-titre">
+      <form id="modifier-form" method="dialog">
+        <h2 id="modifier-titre">Modifier l'échéance</h2>
+        <p id="modifier-quoi" class="support"></p>
+        <label class="champ">
+          <span class="etiquette-champ">Date</span>
+          <input id="modifier-date" type="date" required />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Heure (vide : toute la journée)</span>
+          <input id="modifier-heure" type="time" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Poids en % de la note (vide : valeur par défaut)</span>
+          <input id="modifier-poids" type="number" min="0" max="100" step="any" inputmode="decimal" />
+        </label>
+        <p id="modifier-erreur" class="erreur" hidden></p>
+        <div class="actions-dialogue">
+          <button id="modifier-supprimer" type="button" class="texte danger">Supprimer</button>
+          <span class="espace"></span>
+          <button id="modifier-annuler" type="button" class="texte">Annuler</button>
+          <button id="modifier-enregistrer" type="submit" class="plein">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
     <script src="main.js"></script>
     <script src="organiser.js"></script>
   </body>

@@ -12,9 +12,10 @@ const ETATS = {
 const CHOIX = {
   dans_school_dashboard: "Ajoutée dans SchoolDashboard",
   gardee_dans_l_app: "Gardée dans l'app",
-  deja_la: "Déjà dans SchoolDashboard",
+  deja_la: "Déjà confirmée",
   ignoree: "Ignorée",
   passee: "Passée",
+  mise_a_jour: "Mise à jour",
 };
 
 const ICONE_EVENEMENT =
@@ -79,7 +80,7 @@ function montrerErreur(texte) {
 function proposition(doc, p, index) {
   const li = document.createElement("li");
   const e = p.echeance;
-  const fait = p.choix === "dans_school_dashboard" || p.choix === "gardee_dans_l_app" || p.choix === "deja_la";
+  const fait = ["dans_school_dashboard", "gardee_dans_l_app", "deja_la", "mise_a_jour"].includes(p.choix);
   if (p.choix === "passee") li.className = "passee";
   else if (fait) li.className = "fait";
   li.append(icone(fait ? ICONE_FAIT : ICONE_EVENEMENT));
@@ -95,8 +96,23 @@ function proposition(doc, p, index) {
   if (e.chapitres.length) morceaux.push(chapitresCourts(e.chapitres));
   details.textContent = morceaux.join(" · ");
   texte.append(titre, details);
+  // Changée depuis la dernière fois : ce qu'il y a maintenant dans l'agenda.
+  if (p.choix === "changee" && p.avant) {
+    const a = p.avant;
+    const avant = [jourCourt(a.date) + (a.heure ? ` ${heureFr(a.heure)}` : "")];
+    if (a.poids != null) avant.push(`${nombre(a.poids)}\u00a0%`);
+    texte.append(div("changement", `Changée : avant ${avant.join(" · ")}`));
+  }
   li.append(texte);
-  if (p.choix === "a_confirmer") {
+  if (p.choix === "changee") {
+    const boutons = document.createElement("span");
+    boutons.className = "boutons";
+    boutons.append(
+      bouton("Garder l'ancienne", () => invoke("ignorer_echeance", { id: doc.id, index })),
+      bouton("Mettre à jour", () => invoke("mettre_a_jour", { id: doc.id, index }), "tonal"),
+    );
+    li.append(boutons);
+  } else if (p.choix === "a_confirmer") {
     const boutons = document.createElement("span");
     boutons.className = "boutons";
     boutons.append(
@@ -107,7 +123,7 @@ function proposition(doc, p, index) {
   } else {
     const etat = document.createElement("span");
     etat.className = "etiquette-choix";
-    etat.textContent = CHOIX[p.choix] ?? p.choix;
+    etat.textContent = p.choix === "ignoree" && p.avant ? "Ancienne gardée" : CHOIX[p.choix] ?? p.choix;
     li.append(etat);
   }
   return li;

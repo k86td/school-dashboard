@@ -445,6 +445,127 @@ fn lendemain(date: &str) -> String {
     }
 }
 
+/// Ce que « Modifier » change dans une échéance déjà confirmée : le jour,
+/// l'heure et le poids. Le reste (titre, effort, chapitres, texte libre)
+/// reste tel quel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Changement {
+    /// AAAA-MM-JJ.
+    pub date: String,
+    /// HH:MM, ou `None` : toute la journée.
+    pub heure: Option<String>,
+    /// % de la note, ou `None` : pas de poids (valeur par défaut).
+    pub poids: Option<f32>,
+}
+
+impl Changement {
+    /// Refuse une date, une heure ou un poids impossibles.
+    pub fn verifier(&self) -> Result<(), String> {
+        let date_ok = self.date.len() == 10 && crate::priorities::jour(&self.date).is_some();
+        if !date_ok {
+            return Err(format!("Date invalide : « {} ».", self.date));
+        }
+        if let Some(h) = &self.heure {
+            let ok = h.len() == 5
+                && h.split_once(':').is_some_and(|(hh, mm)| {
+                    hh.parse::<u32>().is_ok_and(|n| n < 24)
+                        && mm.parse::<u32>().is_ok_and(|n| n < 60)
+                });
+            if !ok {
+                return Err(format!("Heure invalide : « {h} »."));
+            }
+        }
+        if let Some(p) = self.poids {
+            if !(p.is_finite() && (0.0..=100.0).contains(&p)) {
+                return Err("Le poids doit être entre 0 et 100 %.".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Change une clé de la balise `[sd]` (première ligne de la description) :
+/// la remplace, l'ajoute, ou l'enlève avec `None`. Les autres clés et le
+/// texte après la première ligne restent tels quels.
+pub fn changer_cle(description: &str, cle: &str, valeur: Option<&str>) -> String {
+    let fin_ligne = description.find(['\n', '\r']).unwrap_or(description.len());
+    let fin = description[..fin_ligne]
+        .to_ascii_lowercase()
+        .find("<br")
+        .unwrap_or(fin_ligne);
+    let (premiere, reste) = description.split_at(fin);
+    let premiere = decoder(&sans_html(premiere));
+    let Some(cles) = premiere.trim().strip_prefix("[sd]") else {
+        return description.to_string();
+    };
+    let mut ligne = String::from("[sd]");
+    let mut vue = false;
+    for partie in cles.split_whitespace() {
+        let nom = partie.split_once('=').map_or(partie, |(n, _)| n);
+        if nom == cle {
+            vue = true;
+            if let Some(v) = valeur {
+                ligne.push_str(&format!(" {cle}={v}"));
+            }
+        } else {
+            ligne.push(' ');
+            ligne.push_str(partie);
+        }
+    }
+    if let (false, Some(v)) = (vue, valeur) {
+        ligne.push_str(&format!(" {cle}={v}"));
+    }
+    ligne + reste
+}
+
+/// Minutes d'un « HH:MM » au début d'un « AAAA-MM-JJTHH:MM… ».
+fn minutes_du_jour(date_time: &str) -> Option<i64> {
+    let h: i64 = date_time.get(11..13)?.parse().ok()?;
+    let m: i64 = date_time.get(14..16)?.parse().ok()?;
+    Some(h * 60 + m)
+}
+
+/// Applique un changement à un événement Google lu en entier (JSON), avant
+/// de le renvoyer tel quel. La durée d'un événement à heure fixe est gardée ;
+/// sinon un examen dure 3 h et une remise 30 min, comme à l'ajout.
+pub fn appliquer(ev: &mut serde_json::Value, c: &Changement, fuseau: &str) {
+    let description = ev["description"].as_str().unwrap_or("").to_string();
+    let poids = c.poids.map(|p| p.to_string());
+    let description = changer_cle(&description, "poids", poids.as_deref());
+    let examen =
+        balise(&description).is_some_and(|b| b.get("type").map(String::as_str) == Some("examen"));
+    let duree = match (
+        ev["start"]["dateTime"].as_str(),
+        ev["end"]["dateTime"].as_str(),
+    ) {
+        (Some(d), Some(f)) if d.get(..10) == f.get(..10) => {
+            match (minutes_du_jour(d), minutes_du_jour(f)) {
+                (Some(a), Some(b)) if b > a => Some((b - a) as u32),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+    .unwrap_or(if examen { 180 } else { 30 });
+    let fuseau = ev["start"]["timeZone"]
+        .as_str()
+        .unwrap_or(fuseau)
+        .to_string();
+    let (debut, fin) = match &c.heure {
+        Some(h) => (
+            serde_json::json!({ "dateTime": format!("{}T{h}:00", c.date), "timeZone": fuseau }),
+            serde_json::json!({ "dateTime": format!("{}T{}:00", c.date, plus_tard(h, duree)), "timeZone": fuseau }),
+        ),
+        None => (
+            serde_json::json!({ "date": c.date }),
+            serde_json::json!({ "date": lendemain(&c.date) }),
+        ),
+    };
+    ev["description"] = serde_json::Value::String(description);
+    ev["start"] = debut;
+    ev["end"] = fin;
+}
+
 /// Les échéances d'un agenda.
 pub fn lire(agenda: &dyn Agenda) -> Result<Vec<Echeance>, String> {
     Ok(echeances(&agenda.evenements()?))
@@ -644,6 +765,104 @@ mod tests {
             }
         }
         assert_eq!(lire(&EnPanne), Err("hors ligne".into()));
+    }
+
+    #[test]
+    fn changer_une_cle_de_la_balise() {
+        let d = "[sd] type=examen cours=MAT-1910 echeance=MAT-1910/examen-1 poids=30 effort=10\n----\nNotes à moi";
+        assert_eq!(
+            changer_cle(d, "poids", Some("35")),
+            "[sd] type=examen cours=MAT-1910 echeance=MAT-1910/examen-1 poids=35 effort=10\n----\nNotes à moi"
+        );
+        assert_eq!(
+            changer_cle(d, "poids", None),
+            "[sd] type=examen cours=MAT-1910 echeance=MAT-1910/examen-1 effort=10\n----\nNotes à moi"
+        );
+        assert_eq!(
+            changer_cle("[sd] type=remise cours=GEL-1001", "poids", Some("10")),
+            "[sd] type=remise cours=GEL-1001 poids=10"
+        );
+        // Éditée dans Google (HTML) : la balise redevient du texte, le reste ne bouge pas.
+        assert_eq!(
+            changer_cle(
+                "<b>[sd]</b> type=remise&nbsp;poids=5<br>texte",
+                "poids",
+                Some("8")
+            ),
+            "[sd] type=remise poids=8<br>texte"
+        );
+        assert_eq!(
+            changer_cle("Pas de balise", "poids", Some("8")),
+            "Pas de balise"
+        );
+    }
+
+    #[test]
+    fn verifier_un_changement() {
+        let c = |date: &str, heure: Option<&str>, poids| Changement {
+            date: date.into(),
+            heure: heure.map(String::from),
+            poids,
+        };
+        assert!(c("2027-03-12", Some("18:30"), Some(25.0))
+            .verifier()
+            .is_ok());
+        assert!(c("2027-03-12", None, None).verifier().is_ok());
+        assert!(c("12 mars", None, None).verifier().is_err());
+        assert!(c("2027-03-12", Some("25:00"), None).verifier().is_err());
+        assert!(c("2027-03-12", Some("9:00"), None).verifier().is_err());
+        assert!(c("2027-03-12", None, Some(120.0)).verifier().is_err());
+    }
+
+    #[test]
+    fn appliquer_un_changement() {
+        let mut ev = serde_json::json!({
+            "id": "ev1",
+            "summary": "Examen 1",
+            "description": "[sd] type=examen cours=MAT-1910 echeance=MAT-1910/examen-1 poids=30\n----\nNotes",
+            "start": { "dateTime": "2027-03-05T18:30:00-05:00", "timeZone": "America/Toronto" },
+            "end": { "dateTime": "2027-03-05T20:20:00-05:00", "timeZone": "America/Toronto" },
+            "reminders": { "useDefault": true }
+        });
+        let c = Changement {
+            date: "2027-03-12".into(),
+            heure: Some("09:00".into()),
+            poids: Some(35.0),
+        };
+        appliquer(&mut ev, &c, "America/Vancouver");
+        // La durée (1 h 50) et le fuseau de l'événement sont gardés.
+        assert_eq!(ev["start"]["dateTime"], "2027-03-12T09:00:00");
+        assert_eq!(ev["end"]["dateTime"], "2027-03-12T10:50:00");
+        assert_eq!(ev["start"]["timeZone"], "America/Toronto");
+        assert_eq!(ev["summary"], "Examen 1");
+        assert_eq!(ev["reminders"]["useDefault"], true);
+        let lue = echeance(&serde_json::from_value(ev.clone()).unwrap()).unwrap();
+        assert_eq!(lue.date, "2027-03-12");
+        assert_eq!(lue.heure.as_deref(), Some("09:00"));
+        assert_eq!(lue.poids, Some(35.0));
+        assert!(ev["description"]
+            .as_str()
+            .unwrap()
+            .ends_with("\n----\nNotes"));
+
+        // Toute la journée, puis de nouveau avec une heure : durée par défaut.
+        let c = Changement {
+            date: "2027-03-19".into(),
+            heure: None,
+            poids: None,
+        };
+        appliquer(&mut ev, &c, "America/Toronto");
+        assert_eq!(ev["start"], serde_json::json!({ "date": "2027-03-19" }));
+        assert_eq!(ev["end"], serde_json::json!({ "date": "2027-03-20" }));
+        let lue = echeance(&serde_json::from_value(ev.clone()).unwrap()).unwrap();
+        assert_eq!((lue.heure, lue.poids), (None, None));
+        let c = Changement {
+            date: "2027-03-19".into(),
+            heure: Some("13:00".into()),
+            poids: None,
+        };
+        appliquer(&mut ev, &c, "America/Toronto");
+        assert_eq!(ev["end"]["dateTime"], "2027-03-19T16:00:00");
     }
 
     #[test]

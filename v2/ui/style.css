@@ -883,3 +883,113 @@ select {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Une carte d'« À venir » ou une ligne du jour s'ouvre dans « Modifier ». */
+.cliquable {
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.cliquable::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.cliquable:hover::after {
+  opacity: 0.08;
+}
+.cliquable:active::after {
+  opacity: 0.12;
+}
+
+/* Fenêtre « Modifier » : basic dialog M3 (surface-container-high, coins de
+   28 dp, 24 dp de marge, titre en headline small, boutons à droite). */
+dialog#modifier {
+  width: min(560px, calc(100vw - 48px));
+  max-width: none;
+  padding: 24px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+dialog#modifier::backdrop {
+  background: rgb(0 0 0 / 0.32);
+}
+dialog#modifier h2 {
+  margin: 0 0 8px;
+  font: 400 24px/32px var(--police);
+}
+dialog#modifier .support {
+  margin: 0 0 16px;
+}
+dialog#modifier .champ {
+  border-color: var(--md-outline);
+}
+.actions-dialogue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.actions-dialogue .espace {
+  flex: 1;
+}
+button.danger {
+  color: var(--md-error);
+}
+.erreur {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-error);
+}
+.propositions .changement {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-tertiary);
+}
+.champ input[type="date"]::-webkit-calendar-picker-indicator,
+.champ input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0.7;
+}
+#modifier button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--md-primary);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#modifier button.texte {
+  padding: 0 12px;
+}
+#modifier button.plein {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+#modifier button.danger {
+  color: var(--md-error);
+}
+#modifier button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+#modifier button:hover::after {
+  opacity: 0.08;
+}

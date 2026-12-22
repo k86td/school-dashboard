@@ -43,6 +43,9 @@ pub fn run() {
             organiser::retirer_document,
             organiser::confirmer_echeance,
             organiser::confirmer_tout,
+            organiser::mettre_a_jour,
+            organiser::modifier_echeance,
+            organiser::supprimer_echeance,
             organiser::ignorer_echeance,
             organiser::garder_chapitres
         ])

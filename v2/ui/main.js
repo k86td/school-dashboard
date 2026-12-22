@@ -73,6 +73,7 @@ function progres(p) {
 // (« 1 h 10 », « J-6 », « 7/12 vus ») et la barre de progression.
 function ligne(l) {
   const li = document.createElement("li");
+  cliquable(li, l.id);
   li.append(div("titre", `${l.cours} · ${l.echeance}`), div("support", l.quoi));
   const puces = div("puces");
   puces.append(puce(duree(l.minutes), true), puce(jours(l.jours_restants)), puce(nomSorte(l)));
@@ -99,6 +100,7 @@ function heureFr(h) {
 function aVenir(e) {
   const li = document.createElement("li");
   if (e.genre === "examen") li.className = "examen";
+  cliquable(li, e.id);
   const quand = e.jours_restants === 0 ? "Aujourd'hui" : `Dans ${e.jours_restants} j`;
   li.append(div("quand", `${jourCourt(e.date)} · ${nomSorte(e)}`), div("jours", quand), div("titre", e.cours ? `${e.cours} · ${e.titre}` : e.titre));
   const morceaux = [];
@@ -230,6 +232,93 @@ async function connecterGoogle(bouton) {
   afficher();
 }
 
+// ---- Modifier une échéance -------------------------------------------------
+// Un toucher sur une carte d'« À venir » ou une ligne du jour ouvre la fenêtre
+// « Modifier » : date, heure, poids, ou Supprimer.
+
+let echeancesParId = new Map();
+let enModification = null;
+
+function cliquable(li, id) {
+  if (!id) return;
+  li.classList.add("cliquable");
+  li.tabIndex = 0;
+  li.setAttribute("role", "button");
+  li.addEventListener("click", () => ouvrirModifier(id));
+  li.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      ouvrirModifier(id);
+    }
+  });
+}
+
+function erreurModifier(texte) {
+  const p = document.getElementById("modifier-erreur");
+  p.textContent = texte;
+  p.hidden = !texte;
+}
+
+function ouvrirModifier(id) {
+  const e = echeancesParId.get(id);
+  if (!e) return;
+  enModification = e;
+  document.getElementById("modifier-quoi").textContent =
+    `${e.cours ? `${e.cours} · ` : ""}${e.titre} · ${nomSorte(e)}` +
+    (e.evenement ? "" : " · gardée dans l'app");
+  document.getElementById("modifier-date").value = e.date;
+  document.getElementById("modifier-heure").value = e.heure ?? "";
+  document.getElementById("modifier-poids").value = e.poids ?? "";
+  const supprimer = document.getElementById("modifier-supprimer");
+  supprimer.textContent = "Supprimer";
+  delete supprimer.dataset.confirmer;
+  erreurModifier("");
+  document.querySelectorAll("#modifier button").forEach((b) => (b.disabled = false));
+  document.getElementById("modifier").showModal();
+}
+
+async function agirModifier(action) {
+  const boutons = document.querySelectorAll("#modifier button");
+  boutons.forEach((b) => (b.disabled = true));
+  try {
+    await action();
+    document.getElementById("modifier").close();
+    afficher();
+  } catch (erreur) {
+    erreurModifier(String(erreur));
+    boutons.forEach((b) => (b.disabled = false));
+  }
+}
+
+document.getElementById("modifier-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const e = enModification;
+  const date = document.getElementById("modifier-date").value;
+  const heure = document.getElementById("modifier-heure").value.slice(0, 5) || null;
+  const texte = document.getElementById("modifier-poids").value.trim().replace(",", ".");
+  const poids = texte === "" ? null : Number(texte);
+  if (!date) return erreurModifier("Choisis une date.");
+  if (poids != null && !(poids >= 0 && poids <= 100)) return erreurModifier("Le poids doit être entre 0 et 100 %.");
+  agirModifier(() =>
+    invoke("modifier_echeance", { id: e.id, evenement: e.evenement, changement: { date, heure, poids } }),
+  );
+});
+
+document.getElementById("modifier-annuler").addEventListener("click", () => document.getElementById("modifier").close());
+
+// Supprimer demande un second toucher.
+document.getElementById("modifier-supprimer").addEventListener("click", (ev) => {
+  const b = ev.currentTarget;
+  const e = enModification;
+  if (!b.dataset.confirmer) {
+    b.dataset.confirmer = "1";
+    b.textContent = "Supprimer pour vrai ?";
+    erreurModifier(e.evenement ? "Elle ira dans la corbeille de Google Agenda." : "");
+    return;
+  }
+  agirModifier(() => invoke("supprimer_echeance", { id: e.id, evenement: e.evenement }));
+});
+
 // L'écran : temps dispo, liste du jour, « Si j'ai le temps », avis.
 async function afficher() {
   let a;
@@ -237,6 +326,11 @@ async function afficher() {
     a = await invoke("today", { aujourdhui: dateDuJour() });
   } catch (erreur) {
     a = { minutes_dispo: 0, lignes: [], si_jai_le_temps: [], vide: null, cours: [], a_venir: [], avis: [{ texte: String(erreur), action: null }] };
+  }
+  // Une échéance dans SchoolDashboard passe avant la même gardée dans l'app.
+  echeancesParId = new Map();
+  for (const e of a.echeances ?? []) {
+    if (!echeancesParId.has(e.id) || e.evenement) echeancesParId.set(e.id, e);
   }
   const prochaines = a.a_venir ?? [];
   document.getElementById("a-venir").replaceChildren(...prochaines.map(aVenir));

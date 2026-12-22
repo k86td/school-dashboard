@@ -22,6 +22,8 @@ use crate::settings::Reglages;
 /// Une ligne de la liste (cours · échéance · quoi faire, temps estimé…).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Ligne {
+    /// Id de l'échéance, pour l'ouvrir dans « Modifier ».
+    pub id: String,
     pub cours: String,
     pub echeance: String,
     pub genre: Genre,
@@ -70,6 +72,9 @@ pub struct Aujourdhui {
     pub cours: Vec<ApercuCours>,
     /// La bande « À venir » : les prochaines remises et les examens.
     pub a_venir: Vec<AVenir>,
+    /// Toutes les échéances à venir, telles quelles : « Modifier » s'ouvre
+    /// avec leur jour, leur heure et leur poids.
+    pub echeances: Vec<Echeance>,
 }
 
 /// Nombre d'échéances montrées dans « À venir ».
@@ -78,6 +83,8 @@ const A_VENIR_MAX: usize = 8;
 /// Une échéance de la bande « À venir » : « MAT-1910 · Partiel 1 · 26 févr. · J-70 ».
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct AVenir {
+    /// Id de l'échéance, pour l'ouvrir dans « Modifier ».
+    pub id: String,
     pub cours: Option<String>,
     pub titre: String,
     pub genre: Genre,
@@ -100,6 +107,7 @@ pub fn a_venir(aujourdhui: &str, echeances: &[Echeance]) -> Vec<AVenir> {
         .filter_map(|e| {
             let n = priorities::jour(&e.date)? - jour;
             (n >= 0).then(|| AVenir {
+                id: e.id.clone(),
                 cours: e.cours.clone(),
                 titre: e.titre.clone(),
                 genre: e.genre,
@@ -276,6 +284,7 @@ pub fn assembler_avec(
             a_nommer,
             cours: apercu,
             a_venir: Vec::new(),
+            echeances: Vec::new(),
         };
     };
     let classees = priorities::calculer(&Entrees {
@@ -287,6 +296,11 @@ pub fn assembler_avec(
     });
     let mut ecran = repartir(&classees, dispo);
     ecran.a_venir = a_venir(aujourdhui, &echeances);
+    ecran.echeances = echeances
+        .iter()
+        .filter(|e| e.date.as_str() >= aujourdhui)
+        .cloned()
+        .collect();
     ecran.avis = avis;
     ecran.a_nommer = a_nommer;
     if ecran.lignes.is_empty() && ecran.si_jai_le_temps.is_empty() {
@@ -311,6 +325,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
     let mut si_jai_le_temps = Vec::new();
     for p in priorites {
         let mut ligne = Ligne {
+            id: p.echeance.clone(),
             cours: p.cours.clone().unwrap_or_else(|| "—".into()),
             echeance: p.titre.clone(),
             genre: p.genre,
@@ -338,6 +353,7 @@ pub fn repartir(priorites: &[Priorite], minutes_dispo: u32) -> Aujourdhui {
         a_nommer: Vec::new(),
         cours: Vec::new(),
         a_venir: Vec::new(),
+        echeances: Vec::new(),
     }
 }
 

@@ -21,7 +21,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
-use crate::calendar::NouvelleEcheance;
+use crate::calendar::{Changement, Echeance, NouvelleEcheance};
 use claude::{Analyseur, Chapitre, Contexte, CoursConnu, Resultat};
 
 /// Taille maximale d'un document déposé.
@@ -94,6 +94,21 @@ pub enum Etat {
 pub struct Proposition {
     pub echeance: NouvelleEcheance,
     pub choix: Choix,
+    /// L'échéance déjà confirmée du même nom, quand le document la donne
+    /// autrement (choix « changée ») : ce que Mettre à jour remplacera.
+    #[serde(default)]
+    pub avant: Option<Avant>,
+}
+
+/// Une échéance déjà confirmée (dans SchoolDashboard ou gardée dans l'app),
+/// telle qu'elle était avant une nouvelle analyse.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Avant {
+    /// Id de l'événement Google ; vide si elle est gardée dans l'app.
+    pub evenement: String,
+    pub date: String,
+    pub heure: Option<String>,
+    pub poids: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +124,11 @@ pub enum Choix {
     Ignoree,
     /// Date déjà passée au moment de l'analyse : rien à confirmer.
     Passee,
+    /// Déjà confirmée, mais le document donne une autre date, heure ou un
+    /// autre poids : Mettre à jour ou garder l'ancienne.
+    Changee,
+    /// Changée, puis mise à jour avec ce que dit le document.
+    MiseAJour,
 }
 
 /// Le dossier où la page garde ses fichiers.
@@ -287,9 +307,47 @@ pub fn propositions(
                 } else {
                     Choix::AConfirmer
                 },
+                avant: None,
             })
         })
         .collect()
+}
+
+/// Compare les propositions à confirmer aux échéances déjà confirmées (même
+/// id) : identique, elle est « déjà là » ; autre date, heure ou poids, elle
+/// est « changée » et garde ce qu'il y avait avant. Un poids absent du
+/// document ne compte pas comme un changement.
+pub fn comparer(propositions: &mut [Proposition], existantes: &[Echeance]) {
+    for p in propositions
+        .iter_mut()
+        .filter(|p| p.choix == Choix::AConfirmer)
+    {
+        let e = &p.echeance;
+        // Celle de SchoolDashboard d'abord, si elle est aussi gardée dans l'app.
+        let Some(x) = existantes
+            .iter()
+            .filter(|x| x.id == e.id)
+            .max_by_key(|x| !x.evenement.is_empty())
+        else {
+            continue;
+        };
+        let poids_change = match (e.poids, x.poids) {
+            (Some(a), Some(b)) => (a - b).abs() > 0.005,
+            (Some(_), None) => true,
+            (None, _) => false,
+        };
+        if e.date == x.date && e.heure == x.heure && !poids_change {
+            p.choix = Choix::DejaLa;
+        } else {
+            p.choix = Choix::Changee;
+            p.avant = Some(Avant {
+                evenement: x.evenement.clone(),
+                date: x.date.clone(),
+                heure: x.heure.clone(),
+                poids: x.poids,
+            });
+        }
+    }
 }
 
 /// « Examen partiel 1 (écrit) » → « examen-partiel-1-ecrit ».
@@ -332,11 +390,14 @@ pub fn reprendre(magasin: &Magasin) -> Result<bool, String> {
 }
 
 /// Analyse, une à une, les documents en attente, jusqu'à ce qu'il n'y en ait
-/// plus. `contexte` est relu avant chaque analyse (LearnHarness a pu changer).
+/// plus. `contexte` est relu avant chaque analyse (LearnHarness a pu changer),
+/// et `existantes` (les échéances déjà confirmées) après, pour repérer ce
+/// qui a changé depuis la dernière fois.
 pub fn traiter_file(
     magasin: &Magasin,
     analyseur: &dyn Analyseur,
     contexte: &dyn Fn(Option<&str>) -> Contexte,
+    existantes: &dyn Fn() -> Vec<Echeance>,
 ) -> Result<(), String> {
     loop {
         let prochain = magasin.modifier(|a| {
@@ -358,6 +419,14 @@ pub fn traiter_file(
         let chemin = magasin.dossier_du_document(&doc.id).join(&doc.nom);
         let ctx = contexte(doc.cours_choisi.as_deref());
         let resultat = analyseur.analyser(&chemin, &ctx);
+        let trouvees = resultat.as_ref().ok().map(|r| {
+            let cours = r.cours.clone().or_else(|| doc.cours_choisi.clone());
+            let mut p = propositions(r, cours.as_deref(), &ctx.aujourdhui);
+            if p.iter().any(|p| p.choix == Choix::AConfirmer) {
+                comparer(&mut p, &existantes());
+            }
+            p
+        });
         magasin.modifier(|a| {
             // Le document a pu être retiré pendant l'analyse.
             let Some(d) = a.documents.iter_mut().find(|d| d.id == doc.id) else {
@@ -365,8 +434,7 @@ pub fn traiter_file(
             };
             match resultat {
                 Ok(r) => {
-                    let cours = r.cours.clone().or_else(|| d.cours_choisi.clone());
-                    d.propositions = propositions(&r, cours.as_deref(), &ctx.aujourdhui);
+                    d.propositions = trouvees.unwrap_or_default();
                     d.chapitres_confirmes = false;
                     d.resultat = Some(r);
                     d.etat = Etat::Fini;
@@ -415,13 +483,59 @@ fn document<'a>(a: &'a mut Atelier, id: &str) -> Result<&'a mut Document, String
 
 /// La proposition `index` du document `id`, encore à confirmer.
 pub fn proposition(magasin: &Magasin, id: &str, index: usize) -> Result<NouvelleEcheance, String> {
+    Ok(proposition_en(magasin, id, index, &[Choix::AConfirmer])?.echeance)
+}
+
+/// La proposition `index` du document `id`, si elle attend un des `choix`.
+fn proposition_en(
+    magasin: &Magasin,
+    id: &str,
+    index: usize,
+    choix: &[Choix],
+) -> Result<Proposition, String> {
     let mut a = magasin.charger()?;
     let d = document(&mut a, id)?;
     let p = d.propositions.get(index).ok_or("Échéance introuvable.")?;
-    if p.choix != Choix::AConfirmer {
+    if !choix.contains(&p.choix) {
         return Err("Cette échéance est déjà traitée.".into());
     }
-    Ok(p.echeance.clone())
+    Ok(p.clone())
+}
+
+/// Le changement que « Mettre à jour » applique à une échéance changée :
+/// la date et l'heure du document, son poids s'il en donne un (sinon
+/// l'ancien).
+pub fn changement_de(p: &Proposition) -> Option<Changement> {
+    let avant = p.avant.as_ref()?;
+    Some(Changement {
+        date: p.echeance.date.clone(),
+        heure: p.echeance.heure.clone(),
+        poids: p.echeance.poids.or(avant.poids),
+    })
+}
+
+/// Change une échéance gardée dans l'app.
+pub fn modifier_locale(magasin: &Magasin, id: &str, c: &Changement) -> Result<(), String> {
+    c.verifier()?;
+    magasin.modifier(|a| {
+        let e = a
+            .echeances_locales
+            .iter_mut()
+            .find(|e| e.id == id)
+            .ok_or("Échéance introuvable (déjà supprimée ?).")?;
+        e.date = c.date.clone();
+        e.heure = c.heure.clone();
+        e.poids = c.poids;
+        Ok(())
+    })
+}
+
+/// Supprime une échéance gardée dans l'app.
+pub fn supprimer_locale(magasin: &Magasin, id: &str) -> Result<(), String> {
+    magasin.modifier(|a| {
+        a.echeances_locales.retain(|e| e.id != id);
+        Ok(())
+    })
 }
 
 /// Note ce qui a été fait d'une proposition. Une échéance gardée dans l'app
@@ -510,6 +624,31 @@ pub fn magasin_de_l_app(app: &tauri::AppHandle) -> Result<Magasin, String> {
     Ok(Magasin::new(dossier.join("organiser")))
 }
 
+/// Toutes les échéances déjà confirmées : celles de SchoolDashboard (si
+/// Google répond) et celles gardées dans l'app. Appelé hors du fil de
+/// l'écran (dans le fil d'analyse).
+fn echeances_confirmees(app: &tauri::AppHandle, magasin: &Magasin) -> Vec<Echeance> {
+    let mut liste: Vec<Echeance> = magasin
+        .charger()
+        .map(|a| {
+            a.echeances_locales
+                .iter()
+                .map(NouvelleEcheance::en_echeance)
+                .collect()
+        })
+        .unwrap_or_default();
+    if google_connecte(app) {
+        let google = crate::google::jeton_d_acces_app(app).and_then(|jeton| {
+            crate::calendar::lire(&crate::calendar::api_google::AgendaGoogle::depuis_hier(
+                jeton,
+                crate::google::maintenant(),
+            ))
+        });
+        liste.extend(google.unwrap_or_default());
+    }
+    liste
+}
+
 /// Les échéances gardées dans l'app, pour « Aujourd'hui ».
 pub fn echeances_locales(app: &tauri::AppHandle) -> Vec<NouvelleEcheance> {
     magasin_de_l_app(app)
@@ -553,7 +692,8 @@ pub fn demarrer(app: &tauri::AppHandle, aujourdhui: String) {
                     choisi,
                 )
             };
-            traiter_file(&magasin, analyseur.as_ref(), &lire)
+            let existantes = || echeances_confirmees(&app, &magasin);
+            traiter_file(&magasin, analyseur.as_ref(), &lire, &existantes)
         };
         let _ = travail();
         EN_MARCHE.store(false, Ordering::SeqCst);
@@ -731,9 +871,80 @@ pub fn ignorer_echeance(
     index: usize,
 ) -> Result<VueOrganiser, String> {
     let magasin = magasin_de_l_app(&app)?;
-    proposition(&magasin, &id, index)?;
+    proposition_en(&magasin, &id, index, &[Choix::AConfirmer, Choix::Changee])?;
     noter(&magasin, &id, index, Choix::Ignoree)?;
     vue(&app)
+}
+
+/// Change une échéance déjà confirmée : dans SchoolDashboard si elle y est
+/// (`evenement` non vide), sinon dans l'app.
+async fn changer(
+    app: &tauri::AppHandle,
+    id: &str,
+    evenement: &str,
+    c: Changement,
+) -> Result<(), String> {
+    c.verifier()?;
+    if evenement.is_empty() {
+        return modifier_locale(&magasin_de_l_app(app)?, id, &c);
+    }
+    let app2 = app.clone();
+    let evenement = evenement.to_string();
+    crate::google::hors_du_fil(move || {
+        let jeton = crate::google::jeton_d_acces_app(&app2)?;
+        crate::calendar::api_google::AgendaGoogle::depuis_hier(jeton, crate::google::maintenant())
+            .modifier(&evenement, &c)
+    })
+    .await
+}
+
+/// Commande : « Mettre à jour » une échéance changée avec ce que dit le
+/// document.
+#[tauri::command]
+pub async fn mettre_a_jour(
+    app: tauri::AppHandle,
+    id: String,
+    index: usize,
+) -> Result<VueOrganiser, String> {
+    let magasin = magasin_de_l_app(&app)?;
+    let p = proposition_en(&magasin, &id, index, &[Choix::Changee])?;
+    let c = changement_de(&p).ok_or("Rien à mettre à jour.")?;
+    let evenement = p.avant.map(|a| a.evenement).unwrap_or_default();
+    changer(&app, &p.echeance.id, &evenement, c).await?;
+    noter(&magasin, &id, index, Choix::MiseAJour)?;
+    vue(&app)
+}
+
+/// Commande : « Modifier » une échéance depuis « Aujourd'hui » (jour,
+/// heure, poids).
+#[tauri::command]
+pub async fn modifier_echeance(
+    app: tauri::AppHandle,
+    id: String,
+    evenement: String,
+    changement: Changement,
+) -> Result<(), String> {
+    changer(&app, &id, &evenement, changement).await
+}
+
+/// Commande : supprime une échéance depuis « Aujourd'hui ». Dans
+/// SchoolDashboard, elle va dans la corbeille de Google Agenda.
+#[tauri::command]
+pub async fn supprimer_echeance(
+    app: tauri::AppHandle,
+    id: String,
+    evenement: String,
+) -> Result<(), String> {
+    if evenement.is_empty() {
+        return supprimer_locale(&magasin_de_l_app(&app)?, &id);
+    }
+    let app2 = app.clone();
+    crate::google::hors_du_fil(move || {
+        let jeton = crate::google::jeton_d_acces_app(&app2)?;
+        crate::calendar::api_google::AgendaGoogle::depuis_hier(jeton, crate::google::maintenant())
+            .supprimer(&evenement)
+    })
+    .await
 }
 
 /// Commande : garde les chapitres d'un document comme chapitres du cours.
@@ -827,10 +1038,15 @@ mod tests {
             .exists());
 
         let faux = Faux(Mutex::new(Vec::new()));
-        traiter_file(&m, &faux, &|c| Contexte {
-            cours_choisi: c.map(String::from),
-            ..Default::default()
-        })
+        traiter_file(
+            &m,
+            &faux,
+            &|c| Contexte {
+                cours_choisi: c.map(String::from),
+                ..Default::default()
+            },
+            &Vec::new,
+        )
         .unwrap();
         // Les deux, dans l'ordre du dépôt, chacun avec son cours choisi.
         let recus: Vec<Option<String>> = faux
@@ -992,6 +1208,144 @@ mod tests {
         noter(&m, &d.id, 2, Choix::GardeeDansLApp).unwrap();
         assert!(a_confirmer(&m, &d.id).unwrap().is_empty());
         assert_eq!(m.charger().unwrap().echeances_locales.len(), 1);
+        let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    fn deja(
+        id: &str,
+        evenement: &str,
+        date: &str,
+        heure: Option<&str>,
+        poids: Option<f32>,
+    ) -> Echeance {
+        Echeance {
+            id: id.into(),
+            evenement: evenement.into(),
+            genre: Genre::Examen,
+            titre: "Examen".into(),
+            cours: Some("MAT-1910".into()),
+            date: date.into(),
+            heure: heure.map(String::from),
+            poids,
+            effort: None,
+            chapitres: Vec::new(),
+            sorte: None,
+        }
+    }
+
+    #[test]
+    fn reanalyser_montre_ce_qui_a_change() {
+        let r = claude::lire_resultat(include_str!(
+            "../../tests/donnees-organiser/mat-1910-reponse.json"
+        ))
+        .unwrap();
+        let mut p = propositions(&r, Some("MAT-1910"), "2026-09-01");
+        let ids: Vec<String> = p.iter().map(|p| p.echeance.id.clone()).collect();
+        let (e0, e1) = (p[0].echeance.clone(), p[1].echeance.clone());
+        let existantes = vec![
+            // Identique : déjà là.
+            deja(&ids[0], "ev0", &e0.date, e0.heure.as_deref(), e0.poids),
+            // Une semaine plus tôt dans l'agenda (et gardée aussi dans l'app).
+            deja(&ids[1], "", "2026-11-06", e1.heure.as_deref(), e1.poids),
+            deja(&ids[1], "ev1", "2026-11-06", e1.heure.as_deref(), e1.poids),
+        ];
+        comparer(&mut p, &existantes);
+        assert_eq!(p[0].choix, Choix::DejaLa);
+        assert_eq!(p[1].choix, Choix::Changee);
+        let avant = p[1].avant.clone().unwrap();
+        assert_eq!(
+            (avant.evenement.as_str(), avant.date.as_str()),
+            ("ev1", "2026-11-06")
+        );
+        assert_eq!(p[2].choix, Choix::AConfirmer);
+        let c = changement_de(&p[1]).unwrap();
+        assert_eq!(c.date, e1.date);
+        assert_eq!(c.poids, e1.poids);
+
+        // Un poids absent du document n'est pas un changement ; l'ancien reste.
+        let mut q = propositions(&r, Some("MAT-1910"), "2026-09-01");
+        q[0].echeance.poids = None;
+        comparer(
+            &mut q,
+            &[deja(
+                &ids[0],
+                "ev0",
+                &e0.date,
+                e0.heure.as_deref(),
+                Some(40.0),
+            )],
+        );
+        assert_eq!(q[0].choix, Choix::DejaLa);
+        let mut q = propositions(&r, Some("MAT-1910"), "2026-09-01");
+        q[0].echeance.poids = None;
+        comparer(
+            &mut q,
+            &[deja(
+                &ids[0],
+                "ev0",
+                "2026-09-25",
+                e0.heure.as_deref(),
+                Some(40.0),
+            )],
+        );
+        assert_eq!(changement_de(&q[0]).unwrap().poids, Some(40.0));
+    }
+
+    #[test]
+    fn la_file_compare_aux_echeances_confirmees() {
+        let m = magasin("comparer");
+        let d = ajouter_document(&m, "plan.pdf", b"%PDF", None, "2026-11-20").unwrap();
+        let faux = Faux(Mutex::new(Vec::new()));
+        let existantes = || {
+            vec![deja(
+                "MAT-1910/examen-partiel-1",
+                "ev1",
+                "2027-02-19",
+                Some("09:30"),
+                Some(30.0),
+            )]
+        };
+        traiter_file(&m, &faux, &|_| Contexte::default(), &existantes).unwrap();
+        let a = m.charger().unwrap();
+        let doc = a.documents.iter().find(|x| x.id == d.id).unwrap();
+        assert_eq!(doc.propositions[0].choix, Choix::Changee);
+        assert_eq!(
+            doc.propositions[0].avant.as_ref().unwrap().date,
+            "2027-02-19"
+        );
+        // Ignorer garde l'ancienne ; on ne peut plus la mettre à jour.
+        noter(&m, &d.id, 0, Choix::Ignoree).unwrap();
+        assert!(proposition_en(&m, &d.id, 0, &[Choix::Changee]).is_err());
+        let _ = fs::remove_dir_all(&m.dossier);
+    }
+
+    #[test]
+    fn modifier_et_supprimer_une_echeance_locale() {
+        let m = magasin("locale");
+        let d = ajouter_document(&m, "plan.pdf", b"%PDF", None, "2026-11-20").unwrap();
+        let faux = Faux(Mutex::new(Vec::new()));
+        traiter_file(&m, &faux, &|_| Contexte::default(), &Vec::new).unwrap();
+        noter(&m, &d.id, 0, Choix::GardeeDansLApp).unwrap();
+        let id = m.charger().unwrap().echeances_locales[0].id.clone();
+        let c = Changement {
+            date: "2027-03-05".into(),
+            heure: None,
+            poids: Some(35.0),
+        };
+        modifier_locale(&m, &id, &c).unwrap();
+        let e = m.charger().unwrap().echeances_locales[0].clone();
+        assert_eq!(
+            (e.date.as_str(), e.heure, e.poids),
+            ("2027-03-05", None, Some(35.0))
+        );
+        assert!(modifier_locale(&m, "autre", &c).is_err());
+        let mauvais = Changement {
+            date: "mars".into(),
+            ..c
+        };
+        assert!(modifier_locale(&m, &id, &mauvais).is_err());
+        supprimer_locale(&m, &id).unwrap();
+        assert!(m.charger().unwrap().echeances_locales.is_empty());
         let _ = fs::remove_dir_all(&m.dossier);
     }
 }

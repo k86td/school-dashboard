@@ -62,7 +62,13 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    échéances d'un document ; une date déjà passée (plan de cours d'une session finie) est
    marquée « Passée », sans rien demander. Avant la première analyse, lance `claude` une fois
    dans un terminal pour te connecter à ton compte : sinon l'analyse échoue et la carte le dit.
-7. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
+7. **Réorganiser en cours de session** : touche une carte d'« À venir » ou une ligne du jour
+   pour ouvrir « Modifier » : date, heure (vide : toute la journée), poids, ou Supprimer (deux
+   touchers ; dans SchoolDashboard, l'événement va dans la corbeille de Google Agenda). Un plan
+   de cours mis à jour : Réanalyser. Une échéance déjà confirmée dont la date, l'heure ou le
+   poids a changé est marquée « Changée : avant … », avec Mettre à jour ou Garder l'ancienne.
+   Le reste (titre, effort, chapitres, ton texte dans l'événement) ne bouge pas.
+8. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.
 
 ## Tester l'analyse sans compte Claude
 

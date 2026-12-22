@@ -7,7 +7,7 @@
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
-use super::{Agenda, Evenement, NouvelleEcheance, NOM_AGENDA};
+use super::{Agenda, Changement, Evenement, NouvelleEcheance, NOM_AGENDA};
 
 /// Fuseau pris si l'agenda n'en donne pas (Québec).
 const FUSEAU_PAR_DEFAUT: &str = "America/Toronto";
@@ -108,6 +108,59 @@ impl AgendaGoogle {
             .send_string(&e.evenement(fuseau).to_string());
         match reponse {
             Ok(_) => Ok(()),
+            Err(ureq::Error::Status(code, r)) => {
+                Err(message_d_erreur(code, &r.into_string().unwrap_or_default()))
+            }
+            Err(e) => Err(format!("Google Agenda ne répond pas ({e}).")),
+        }
+    }
+}
+
+impl AgendaGoogle {
+    /// Adresse d'un événement de SchoolDashboard.
+    fn url_evenement(agenda: &str, evenement: &str) -> url::Url {
+        let mut url = url::Url::parse(API).expect("adresse constante valide");
+        url.path_segments_mut().expect("adresse de base").extend([
+            "calendars",
+            agenda,
+            "events",
+            evenement,
+        ]);
+        url
+    }
+
+    /// Change le jour, l'heure ou le poids d'une échéance : l'événement est
+    /// relu en entier puis renvoyé avec le changement (rien d'autre ne bouge).
+    pub fn modifier(&self, evenement: &str, c: &Changement) -> Result<(), String> {
+        let agenda = self.schooldashboard()?;
+        let fuseau = agenda.time_zone.as_deref().unwrap_or(FUSEAU_PAR_DEFAUT);
+        let url = Self::url_evenement(&agenda.id, evenement);
+        let mut ev: serde_json::Value =
+            serde_json::from_str(&self.obtenir(&url)?).map_err(|e| e.to_string())?;
+        super::appliquer(&mut ev, c, fuseau);
+        let reponse = ureq::request_url("PUT", &url)
+            .set("Authorization", &format!("Bearer {}", self.jeton))
+            .set("Content-Type", "application/json")
+            .send_string(&ev.to_string());
+        match reponse {
+            Ok(_) => Ok(()),
+            Err(ureq::Error::Status(code, r)) => {
+                Err(message_d_erreur(code, &r.into_string().unwrap_or_default()))
+            }
+            Err(e) => Err(format!("Google Agenda ne répond pas ({e}).")),
+        }
+    }
+
+    /// Supprime une échéance de SchoolDashboard (elle va dans la corbeille
+    /// de Google Agenda). Déjà supprimée : rien à faire.
+    pub fn supprimer(&self, evenement: &str) -> Result<(), String> {
+        let agenda = self.schooldashboard()?;
+        let url = Self::url_evenement(&agenda.id, evenement);
+        let reponse = ureq::request_url("DELETE", &url)
+            .set("Authorization", &format!("Bearer {}", self.jeton))
+            .call();
+        match reponse {
+            Ok(_) | Err(ureq::Error::Status(404 | 410, _)) => Ok(()),
             Err(ureq::Error::Status(code, r)) => {
                 Err(message_d_erreur(code, &r.into_string().unwrap_or_default()))
             }
