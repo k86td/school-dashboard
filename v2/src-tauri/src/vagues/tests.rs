@@ -915,6 +915,7 @@ fn claude_propose_et_le_plan_avance_une_fois_confirme() {
     let rendus = vec![Rendu {
         id: "proj".into(),
         parties: BTreeMap::from([("Firmware".into(), 70.0), ("Boîtier".into(), 100.0)]),
+        h: 1.5,
     }];
     faire(
         &mut e,
@@ -927,7 +928,8 @@ fn claude_propose_et_le_plan_avance_une_fois_confirme() {
     );
     let i = e.plan.travail("proj").unwrap();
     assert_eq!((i.parties[1].p, i.parties[2].p), (70.0, 100.0));
-    assert_eq!(e.plan.faits[&Jour(t)][0].note, "Alex a terminé le boîtier.");
+    let f = &e.plan.faits[&Jour(t)][0];
+    assert_eq!((f.note.as_str(), f.h), ("Alex a terminé le boîtier.", 1.5));
 }
 
 #[test]

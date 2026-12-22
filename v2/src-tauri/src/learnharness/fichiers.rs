@@ -277,6 +277,109 @@ fn progression(plan: &Plan, messages: &Value) -> Option<Progression> {
     })
 }
 
+/// Ce que disent les questions d'une session, notion par notion, pour que
+/// Claude juge la compréhension (« Vérifier LearnHarness avec Claude »).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bilan {
+    /// Id de la session.
+    pub id: String,
+    pub notions: Vec<BilanNotion>,
+    /// Exercices de la session : l'issue de chacun, ex. « solved ».
+    pub exercices: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BilanNotion {
+    pub titre: String,
+    pub vue: bool,
+    /// Questions réussies, ratées, ou posées sans résultat connu.
+    pub reussies: u32,
+    pub ratees: u32,
+    pub sans_resultat: u32,
+}
+
+/// Lit le bilan des sessions données. Une session illisible est sautée.
+pub fn bilans(donnees: &Path, sessions: &[Session]) -> Vec<Bilan> {
+    sessions
+        .iter()
+        .filter_map(|s| {
+            let chemin = donnees.join("chats").join(format!("{}.json", s.id));
+            let fiche: FicheSession =
+                serde_json::from_str(&fs::read_to_string(chemin).ok()?).ok()?;
+            Some(bilan(&fiche))
+        })
+        .collect()
+}
+
+fn bilan(fiche: &FicheSession) -> Bilan {
+    // L'appel dit la notion (ou l'issue d'un exercice), son résultat dit si
+    // la réponse était bonne.
+    let mut appels: HashMap<&str, Option<bool>> = HashMap::new();
+    for m in fiche.messages.as_array().into_iter().flatten() {
+        if let (Some("toolResult"), Some(id)) = (m["role"].as_str(), m["toolCallId"].as_str()) {
+            appels.insert(id, m["details"]["correct"].as_bool());
+        }
+    }
+    let vus = noeuds_vus(&fiche.messages);
+    let mut notions: Vec<(String, BilanNotion)> = fiche
+        .tree
+        .iter()
+        .flat_map(|p| &p.nodes)
+        .map(|n| {
+            let b = BilanNotion {
+                titre: n.title.clone().unwrap_or_else(|| n.id.clone()),
+                vue: vus.contains(&n.id),
+                ..Default::default()
+            };
+            (n.id.clone(), b)
+        })
+        .collect();
+    let mut exercices = Vec::new();
+    for bloc in fiche
+        .messages
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["role"] == "assistant")
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .filter(|b| b["type"] == "toolCall")
+    {
+        match bloc["name"].as_str() {
+            Some("quiz" | "explain") => {
+                let noeud = bloc["arguments"]["nodeId"].as_str();
+                let Some((_, n)) = notions
+                    .iter_mut()
+                    .find(|(id, _)| Some(id.as_str()) == noeud)
+                else {
+                    continue;
+                };
+                match bloc["id"]
+                    .as_str()
+                    .and_then(|id| appels.get(id))
+                    .copied()
+                    .flatten()
+                {
+                    Some(true) => n.reussies += 1,
+                    Some(false) => n.ratees += 1,
+                    None => n.sans_resultat += 1,
+                }
+            }
+            Some("conclude") => {
+                if let Some(o) = bloc["arguments"]["outcome"].as_str() {
+                    exercices.push(o.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    Bilan {
+        id: fiche.id.clone(),
+        notions: notions.into_iter().map(|(_, b)| b).collect(),
+        exercices,
+    }
+}
+
 /// Les notions citées par un appel de question de théorie, comme LearnHarness
 /// les déduit (`derivePlanStatusesLh`, `src/core/contracts/plan.ts`) :
 /// - dans un message `assistant`, chaque bloc `toolCall` nommé `quiz` ou

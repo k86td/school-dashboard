@@ -1,5 +1,5 @@
 // La page « Session » : elle s'ouvre, se redessine et suit le plan.
-import { oublierApercu, recevoir, ui, vue } from "./etat.js";
+import { agir, oublierApercu, recevoir, ui, vue } from "./etat.js";
 import { $, fmt, couleur, esc } from "./outils.js";
 import { drapeaux, petite, tire, vagues } from "./vague.js";
 import { semaine } from "./semaine.js";
@@ -7,7 +7,7 @@ import { journee } from "./journee.js";
 import { plan } from "./plan.js";
 import { alerte } from "./alerte.js";
 import { ajouterUnTravail, ficheOuverte, repeindre } from "./fiches.js";
-import { agir } from "./etat.js";
+import { chercherClaude } from "./claude.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -72,8 +72,8 @@ async function ouvrir() {
     if (tire || ficheOuverte()) return;
     oublierApercu();
     recevoir(v);
-    $("#tj").textContent = "Journée";
     toutDessiner();
+    chercherClaude().then((change) => change && toutDessiner());
   } catch (erreur) {
     if (!vue) {
       $("#se-vide").hidden = false;

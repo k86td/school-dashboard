@@ -54,7 +54,10 @@ pub fn run() {
             vagues::session,
             vagues::essayer_action,
             vagues::agir,
-            vagues::annuler_action
+            vagues::annuler_action,
+            vagues::aide::aide_disponible,
+            vagues::aide::raconter,
+            vagues::aide::verifier_learnharness
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");

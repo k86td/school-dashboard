@@ -46,6 +46,9 @@ pub struct PartieModifiee {
 pub struct Rendu {
     pub id: String,
     pub parties: BTreeMap<String, f64>,
+    /// Temps passé, s'il est connu.
+    #[serde(default)]
+    pub h: f64,
 }
 
 /// Les jours sont des numéros de jour (voir [`Jour`]), les clés de bloc
@@ -728,10 +731,13 @@ impl Etat {
             Action::Rendre { d, rendus, note } => {
                 passe(*d)?;
                 for r in rendus {
-                    let avant = p.travail(&r.id).ok_or(INCONNU)?.reste();
-                    noter(p, *d, &r.id, 0.0, Some(&r.parties), note, *d < t)?;
+                    let h = heures(r.h, 24.0)?;
+                    let i = p.travail(&r.id).ok_or(INCONNU)?;
+                    let (reste, retard) = (i.reste(), i.retard);
+                    noter(p, *d, &r.id, h, Some(&r.parties), note, *d < t)?;
                     if let Some(i) = p.travail_mut(&r.id) {
-                        i.retard = (i.retard - (avant - i.reste()).max(0.0)).max(0.0);
+                        // Le travail avancé compte, même sans temps noté.
+                        i.retard = (retard - (reste - i.reste()).max(h)).max(0.0);
                     }
                 }
             }

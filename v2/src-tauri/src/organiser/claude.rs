@@ -87,7 +87,7 @@ pub struct ClaudeCode {
 }
 
 /// Outils refusés à Claude Code : il ne fait que lire le document.
-const OUTILS_REFUSES: &[&str] = &[
+pub(crate) const OUTILS_REFUSES: &[&str] = &[
     "Bash",
     "Edit",
     "Write",
@@ -151,7 +151,7 @@ impl Analyseur for ClaudeCode {
 
 /// Lance la commande et rend (code de sortie, stdout, stderr). Arrête le
 /// programme s'il dépasse `duree_max`.
-fn lancer(
+pub(crate) fn lancer(
     mut commande: Command,
     duree_max: Duration,
 ) -> std::io::Result<(Option<i32>, String, String)> {
@@ -195,12 +195,12 @@ fn lancer(
         Some(s) => Ok((s.code(), sortie, erreurs)),
         None => Err(std::io::Error::new(
             std::io::ErrorKind::TimedOut,
-            "l'analyse a pris plus de 15 minutes",
+            format!("pas de réponse après {} minutes", duree_max.as_secs() / 60),
         )),
     }
 }
 
-fn premiere_ligne(texte: &str) -> &str {
+pub(crate) fn premiere_ligne(texte: &str) -> &str {
     texte.trim().lines().next().unwrap_or("")
 }
 
@@ -310,7 +310,7 @@ pub fn resultat_de_claude(sortie: &str) -> Result<String, String> {
             {
                 Err(format!(
                     "Claude Code n'est pas connecté à ton compte. Lance « claude » une fois \
-                     dans un terminal et connecte-toi, puis Réanalyser. ({r})"
+                     dans un terminal et connecte-toi, puis réessaie. ({r})"
                 ))
             } else {
                 Err(format!("Claude Code : {r}"))
