@@ -363,7 +363,7 @@ pub fn journees(c: &Calcul) -> Vec<VueJournee> {
             toutes.push(VueJournee {
                 d,
                 h: c.heures_du_jour(d, &semaine),
-                min: c.minimum_du_jour(d),
+                min: c.plancher_du_jour(d),
                 reglee: d >= c.t && (plan.cibles.contains_key(&j) || plan.blocs.contains_key(&j)),
                 faits,
                 blocs,

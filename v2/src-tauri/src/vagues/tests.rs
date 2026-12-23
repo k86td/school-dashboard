@@ -412,6 +412,104 @@ fn plus_et_moins_reglent_les_heures_du_jour() {
     assert_eq!(e.plan.faits, faits);
 }
 
+#[test]
+fn une_journee_reglee_change_ce_jour_la() {
+    // Un seul projet, déjà 2 h de faites aujourd'hui, le soir du 22 décembre.
+    let t = Jour::lire("2026-12-22").unwrap().0;
+    let mut projet = Etat {
+        plan: Plan {
+            jour: Some(Jour(t)),
+            ..Plan::default()
+        },
+        max: 14.0,
+    };
+    faire(
+        &mut projet,
+        t,
+        Action::Ajouter {
+            titre: "Projet".into(),
+            cours: Some("GEL-9999".into()),
+            sorte: Sorte::Projet,
+            d: t + 21,
+            h: 12.0,
+            poids: None,
+        },
+    );
+    let id = projet.plan.travaux[0].id.clone();
+    faire(&mut projet, t, noter(t, &id, 1.0));
+    faire(&mut projet, t, noter(t, &id, 1.0));
+    let demain = heures(&projet, t, t + 1);
+    let mut e = projet.clone();
+    for n in 1..=6 {
+        let h = heures(&e, t, t) + 0.25;
+        faire(&mut e, t, Action::Journee { d: t, h });
+        assert_eq!(heures(&e, t, t), 2.0 + 0.25 * n as f64);
+        assert!(heures(&e, t, t + 1) <= demain);
+    }
+
+    // Partout ailleurs aussi : après « C'est fait », « Plus tard » ou « − ».
+    let mut departs = vec![(projet, t)];
+    for cas in maquette() {
+        let t = cas.plan.jour.unwrap().0;
+        let max = 16.0;
+        let e = Etat {
+            plan: cas.plan,
+            max,
+        };
+        departs.push((e, t));
+    }
+    let bloc = |e: &Etat, t: i64| repartir(&e.plan, t).journee(t).first().cloned();
+    let avant: [fn(&mut Etat, i64, Option<Prevu>); 4] = [
+        |_, _, _| {},
+        |e, t, b| {
+            let Some(b) = b else { return };
+            let mut a = noter(t, &b.id, b.h);
+            if let Action::Noter { bloc, .. } = &mut a {
+                *bloc = Some(b.k);
+            }
+            faire(e, t, a);
+        },
+        |e, t, b| {
+            let Some(b) = b else { return };
+            faire(e, t, Action::Enlever { d: t, k: b.k });
+        },
+        |e, t, _| {
+            let _ = e.appliquer(&Action::PlusOuMoins { h: -0.5 }, t);
+        },
+    ];
+    for (depart, t) in departs {
+        for (n, preparer) in avant.iter().enumerate() {
+            let mut base = depart.clone();
+            let b = bloc(&base, t);
+            preparer(&mut base, t, b);
+            for d in t..t + 3 {
+                for pas in [0.25, 0.5, -0.25, -0.5] {
+                    let mut e = base.clone();
+                    for tour in 0..4 {
+                        let h = heures(&e, t, d);
+                        let suivant = heures(&e, t, d + 1);
+                        let voulu = h + pas;
+                        if voulu < repartir(&e.plan, t).plancher_du_jour(d) {
+                            break;
+                        }
+                        faire(&mut e, t, Action::Journee { d, h: voulu });
+                        let ecart = (heures(&e, t, d) - voulu).abs();
+                        let ou = format!("cas {n}, {} : {h} {pas:+}, tour {tour}", Jour(d));
+                        // Plus loin, ce qui est dû le lendemain peut empêcher
+                        // de baisser autant.
+                        if d < t + 2 {
+                            assert!(ecart < 0.01, "{ou}");
+                        }
+                        if d == t && pas > 0.0 {
+                            assert!(heures(&e, t, d + 1) < suivant + 0.26, "{ou}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn noter(d: i64, id: &str, h: f64) -> Action {
     Action::Noter {
         d,

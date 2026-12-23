@@ -374,7 +374,8 @@ impl Etat {
             Action::Journee { d, h } => {
                 futur(*d)?;
                 let c = repartir(p, t);
-                let h = heures(*h, JOURNEE_MAX)?.max(c.minimum_du_jour(*d));
+                let voulu = quart(heures(*h, JOURNEE_MAX)?.max(c.plancher_du_jour(*d)));
+                let h = voulu.max(c.minimum_du_jour(*d));
                 let plus = c.en_plus(*d);
                 let journees = c.ranger(c.semaine_de(*d));
                 let b = match p.cibles.get(&Jour(*d)) {
@@ -388,6 +389,8 @@ impl Etat {
                         b,
                     },
                 );
+                ajuster_les_blocs(p, t, *d, voulu);
+                viser_juste(p, t, *d, voulu);
                 p.vu = true;
             }
             Action::PlusOuMoins { h } => {
@@ -863,6 +866,95 @@ fn bloc(c: &Calcul, d: i64, k: &str) -> Result<Prevu, String> {
         .into_iter()
         .find(|b| b.k == k)
         .ok_or_else(|| BLOC_INCONNU.to_string())
+}
+
+fn heures_du_jour(p: &Plan, t: i64, d: i64) -> f64 {
+    let c = repartir(p, t);
+    c.heures_du_jour(d, &c.ranger(c.semaine_de(d)))
+}
+
+/// Une journée tirée à la main doit atteindre `voulu`, même quand ses travaux
+/// ont déjà un bloc réglé ou ont été mis de côté : le calcul ne touche pas à
+/// ces blocs, et la différence irait à un autre jour.
+fn ajuster_les_blocs(p: &mut Plan, t: i64, d: i64, voulu: f64) {
+    if voulu - heures_du_jour(p, t, d) >= 0.25 {
+        // « Plus tard » : on redemande du travail, donc il peut revenir.
+        if let Some(l) = p.blocs.get_mut(&Jour(d)) {
+            l.retain(|b| b.ferme || b.h > 0.0 || b.b > 0.0);
+        }
+        p.blocs.retain(|_, l| !l.is_empty());
+    }
+    let mut ecart = voulu - heures_du_jour(p, t, d);
+    if ecart.abs() < 0.25 {
+        return;
+    }
+    let c = repartir(p, t);
+    // Ce que chaque bloc peut prendre ou céder, le plus pressé d'abord.
+    let mut blocs: Vec<(f64, usize, f64)> = Vec::new();
+    for (n, b) in p.blocs.get(&Jour(d)).into_iter().flatten().enumerate() {
+        let Some(i) = b.id.as_ref().and_then(|id| p.travail(id)) else {
+            continue;
+        };
+        let place = if ecart < 0.0 {
+            if c.cede(d, b) {
+                b.h
+            } else {
+                0.0
+            }
+        } else if b.ferme || !i.actif(t) || d >= i.fin() {
+            0.0
+        } else {
+            let pris: f64 = p
+                .blocs
+                .range(Jour(t)..)
+                .flat_map(|(_, l)| l)
+                .filter(|x| x.id == b.id)
+                .map(|x| x.h)
+                .sum();
+            quart(i.reste() - pris).max(0.0)
+        };
+        blocs.push((i.urgence(t), n, place));
+    }
+    blocs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    if ecart < 0.0 {
+        blocs.reverse();
+    }
+    for (_, n, place) in blocs {
+        let v = quart(place.min(ecart.abs())) * ecart.signum();
+        let Some(b) = p.blocs.get_mut(&Jour(d)).and_then(|l| l.get_mut(n)) else {
+            continue;
+        };
+        b.h += v;
+        // Ce que le bloc prend n'est plus à trouver ailleurs. Ce qu'il cède
+        // était déjà hors du réglage de la journée.
+        if let Some(cible) = p.cibles.get_mut(&Jour(d)).filter(|_| v > 0.0) {
+            cible.h -= v;
+        }
+        ecart -= v;
+    }
+}
+
+/// Les arrondis au quart d'heure peuvent laisser la journée un peu à côté de
+/// `voulu` : on garde le réglage voisin qui en approche le plus.
+fn viser_juste(p: &mut Plan, t: i64, d: i64, voulu: f64) {
+    let ecart = |p: &Plan| (voulu - heures_du_jour(p, t, d)).abs();
+    let mut mieux = ecart(p);
+    let depart = p.clone();
+    for vise in [-0.25, 0.25, -0.5, 0.5, -0.75, 0.75] {
+        if mieux < 0.01 {
+            return;
+        }
+        let mut essai = depart.clone();
+        let Some(cible) = essai.cibles.get_mut(&Jour(d)) else {
+            return;
+        };
+        cible.h = (cible.h + vise).max(0.0);
+        let reste = ecart(&essai);
+        if reste < mieux {
+            mieux = reste;
+            *p = essai;
+        }
+    }
 }
 
 /// Rend aux blocs d'aujourd'hui ce que « − » leur avait pris, le plus pressé

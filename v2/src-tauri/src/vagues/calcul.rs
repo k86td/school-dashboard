@@ -124,6 +124,27 @@ impl Calcul {
             + vivants(&self.plan, d).map(|b| b.h).sum::<f64>()
     }
 
+    /// Ce bloc ne fait que garder la proposition du jour (« − » le pose) : il
+    /// peut encore céder, si le travail peut attendre un autre jour.
+    pub fn cede(&self, d: i64, b: &Bloc) -> bool {
+        !b.ferme
+            && b.h > 0.0
+            && b.h == b.b
+            && b.id
+                .as_ref()
+                .and_then(|id| self.plan.travail(id))
+                .is_some_and(|i| i.fin() > d + 1)
+    }
+
+    /// Jusqu'où une journée peut baisser quand on la tire.
+    pub fn plancher_du_jour(&self, d: i64) -> f64 {
+        let cede: f64 = vivants(&self.plan, d)
+            .filter(|b| self.cede(d, b))
+            .map(|b| b.h)
+            .sum();
+        self.minimum_du_jour(d) - cede
+    }
+
     /// Le moins d'heures possible une semaine.
     pub fn minimum_de_la_semaine(&self, w: usize) -> f64 {
         self.faites[w] + self.rappels[w] + self.main.iter().map(|m| m[w]).sum::<f64>()
@@ -899,7 +920,10 @@ impl Calcul {
                         .filter(|&k| q[k] >= c)
                         .max_by(|&a, &b| q[a].total_cmp(&q[b]));
                     let seul = choix[0].0;
-                    if let Some(k) = allonge.or((q[seul] == 0.25).then_some(seul)) {
+                    // Une journée réglée à la main garde ses 15 minutes : sans
+                    // ça, elles partiraient au lendemain.
+                    let voulu = self.plan.cibles.contains_key(&Jour(d));
+                    if let Some(k) = allonge.or((voulu || q[seul] == 0.25).then_some(seul)) {
                         poser(&mut journees[j], &self.travail(k).id, d, 0.25);
                         q[k] = quart(q[k] - 0.25);
                         du[k] -= 0.25;
