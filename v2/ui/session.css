@@ -751,7 +751,9 @@ html {
 .tirets rect {
   x: calc(var(--trait) / 2);
   y: calc(var(--trait) / 2);
+  width: calc(100% - var(--trait));
   width: calc(round(100%, 1px) - var(--trait));
+  height: calc(100% - var(--trait));
   height: calc(round(100%, 1px) - var(--trait));
   rx: 5.5px;
   fill: none;
