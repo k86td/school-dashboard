@@ -135,6 +135,26 @@ body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
 .lignes > div + div {
   border-top: 1px solid var(--line);
 }
+/* Ce qui vient de changer s'éclaire un instant (voir mouvement.js). */
+.auj-un,
+.lignes > [data-eclat] {
+  position: relative;
+  isolation: isolate;
+}
+.auj-un::after,
+.lignes > [data-eclat]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--md-primary-container);
+  opacity: 0;
+}
+/* En glissant, la carte passe par-dessus les lignes. */
+.auj-un {
+  z-index: 1;
+}
 .lignes p {
   flex: 1;
   padding-block: 8px;
