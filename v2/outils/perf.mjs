@@ -6,7 +6,6 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-
 const RUST = fileURLToPath(new URL("../src-tauri/", import.meta.url));
 const MESURES = ["reaction", "a_jour", "images", "retard", "elements", "ko"];
 const TETE = ["Geste", "Réaction (ms)", "À jour (ms)", "Images/s", "En retard (%)", "Éléments refaits", "Ko"];
@@ -36,13 +35,14 @@ export function tableau(resume) {
 }
 
 // Ouvre l'app dans un dossier jetable : tes réglages et ton LearnHarness ne sont ni lus ni changés.
-function lancer() {
+export function lancer(app = join(RUST, "target/debug/dashboard-etude")) {
+  if (process.platform !== "linux") throw Error("Linux seulement : ailleurs, l'app ouvrirait tes vraies données.");
   const d = mkdtempSync(join(tmpdir(), "perf-"));
   cpSync(join(RUST, "tests/donnees-perf"), d, { recursive: true });
-  const env = { ...process.env, XDG_CONFIG_HOME: d, XDG_DATA_HOME: d, XDG_CACHE_HOME: d };
+  const env = { ...process.env, DASHBOARD_PERF: "oui", XDG_CONFIG_HOME: d, XDG_DATA_HOME: d, XDG_CACHE_HOME: d };
   env.LH_DATA_DIR = join(RUST, "tests/donnees-learnharness-reelles");
   const debut = Date.now();
-  const r = spawnSync(join(RUST, "target/debug/dashboard-etude"), { env, encoding: "utf8", timeout: 120_000 });
+  const r = spawnSync(app, { env, encoding: "utf8", timeout: 120_000 });
   rmSync(d, { recursive: true, force: true });
   const m = JSON.parse(/^PERF (.*)$/m.exec(r.stdout)?.[1] ?? '{"erreur":"aucun chiffre reçu"}');
   if (m.erreur) throw Error(`${m.erreur}\n${r.stderr}`);
@@ -53,7 +53,7 @@ function lancer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , nombre = 5, fichier] = process.argv;
   execFileSync("cargo", ["build", "--features", "perf"], { cwd: RUST, stdio: "inherit" });
-  const resume = resumer(Array.from({ length: nombre }, lancer));
+  const resume = resumer(Array.from({ length: nombre }, () => lancer()));
   if (fichier) writeFileSync(fichier, JSON.stringify(resume, null, 1));
   console.log(tableau(resume));
 }

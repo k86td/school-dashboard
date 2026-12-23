@@ -1,9 +1,10 @@
-//! Mesures de performance (feature `perf`) : la page joue `outils/perf-page.js`
-//! et rend ses chiffres sur la sortie standard, lue par `outils/perf.mjs`.
+//! Mesures de performance (feature `perf`), lancées et lues par `outils/perf.mjs`.
 
 pub fn scenario<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    // Lancée à la main, sans les données fictives, cette version ne joue rien.
+    let joue = std::env::var_os("DASHBOARD_PERF");
     tauri::plugin::Builder::new("perf")
-        .js_init_script(include_str!("../../outils/perf-page.js"))
+        .js_init_script(joue.map_or("", |_| include_str!("../../outils/perf-page.js")))
         .build()
 }
 

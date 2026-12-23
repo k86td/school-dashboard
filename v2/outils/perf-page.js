@@ -34,17 +34,19 @@
     noter(geste, "retard", images.filter((t, i) => i && t - images[i - 1] > 25).length / 0.24);
   }
 
-  async function cliquer(geste, bouton) {
+  async function mesurer(geste, faire) {
     await calme();
     const image0 = await image();
     const debut = debuter();
-    bouton.click();
+    faire();
     await suivre(geste, null, image0);
     await calme();
+    if (!premier) throw Error(`${geste} : rien n'a bougé`);
     noter(geste, "reaction", premier - debut);
     noter(geste, "a_jour", dernier - debut);
     noter(geste, "elements", elements);
   }
+  const cliquer = (geste, bouton) => mesurer(geste, () => bouton.click());
 
   // Tirer une poignée : pas à pas, puis sans attendre, puis la lâcher.
   async function tirer(geste, poignee) {
@@ -63,12 +65,7 @@
       noter(geste, "elements", elements);
     }
     await suivre(geste, (u) => souris("pointermove", u));
-    await calme();
-    const debut = debuter();
-    souris("pointerup", 1);
-    await suivre(`${geste}, lâcher`);
-    await calme();
-    noter(`${geste}, lâcher`, "a_jour", dernier - debut);
+    await mesurer(`${geste}, lâcher`, () => souris("pointerup", 1));
   }
 
   // Un appel à Rust : l'aller-retour (moyenne de 20) et la taille de la réponse.
@@ -90,19 +87,21 @@
       await cliquer("Aller à Organiser", page("organiser"));
       await cliquer("Aller à Réglages", page("reglages"));
       await cliquer("Aller à Aujourd'hui", page("aujourdhui"));
+    }
+    for (let tour = 0; tour < 3; tour++) {
       await cliquer("Toucher +", q("[data-a=plus]"));
       await cliquer("Toucher −", q("[data-a=moins]"));
       await cliquer("Toucher « C'est fait »", q("[data-fait]"));
       await cliquer("Toucher « Annuler »", q("#snk button"));
     }
+    await pause(7000); // Le message du bas et les pointillés s'effacent tout seuls.
     page("session").click();
     for (let tour = 0; tour < 2; tour++) {
       await tirer("Tirer la vague", q("#poi"));
       await tirer("Tirer une journée", q("#pj"));
     }
-    await pause(3500); // La vague d'avant, en pointillés, s'efface.
-    const defiler = (u) => scrollTo(0, u * (document.documentElement.scrollHeight - innerHeight));
-    for (let tour = 0; tour < 3; tour++) await suivre("Défiler Session", defiler);
+    await pause(7000);
+    for (let tour = 0; tour < 3; tour++) await suivre("Défiler Session", (u) => scrollTo(0, 1000 * u));
     await appeler("Rust : calculer un aperçu", "essayer_action", { action: { type: "semaine", d: 20871, h: 30 } });
     await appeler("Rust : tout relire", "session", { aujourdhui: dateDuJour() });
   }
