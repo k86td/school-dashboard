@@ -62,7 +62,7 @@ export function journee() {
           ? `<button type="button" class="fill" id="ret">Ajouter ce que j'ai oublié</button>`
           : `<button type="button" class="ton" id="plu">Ajouter des heures</button>${auj ? '<button type="button" class="ton" id="ret">Noter autre chose de fait</button>' : ""}`
       }
-      ${claudePret() && d <= t ? '<button type="button" class="txt" id="rac">Raconter à Claude</button>' : ""}
+      ${claudePret() && d <= t ? '<button type="button" class="txt" id="rac">Faire le point</button>' : ""}
     </div>
     ${auj ? "<p class=\"s\">Ce qui n'est pas noté ce soir devient du retard, réparti de nouveau. Tu peux toujours revenir le corriger.</p>" : ""}`;
   const clic = (id, f) => $(id)?.addEventListener("click", f);

@@ -32,7 +32,7 @@ export function raconter(d) {
     await demander(e, "raconter", { texte, d });
   };
   ouvrir(() => {
-    titrer("Raconter à Claude");
+    titrer("Faire le point");
     if (e.attend) return patienter("Claude lit ton texte…");
     if (!e.compris) {
       db.innerHTML = `<label class="f">Ce qui est fait ${quand}, par toi ou tes collègues<textarea id="rt" placeholder="Écris comme tu parles. Ex. : Alex a terminé le boîtier et le firmware est à 70 %."></textarea></label>
