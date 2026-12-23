@@ -611,7 +611,15 @@ body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
   inset: 0 0 auto;
   padding: 6px 12px;
   background: var(--sky);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 30%);
+}
+/* Son ombre en dégradé : une ombre floue se recalcule à chaque pas du défilement. */
+#mini::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 14px;
+  background: linear-gradient(rgb(0 0 0 / 20%), rgb(0 0 0 / 9%) 35%, rgb(0 0 0 / 2%) 75%, transparent);
+  pointer-events: none;
 }
 #mini > svg {
   display: block;
@@ -636,7 +644,9 @@ body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
 #fiche #mini {
   position: static;
   flex: none;
-  box-shadow: none;
+}
+#fiche #mini::after {
+  content: none;
 }
 #fiche #mini + #db {
   padding-top: 16px;
