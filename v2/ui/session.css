@@ -729,16 +729,47 @@ html {
   touch-action: pan-y;
   cursor: grab;
 }
+/* Les tirets sont un trait SVG : une bordure en tirets aux coins ronds est
+   lente à dessiner, et la semaine se redessine pendant un geste. */
+.vg .bl:is(.auto, .rate) {
+  --trait: 1px;
+  position: relative;
+  padding: var(--trait) calc(2px + var(--trait));
+  border: 0;
+}
+@media (min-resolution: 2dppx) {
+  .vg .bl:is(.auto, .rate) {
+    --trait: 1.5px;
+  }
+}
+.tirets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tirets rect {
+  x: calc(var(--trait) / 2);
+  y: calc(var(--trait) / 2);
+  width: calc(round(100%, 1px) - var(--trait));
+  height: calc(round(100%, 1px) - var(--trait));
+  rx: 5.5px;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: var(--trait);
+  stroke-dasharray: 3 3;
+}
+.rate .tirets rect {
+  stroke: var(--ink2);
+}
 .vg .bl.fait {
   border-color: transparent;
   background: color-mix(in srgb, var(--c) 55%, var(--bg));
 }
 .vg .bl.auto {
-  border: 1.5px dashed var(--c);
   background: color-mix(in srgb, var(--c) 18%, var(--bg));
 }
 .vg .bl.rate {
-  border: 1.5px dashed var(--ink2);
   background: none;
   color: var(--ink2);
   cursor: pointer;
