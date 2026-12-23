@@ -33,6 +33,9 @@ const PASSE = 0.45;
 let G = null;
 let montre = null;
 let anim = 0;
+// Le dernier dessin, et celui que la petite vague a copié.
+let dernier = "";
+let copie = "";
 let ymax = 26;
 export let tire = null;
 export const poserTire = (t) => (tire = t);
@@ -151,7 +154,7 @@ export function dessiner() {
       ? `<path class="lx" d="M${x} 34V${g.bas}" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 6" opacity=".8"/>`
       : `<circle cx="${x}" cy="${g.bas}" r="5.5" fill="${couleur(i.c)}" stroke="var(--ink)" stroke-width="1.5"/>`;
   }
-  svg.innerHTML = o;
+  svg.innerHTML = dernier = o;
   petite();
 
   const poi = $("#poi");
@@ -191,7 +194,7 @@ export function petite() {
   m.hidden = false;
   const s = m.firstElementChild;
   s.setAttribute("viewBox", `0 ${G.haut - 8} ${G.w} ${G.bas - G.haut + 10}`);
-  s.innerHTML = svg.innerHTML;
+  if (copie !== dernier) s.innerHTML = copie = dernier;
   const w = semaineChoisie();
   const a = (fantome ?? vue).total[w] ?? vue.total[w];
   const b = vue.total[w];
@@ -209,13 +212,15 @@ export function petite() {
   m.lastElementChild.innerHTML = `Semaine du ${dire(lundi(w))} : <b>${quart(a) === quart(b) ? fmt(b) : `${fmt(a)} → ${fmt(b)}`}</b>`;
 }
 
+const memeForme = (a, b) => JSON.stringify([a.couches, a.retard]) === JSON.stringify([b.couches, b.retard]);
+
 // Redessine la vague, en glissant de l'ancienne forme à la nouvelle.
 export function vagues(directe = false) {
   cancelAnimationFrame(anim);
   const but = enCouleur(vue);
   if (!tire) ymax = Math.max(12, vue.max * 1.2, Math.max(...vue.total) + 2.5);
   const pareille = montre && montre.total.length === but.total.length && montre.couches.length === but.couches.length;
-  if (!pareille || tire || directe || sansMouvement.matches) {
+  if (!pareille || tire || directe || sansMouvement.matches || memeForme(montre, but)) {
     montre = but;
     dessiner();
     return;
@@ -250,7 +255,7 @@ export function drapeaux() {
   const fin = [-9, -9];
   const rangs = [[], []];
   const examens = vue.travaux.filter((i) => i.etiquette && i.actif && place(i)).sort((a, b) => a.d - b.d);
-  for (const i of examens) {
+  const drapeau = examens.map((i) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "flag";
@@ -264,10 +269,15 @@ export function drapeaux() {
       b.append(q);
     }
     b.addEventListener("click", () => ouvrirFiche(i.id));
-    boite.append(b);
-    const xi = g.X(place(i));
-    survoler(b, () => bulle([i], xi, 62));
-    const l = b.offsetWidth;
+    survoler(b, () => bulle([i], g.X(place(i)), 62));
+    return b;
+  });
+  boite.append(...drapeau);
+  // Toutes les largeurs d'un coup : la page ne se mesure qu'une fois.
+  const largeurs = drapeau.map((b) => b.offsetWidth);
+  for (const [n, b] of drapeau.entries()) {
+    const l = largeurs[n];
+    const xi = g.X(place(examens[n]));
     const x = Math.max(0, Math.min(g.w - l, xi - l / 2));
     const k = x >= fin[0] + 4 ? 0 : x >= fin[1] + 4 ? 1 : fin[0] < fin[1] ? 0 : 1;
     fin[k] = x + l;

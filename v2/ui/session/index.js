@@ -1,6 +1,6 @@
 // « Session » et son aperçu « Aujourd'hui » : ils s'ouvrent, se redessinent et
 // suivent le même plan.
-import { agir, oublierApercu, recevoir, ui, vue } from "./etat.js";
+import { agir, garde, oublierApercu, recevoir, ui, vue } from "./etat.js";
 import { $, couleur, esc, fmt, surAujourdhui } from "./outils.js";
 import { drapeaux, petite, tire, vagues } from "./vague.js";
 import { semaine } from "./semaine.js";
@@ -84,10 +84,12 @@ async function ouvrir() {
     // Un geste ou une fiche en cours : on ne tire pas le tapis.
     if (tire || ficheOuverte()) return;
     oublierApercu();
+    const neuf = JSON.stringify(recu) !== JSON.stringify({ ...lu, vue: garde });
     recevoir(recu.vue);
     lu = recu;
     autour(lu);
-    toutDessiner();
+    // Rien de neuf : l'écran montre déjà ce plan.
+    if (neuf) toutDessiner();
     chercherClaude().then((change) => change && toutDessiner());
   } catch (erreur) {
     if (!vue) {

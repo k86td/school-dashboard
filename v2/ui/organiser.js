@@ -236,7 +236,11 @@ function documentCarte(doc) {
   return li;
 }
 
+// Ce que la page montre, pour ne pas la refaire quand rien n'a changé.
+let montre = "";
+
 function montrerOrganiser(v) {
+  montre = JSON.stringify(v);
   const select = document.getElementById("depot-cours");
   const choisi = select.value;
   const options = [new Option("Trouver tout seul", "")].concat(v.cours.map((c) => new Option(c, c)));
@@ -246,7 +250,11 @@ function montrerOrganiser(v) {
   document.getElementById("depot").classList.toggle("compacte", v.documents.length > 0);
   const aConfirmer = v.documents.some((d) => d.propositions.some((p) => p.choix === "a_confirmer"));
   document.getElementById("sans-google").hidden = v.google_connecte || !aConfirmer;
-  // Une analyse tourne : on relit la page toutes les 3 secondes.
+  suivre(v);
+}
+
+// Une analyse tourne : on relit la page toutes les 3 secondes.
+function suivre(v) {
   clearTimeout(suivi);
   const enCours = v.documents.some((d) => d.etat === "en_attente" || d.etat === "en_cours");
   if (enCours && !document.getElementById("page-organiser").hidden) {
@@ -256,7 +264,9 @@ function montrerOrganiser(v) {
 
 async function afficherOrganiser() {
   try {
-    montrerOrganiser(await invoke("organiser", { aujourdhui: dateDuJour() }));
+    const v = await invoke("organiser", { aujourdhui: dateDuJour() });
+    if (JSON.stringify(v) !== montre) montrerOrganiser(v);
+    else suivre(v);
   } catch (erreur) {
     montrerErreur(String(erreur));
   }
