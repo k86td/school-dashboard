@@ -18,6 +18,8 @@ pub mod calendar;
 pub mod google;
 pub mod learnharness;
 pub mod organiser;
+#[cfg(feature = "perf")]
+pub mod perf;
 pub mod priorities;
 pub mod settings;
 pub mod today;
@@ -26,7 +28,10 @@ pub mod vagues;
 /// Point d'entrée commun au bureau et, plus tard, au mobile.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let constructeur = tauri::Builder::default();
+    #[cfg(feature = "perf")]
+    let constructeur = constructeur.plugin(perf::scenario());
+    constructeur
         .invoke_handler(tauri::generate_handler![
             learnharness::sessions_learnharness,
             learnharness::progression_learnharness,
@@ -54,7 +59,9 @@ pub fn run() {
             vagues::annuler_action,
             vagues::aide::aide_disponible,
             vagues::aide::raconter,
-            vagues::aide::verifier_learnharness
+            vagues::aide::verifier_learnharness,
+            #[cfg(feature = "perf")]
+            perf::perf_rapport
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'app");
