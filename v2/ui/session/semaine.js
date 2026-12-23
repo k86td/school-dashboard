@@ -194,22 +194,28 @@ function porter(v) {
   const { k, c: classe } = el.dataset;
   if (classe === "rate" || v.button) return;
   if (v.pointerType === "mouse") v.preventDefault();
-  el.setPointerCapture(v.pointerId);
+  const [largeur, hauteur] = [el.offsetWidth, el.offsetHeight];
   let image = null;
   let vise = null;
+  // La semaine peut se redessiner pendant le geste, et `el` disparaître : on
+  // suit le pointeur depuis la fenêtre, et on retrouve le bloc par sa clé.
+  const bloc = () => $$(".bl").find((b) => b.dataset.k === k);
   const bouger = (q) => {
+    // Relâché sans qu'on le sache.
+    if (q.pointerType === "mouse" && !q.buttons) return lacher(true);
     if (!image) {
       const dx = Math.abs(q.clientX - v.clientX);
       const dy = Math.abs(q.clientY - v.clientY);
       if (dx < 7 && (v.pointerType !== "mouse" || dy < 7)) return;
       image = el.cloneNode(true);
       image.classList.add("vol");
-      image.style.width = `${el.offsetWidth}px`;
+      image.style.width = `${largeur}px`;
+      $("#s7").setPointerCapture(v.pointerId);
       $("#page-session").append(image);
-      el.style.opacity = 0.3;
     }
-    image.style.left = `${q.clientX - el.offsetWidth / 2}px`;
-    image.style.top = `${q.clientY - el.offsetHeight / 2}px`;
+    bloc()?.style.setProperty("opacity", 0.3);
+    image.style.left = `${q.clientX - largeur / 2}px`;
+    image.style.top = `${q.clientY - hauteur / 2}px`;
     const sous = $$(".cj").find((z) => {
       const r = z.getBoundingClientRect();
       return q.clientX >= r.left && q.clientX < r.right;
@@ -218,22 +224,23 @@ function porter(v) {
     for (const z of $$(".cj")) z.classList.toggle("vise", z === sous && vise !== d);
   };
   const lacher = (annule) => {
-    el.removeEventListener("pointermove", bouger);
-    el.removeEventListener("pointerup", poser);
-    el.removeEventListener("pointercancel", abandonner);
+    fin.abort();
     if (!image) return;
     image.remove();
-    el.style.opacity = "";
+    const encore = bloc();
+    encore?.style.removeProperty("opacity");
     for (const z of $$(".vise")) z.classList.remove("vise");
     vientDeGlisser = true;
     setTimeout(() => (vientDeGlisser = false), 60);
-    if (!annule && vise != null && vise !== d) deplacer(classe, k, d, vise);
+    if (!annule && encore && vise != null && vise !== d) deplacer(classe, k, d, vise);
   };
-  const poser = () => lacher(false);
-  const abandonner = () => lacher(true);
-  el.addEventListener("pointermove", bouger);
-  el.addEventListener("pointerup", poser);
-  el.addEventListener("pointercancel", abandonner);
+  const fin = new AbortController();
+  const suivre = (type, f) =>
+    addEventListener(type, (q) => q.pointerId === v.pointerId && f(q), { signal: fin.signal });
+  suivre("pointermove", bouger);
+  suivre("pointerup", () => lacher(false));
+  suivre("pointercancel", () => lacher(true));
+  addEventListener("keydown", (q) => q.key === "Escape" && lacher(true), { signal: fin.signal });
 }
 
 function deplacer(classe, k, d, vers) {
