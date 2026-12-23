@@ -36,6 +36,7 @@ let anim = 0;
 // Le dernier dessin, et celui que la petite vague a copié.
 let dernier = "";
 let copie = "";
+let reglage = "";
 let ymax = 26;
 export let tire = null;
 export const poserTire = (t) => (tire = t);
@@ -191,13 +192,17 @@ export function petite() {
   if (dans) {
     if (m.previousElementSibling !== $("#dh")) $("#dh").after(m);
   } else if (m.parentElement !== document.body) document.body.append(m);
+  const w = semaineChoisie();
+  const a = (fantome ?? vue).total[w] ?? vue.total[w];
+  const b = vue.total[w];
+  // On passe ici à chaque pas du défilement : rien à refaire si rien n'a bougé.
+  const voulu = [dans, w, a, b, innerWidth, innerHeight].join();
+  if (!m.hidden && copie === dernier && reglage === voulu) return;
+  reglage = voulu;
   m.hidden = false;
   const s = m.firstElementChild;
   s.setAttribute("viewBox", `0 ${G.haut - 8} ${G.w} ${G.bas - G.haut + 10}`);
   if (copie !== dernier) s.innerHTML = copie = dernier;
-  const w = semaineChoisie();
-  const a = (fantome ?? vue).total[w] ?? vue.total[w];
-  const b = vue.total[w];
   const pm = $("#pm");
   pm.hidden = dans || w < vue.w0;
   if (!pm.hidden) {

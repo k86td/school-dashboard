@@ -53,6 +53,7 @@ Object.assign(globalThis, {
   cancelAnimationFrame: () => (images = []),
   setInterval() {},
   innerWidth: 1000,
+  innerHeight: 800,
   dateDuJour: () => "2027-01-20",
   avertir() {},
   Option: class {},
@@ -141,9 +142,11 @@ test("la petite vague n'est copiée que si la grande a changé", () => {
   bas = 0;
   petite();
   const avant = dessins[PETITE];
+  const texte = dessins["#mini>lastElementChild"];
   petite();
   petite();
   assert.equal(dessins[PETITE], avant);
+  assert.equal(dessins["#mini>lastElementChild"], texte, "rien ne se refait en défilant");
   recevoir(vueDe([3, 7]));
   vagues(true);
   assert.equal(dessins[PETITE], avant + 1);
