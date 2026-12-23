@@ -85,11 +85,12 @@ async function ouvrir() {
     if (tire || ficheOuverte()) return;
     oublierApercu();
     const neuf = JSON.stringify(recu) !== JSON.stringify({ ...lu, vue: garde });
+    const { jour } = ui;
     recevoir(recu.vue);
     lu = recu;
     autour(lu);
-    // Rien de neuf : l'écran montre déjà ce plan.
-    if (neuf) toutDessiner();
+    // Rien de neuf : l'écran montre déjà ce plan, et cette journée.
+    if (neuf || ui.jour !== jour) toutDessiner();
     chercherClaude().then((change) => change && toutDessiner());
   } catch (erreur) {
     if (!vue) {

@@ -85,7 +85,7 @@ window.__TAURI__ = {
 };
 await import("../v2/ui/session/index.js");
 const { petite, vagues } = await import("../v2/ui/session/vague.js");
-const { recevoir } = await import("../v2/ui/session/etat.js");
+const { recevoir, ui } = await import("../v2/ui/session/etat.js");
 const fini = () => new Promise((ok) => setTimeout(ok, 5));
 const ouvrir = () => {
   document.dispatchEvent(new Event("ouvrir-session"));
@@ -126,6 +126,15 @@ test("ouvrir Session avec du neuf le montre", async () => {
   heures = [3, 9];
   await ouvrir();
   assert.equal(dessins["#plan"], 2);
+});
+
+test("à minuit, la journée choisie revient à aujourd'hui, à l'écran aussi", async () => {
+  // Le plan du nouveau jour est déjà lu ; la page l'apprend en revenant devant.
+  ui.jour = null;
+  fenetre.dispatchEvent(new Event("focus"));
+  await fini();
+  assert.equal(ui.jour, LUNDI + 2);
+  assert.equal(dessins["#jour"], 1);
 });
 
 test("la petite vague n'est copiée que si la grande a changé", () => {
