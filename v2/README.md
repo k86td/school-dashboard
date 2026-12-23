@@ -111,6 +111,27 @@ code de lecture et de vérification que le vrai, seule l'exécution de `claude` 
   `tests/donnees-organiser/prive/MAT-1910.pdf` (ignoré par git), le test va de bout en bout.
   Si la consigne change : `REGENERER=1 cargo test consigne_de_reference`, puis réenregistre.
 
+## Mesurer la fluidité
+
+```sh
+node v2/outils/perf.mjs                            # le tableau, en 5 minutes environ
+node v2/outils/perf.mjs 5 avant.json               # avant ton changement
+node v2/outils/perf.mjs 5 apres.json avant.json    # après : le tableau, puis ce qui a changé
+```
+
+Linux seulement (WSL et NixOS compris). Il faut Node, et l'app doit déjà se lancer avec `cargo run`. Laisse la fenêtre devant. Tes réglages
+et ton LearnHarness ne sont pas lus. Chaque case donne le lancement du milieu, puis le plus bas et le plus haut.
+
+- **Réaction** : du geste au premier changement, juste avant qu'il s'affiche. Sous 100 ms, ça paraît immédiat.
+- **À jour** : du geste au dernier changement, animations de la vague comprises.
+- **Images/s** : 60 est parfait. Sous 30, on voit des saccades.
+- **En retard** : la part des images arrivées plus de 25 ms après la précédente.
+- **Éléments refaits** : ce que l'écran reconstruit pour ce geste. Pendant une animation de la vague, il monte aussi
+  quand il y a plus d'images.
+- **Ko** : la taille de ce que Rust envoie à l'écran.
+
+Pour mesurer un geste de plus, ajoute une ligne `cliquer(…)` dans `outils/perf-page.js`.
+
 ## Structure
 
 - `ui/` : l'écran, en HTML, CSS et JS simples, sans build. Style Material Design 3 : rôles de
