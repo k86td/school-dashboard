@@ -10,6 +10,9 @@ publish = false
 name = "dashboard_etude_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+perf = [] # Mesures (v2/outils/perf.mjs) ; jamais dans l'app normale.
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
