@@ -18,9 +18,9 @@ import {
   quand,
   quart,
   semaineChoisie,
-  somme,
   journeeDe,
 } from "./outils.js";
+import { combiner, lisse, noeuds, plus, trace } from "./courbe.js";
 import { ouvrirFiche } from "./fiches.js";
 import { semaine, choisirJour } from "./semaine.js";
 
@@ -33,6 +33,10 @@ const PASSE = 0.45;
 let G = null;
 let montre = null;
 let anim = 0;
+// Le dernier dessin, et celui que la petite vague a copié.
+let dernier = "";
+let copie = "";
+let reglage = "";
 let ymax = 26;
 export let tire = null;
 export const poserTire = (t) => (tire = t);
@@ -49,44 +53,15 @@ function geometrie() {
   return { w, h, X, haut: 66, bas: h - 24, Y: (v) => h - 24 - (v / ymax) * (h - 24 - 66) };
 }
 
-// Une courbe lisse qui passe par les heures de chaque semaine sans dépasser
-// (interpolation cubique monotone).
-function lisse(v) {
-  const n = v.length;
-  const d = [];
-  const m = [];
-  for (let i = 0; i < n - 1; i++) d[i] = v[i + 1] - v[i];
-  m[0] = m[n - 1] = 0;
-  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
-  return (s) => {
-    const p = s - 0.5;
-    if (p <= 0) return v[0] * (1 + p * 0.6);
-    if (p >= n - 1) return v[n - 1] * (1 - (p - n + 1) * 0.6);
-    const i = Math.floor(p);
-    const t = p - i;
-    return (
-      (1 + 2 * t) * (1 - t) ** 2 * v[i] +
-      t * (1 - t) ** 2 * m[i] +
-      t * t * (3 - 2 * t) * v[i + 1] +
-      t * t * (t - 1) * m[i + 1]
-    );
-  };
-}
-
 export function dessiner() {
   if (svg.clientWidth < 40 || !montre) return;
   const g = (G = geometrie());
   const { X, Y } = g;
   const W = nbSemaines();
   const t = (vue.aujourdhui - vue.debut) / 7;
-  const pts = [];
-  for (let s = 0; s <= W + 1e-9; s += 0.1) pts.push(Math.min(s, W));
-  const point = (s, v) => `${X(s).toFixed(1)} ${Y(v).toFixed(1)}`;
-  const bande = (haut, bas) =>
-    `M${pts.map((s, k) => point(s, haut[k])).join("L")}L${pts
-      .map((s, k) => point(s, bas[k]))
-      .reverse()
-      .join("L")}Z`;
+  const x = noeuds(W, vue.w0).map(X);
+  const courbe = (v) => lisse(v, vue.w0);
+  const bande = (haut, bas) => `M${trace(haut, x, Y)}L${trace(bas, x, Y, true)}Z`;
 
   const sel = semaineChoisie();
   const sx = X(sel);
@@ -99,25 +74,23 @@ export function dessiner() {
   o += `<rect x="${sx}" y="${g.haut - 6}" width="${sl}" height="${g.bas - g.haut + 6}" rx="8" fill="var(--bg)" opacity=".75"/>`;
 
   // Les couches, une par cours.
-  let pile = pts.map(() => 0);
+  const plat = courbe(montre.total.map(() => 0));
+  let pile = plat;
   let dessin = "";
   montre.couches.forEach((c, n) => {
-    const q = lisse(c);
-    const haut = pts.map((s, k) => pile[k] + Math.max(0, q(s)));
+    const haut = plus(pile, courbe(c));
     dessin += `<path d="${bande(haut, pile)}" fill="${couleur(n)}" stroke="var(--sky)" stroke-width="1.5"/>`;
     pile = haut;
   });
   // Le retard, hachuré, en haut de la vague.
-  const r = lisse(montre.retard);
-  const sous = pts.map((s, k) => Math.max(0, pile[k] - Math.max(0, r(s))));
+  const sous = combiner(pile, courbe(montre.retard), (h, r) => Math.max(0, h - r));
   o += `<g clip-path="url(#pa)" opacity=".45">${dessin}</g>`;
   o += `<g clip-path="url(#fu)">${dessin}<path d="${bande(pile, sous)}" fill="url(#ha)" opacity=".6"/></g>`;
 
   // La vague d'avant, un moment.
   if (fantome && fantome.total.length === W && fantome !== vue) {
-    const q = fantome.couches.map(lisse);
-    const avant = pts.map((s) => point(s, somme(q.map((z) => Math.max(0, z(s))))));
-    o += `<path clip-path="url(#fu)" d="M${avant.join("L")}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0 5"/>`;
+    const avant = fantome.couches.map(courbe).reduce(plus, plat);
+    o += `<path clip-path="url(#fu)" d="M${trace(avant, x, Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0 5"/>`;
   }
 
   // Le maximum, en pointillés discrets.
@@ -151,7 +124,7 @@ export function dessiner() {
       ? `<path class="lx" d="M${x} 34V${g.bas}" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 6" opacity=".8"/>`
       : `<circle cx="${x}" cy="${g.bas}" r="5.5" fill="${couleur(i.c)}" stroke="var(--ink)" stroke-width="1.5"/>`;
   }
-  svg.innerHTML = o;
+  svg.innerHTML = dernier = o;
   petite();
 
   const poi = $("#poi");
@@ -188,13 +161,17 @@ export function petite() {
   if (dans) {
     if (m.previousElementSibling !== $("#dh")) $("#dh").after(m);
   } else if (m.parentElement !== document.body) document.body.append(m);
-  m.hidden = false;
-  const s = m.firstElementChild;
-  s.setAttribute("viewBox", `0 ${G.haut - 8} ${G.w} ${G.bas - G.haut + 10}`);
-  s.innerHTML = svg.innerHTML;
   const w = semaineChoisie();
   const a = (fantome ?? vue).total[w] ?? vue.total[w];
   const b = vue.total[w];
+  // On passe ici à chaque pas du défilement : rien à refaire si rien n'a bougé.
+  const voulu = [dans, w, a, b, innerWidth, innerHeight].join();
+  if (!m.hidden && copie === dernier && reglage === voulu) return;
+  reglage = voulu;
+  m.hidden = false;
+  const s = m.firstElementChild;
+  s.setAttribute("viewBox", `0 ${G.haut - 8} ${G.w} ${G.bas - G.haut + 10}`);
+  if (copie !== dernier) s.innerHTML = copie = dernier;
   const pm = $("#pm");
   pm.hidden = dans || w < vue.w0;
   if (!pm.hidden) {
@@ -209,13 +186,15 @@ export function petite() {
   m.lastElementChild.innerHTML = `Semaine du ${dire(lundi(w))} : <b>${quart(a) === quart(b) ? fmt(b) : `${fmt(a)} → ${fmt(b)}`}</b>`;
 }
 
+const memeForme = (a, b) => JSON.stringify([a.couches, a.retard]) === JSON.stringify([b.couches, b.retard]);
+
 // Redessine la vague, en glissant de l'ancienne forme à la nouvelle.
 export function vagues(directe = false) {
   cancelAnimationFrame(anim);
   const but = enCouleur(vue);
   if (!tire) ymax = Math.max(12, vue.max * 1.2, Math.max(...vue.total) + 2.5);
   const pareille = montre && montre.total.length === but.total.length && montre.couches.length === but.couches.length;
-  if (!pareille || tire || directe || sansMouvement.matches) {
+  if (!pareille || tire || directe || sansMouvement.matches || memeForme(montre, but)) {
     montre = but;
     dessiner();
     return;
@@ -250,7 +229,7 @@ export function drapeaux() {
   const fin = [-9, -9];
   const rangs = [[], []];
   const examens = vue.travaux.filter((i) => i.etiquette && i.actif && place(i)).sort((a, b) => a.d - b.d);
-  for (const i of examens) {
+  const drapeau = examens.map((i) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "flag";
@@ -264,10 +243,15 @@ export function drapeaux() {
       b.append(q);
     }
     b.addEventListener("click", () => ouvrirFiche(i.id));
-    boite.append(b);
-    const xi = g.X(place(i));
-    survoler(b, () => bulle([i], xi, 62));
-    const l = b.offsetWidth;
+    survoler(b, () => bulle([i], g.X(place(i)), 62));
+    return b;
+  });
+  boite.append(...drapeau);
+  // Toutes les largeurs d'un coup : la page ne se mesure qu'une fois.
+  const largeurs = drapeau.map((b) => b.offsetWidth);
+  for (const [n, b] of drapeau.entries()) {
+    const l = largeurs[n];
+    const xi = g.X(place(examens[n]));
     const x = Math.max(0, Math.min(g.w - l, xi - l / 2));
     const k = x >= fin[0] + 4 ? 0 : x >= fin[1] + 4 ? 1 : fin[0] < fin[1] ? 0 : 1;
     fin[k] = x + l;
