@@ -93,6 +93,9 @@ export function semaine() {
   poserLaPoignee(boite);
 }
 
+// Le contour en tirets d'un bloc proposé ou pas noté (voir session.css).
+const TIRETS = '<svg class="tirets" aria-hidden="true"><rect/></svg>';
+
 function colonne(j, pile) {
   const blocs = [
     ...j.faits.filter((f) => !f.rappel).map((f) => [f, "fait", f.h]),
@@ -111,7 +114,7 @@ function colonne(j, pile) {
     }
     const texte =
       haut >= 16 ? `<span class="bn">${esc(nom(i))}</span><span>${fmtCourt(h)}</span>` : "";
-    return `<button ${attributs} class="bl ${classe}${haut < 36 ? " ligne" : ""}" style="height:${haut}px;${c}" aria-label="${esc(nom(i))}, ${fmt(h)}">${texte}</button>`;
+    return `<button ${attributs} class="bl ${classe}${haut < 36 ? " ligne" : ""}" style="height:${haut}px;${c}" aria-label="${esc(nom(i))}, ${fmt(h)}">${/auto|rate/.test(classe) ? TIRETS : ""}${texte}</button>`;
   });
   const classes = `cj${j.d === ui.jour ? " sel" : ""}${j.d < vue.aujourdhui ? " pas" : ""}`;
   const auj = j.d === vue.aujourdhui ? ' class="auj"' : "";
