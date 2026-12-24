@@ -1,8 +1,8 @@
 // Mesure la fluidité de l'app avec des données fictives (Linux, WSL, NixOS) :
-//   node v2/outils/perf.mjs [lancements, 5 par défaut] [fichier JSON à garder]
+//   node v2/outils/perf.mjs [lancements, 5 par défaut] [fichier JSON à garder] [fichier JSON d'avant]
 // Laisse la fenêtre devant et ne touche à rien pendant la mesure (environ 4 minutes).
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,11 +27,28 @@ export function resumer(lancements) {
   return resume;
 }
 
+const n = (v) => v.toFixed(v < 10 ? 1 : 0).replace(/\.0$/, "").replace(".", ",");
+const cellule = (c) => (c ? `${n(c.valeur)} (${n(c.min)} à ${n(c.max)})`.replace(/ \((.*) à \1\)$/, "") : "");
+
 export function tableau(resume) {
-  const n = (v) => v.toFixed(v < 10 ? 1 : 0).replace(/\.0$/, "").replace(".", ",");
-  const cellule = (c) => (c ? `${n(c.valeur)} (${n(c.min)} à ${n(c.max)})`.replace(/ \((.*) à \1\)$/, "") : "");
   const lignes = Object.entries(resume).map(([geste, m]) => [geste, ...MESURES.map((k) => cellule(m[k]))]);
   return [TETE, TETE.map(() => "---"), ...lignes].map((l) => `| ${l.join(" | ")} |`).join("\n");
+}
+
+// Les chiffres qui ont vraiment changé : les plages ne se touchent pas, et l'écart est de 20 % ou plus (et d'au moins 2).
+export function changements(avant, apres) {
+  const lignes = [];
+  for (const geste in apres) {
+    for (const mesure in apres[geste]) {
+      const [a, b] = [avant[geste]?.[mesure], apres[geste][mesure]];
+      if (!a || (a.max >= b.min && b.max >= a.min) || Math.abs(b.valeur - a.valeur) < Math.max(2, 0.2 * a.valeur)) continue;
+      const mieux = mesure === "images" ? b.valeur > a.valeur : b.valeur < a.valeur;
+      const nom = TETE[MESURES.indexOf(mesure) + 1];
+      lignes.push(`| ${geste} | ${nom} | ${cellule(a)} | ${cellule(b)} | ${mieux ? "meilleur" : "pire"} |`);
+    }
+  }
+  if (!lignes.length) return "Aucun chiffre n'a changé.";
+  return ["| Geste | Mesure | Avant | Après | |", "| --- | --- | --- | --- | --- |", ...lignes].join("\n");
 }
 
 // Ouvre l'app dans un dossier jetable : tes réglages et ton LearnHarness ne sont ni lus ni changés.
@@ -51,9 +68,11 @@ export function lancer(app = join(RUST, "target/debug/dashboard-etude")) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [, , nombre = 5, fichier] = process.argv;
+  const [, , nombre = 5, fichier, ancien] = process.argv;
+  const avant = ancien && JSON.parse(readFileSync(ancien, "utf8"));
   execFileSync("cargo", ["build", "--features", "perf"], { cwd: RUST, stdio: "inherit" });
   const resume = resumer(Array.from({ length: nombre }, () => lancer()));
   if (fichier) writeFileSync(fichier, JSON.stringify(resume, null, 1));
   console.log(tableau(resume));
+  if (avant) console.log(`\n${changements(avant, resume)}`);
 }
