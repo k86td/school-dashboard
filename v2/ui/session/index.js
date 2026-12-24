@@ -69,13 +69,27 @@ export function toutDessiner() {
 }
 
 // Pendant un geste : la vague et la semaine seulement, pour ne pas toucher
-// au curseur qu'on tient.
+// au curseur qu'on tient. Ce qu'on tire suit le doigt à chaque pas ; le reste,
+// long à dessiner, suit quelques fois par seconde.
+const RESTE = 150;
+let resteVu = 0;
+let bientot = 0;
 export function dessinerApercu() {
   if (document.body.matches(".vide") || $("#page-session").hidden) return;
+  clearTimeout(bientot);
+  const attendre = resteVu + RESTE - performance.now();
+  if (tire && attendre > 0) {
+    if (tire.vague) vagues(true);
+    else semaine();
+    // Le doigt s'arrête : le reste le rattrape.
+    bientot = setTimeout(() => tire && dessinerApercu(), attendre);
+    return;
+  }
   entete();
   vagues(true);
   semaine();
   alerte();
+  resteVu = performance.now();
 }
 
 async function ouvrir() {
