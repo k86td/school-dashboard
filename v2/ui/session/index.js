@@ -1,9 +1,9 @@
 // « Session » et son aperçu « Aujourd'hui » : ils s'ouvrent, se redessinent et
 // suivent le même plan.
-import { agir, garde, oublierApercu, recevoir, ui, vue } from "./etat.js";
+import { agir, garde, oublierApercu, oublierFantome, recevoir, ui, vue } from "./etat.js";
 import { $, couleur, esc, fmt, surAujourdhui } from "./outils.js";
 import { drapeaux, petite, tire, vagues } from "./vague.js";
-import { semaine } from "./semaine.js";
+import { glisserLesBlocs, semaine } from "./semaine.js";
 import { journee } from "./journee.js";
 import { plan } from "./plan.js";
 import { alerte } from "./alerte.js";
@@ -69,9 +69,11 @@ export function toutDessiner() {
   }
 }
 
-// Après un geste, « Aujourd'hui » glisse vers son nouvel état. Une relecture
-// en arrière-plan passe par `toutDessiner`, sans mouvement.
-export const dessinerLeGeste = () => bouger($("#page-aujourdhui"), toutDessiner);
+// Après un geste, « Aujourd'hui » et les blocs de la semaine glissent vers leur
+// nouvel état. Une relecture en arrière-plan passe par `toutDessiner`, sans
+// mouvement.
+export const dessinerLeGeste = () =>
+  surAujourdhui() ? bouger($("#page-aujourdhui"), toutDessiner) : glisserLesBlocs(toutDessiner);
 
 // Pendant un geste : la vague et la semaine seulement, pour ne pas toucher
 // au curseur qu'on tient. Ce qu'on tire suit le doigt à chaque pas ; le reste,
@@ -140,6 +142,8 @@ document.addEventListener("ouvrir-session", () => {
 });
 document.addEventListener("plan-change", (e) => {
   recevoir(e.detail);
+  // Sinon la fin du geste annulé redessinerait par-dessus.
+  oublierFantome();
   dessinerLeGeste();
 });
 
