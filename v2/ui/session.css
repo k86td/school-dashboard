@@ -611,7 +611,15 @@ body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
   inset: 0 0 auto;
   padding: 6px 12px;
   background: var(--sky);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 30%);
+}
+/* Son ombre en dégradé : une ombre floue se recalcule à chaque pas du défilement. */
+#mini::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 14px;
+  background: linear-gradient(rgb(0 0 0 / 20%), rgb(0 0 0 / 9%) 35%, rgb(0 0 0 / 2%) 75%, transparent);
+  pointer-events: none;
 }
 #mini > svg {
   display: block;
@@ -636,7 +644,9 @@ body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
 #fiche #mini {
   position: static;
   flex: none;
-  box-shadow: none;
+}
+#fiche #mini::after {
+  content: none;
 }
 #fiche #mini + #db {
   padding-top: 16px;
@@ -729,16 +739,49 @@ html {
   touch-action: pan-y;
   cursor: grab;
 }
+/* Les tirets sont un trait SVG : une bordure en tirets aux coins ronds est
+   lente à dessiner, et la semaine se redessine pendant un geste. */
+.vg .bl:is(.auto, .rate) {
+  --trait: 1px;
+  position: relative;
+  padding: var(--trait) calc(2px + var(--trait));
+  border: 0;
+}
+@media (min-resolution: 2dppx) {
+  .vg .bl:is(.auto, .rate) {
+    --trait: 1.5px;
+  }
+}
+.tirets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tirets rect {
+  x: calc(var(--trait) / 2);
+  y: calc(var(--trait) / 2);
+  width: calc(100% - var(--trait));
+  width: calc(round(100%, 1px) - var(--trait));
+  height: calc(100% - var(--trait));
+  height: calc(round(100%, 1px) - var(--trait));
+  rx: 5.5px;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: var(--trait);
+  stroke-dasharray: 3 3;
+}
+.rate .tirets rect {
+  stroke: var(--ink2);
+}
 .vg .bl.fait {
   border-color: transparent;
   background: color-mix(in srgb, var(--c) 55%, var(--bg));
 }
 .vg .bl.auto {
-  border: 1.5px dashed var(--c);
   background: color-mix(in srgb, var(--c) 18%, var(--bg));
 }
 .vg .bl.rate {
-  border: 1.5px dashed var(--ink2);
   background: none;
   color: var(--ink2);
   cursor: pointer;
