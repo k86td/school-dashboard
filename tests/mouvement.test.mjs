@@ -45,7 +45,7 @@ class El {
     return this.cache ? [] : [1];
   }
   getBoundingClientRect() {
-    return { top: this.top, left: 0, width: 100, height: 40 };
+    return { top: this.top, left: this.left ?? 0, width: 100, height: this.height ?? 40 };
   }
   animate([de, vers], options) {
     const a = { nom: this.nom, de, vers, ...options };
@@ -58,7 +58,7 @@ const m = (cle, top, plus = {}) => new El(cle, top, { m: cle, ...plus });
 test("un élément glisse de son ancienne place à la nouvelle", () => {
   const zone = new El("zone", 0, {}, [m("a", 100), m("b", 200)]);
   bouger(zone, () => zone.refaire(m("a", 100), m("b", 150)));
-  assert.deepEqual(joues.map((j) => [j.nom, j.de.transform, j.duration]), [["b", "translateY(50px)", 300]]);
+  assert.deepEqual(joues.map((j) => [j.nom, j.de.transform, j.duration]), [["b", "translate(0px, 50px)", 300]]);
 });
 
 test("ce qui arrive apparaît, ce qui part s'efface puis disparaît, sans agir", () => {
@@ -96,4 +96,32 @@ test("animations réduites ou page cachée : on dessine, sans rien animer", () =
   bouger(zone, dessiner);
   assert.equal(dessins, 2);
   assert.equal(joues.length, 0);
+});
+
+const bloc = (cle, famille, left, top = 100, height = 40) => Object.assign(m(cle, top, { famille }), { left, height });
+const pas = () => joues.map((j) => [j.nom, j.de.transform]);
+
+test("un élément qui a changé de clé vient du plus proche de sa famille", () => {
+  const zone = new El("zone", 0, {}, [bloc("lun", "tp", 0), bloc("jeu", "tp", 300), bloc("autre", "quiz", 390)]);
+  bouger(zone, () => zone.refaire(bloc("ven", "tp", 400), bloc("autre", "quiz", 390)));
+  assert.deepEqual(pas(), [["ven", "translate(-100px, 0px)"], ["copie de lun", "none"]]);
+});
+
+test("un élément qui garde sa clé ne la perd pas pour sa famille", () => {
+  const zone = new El("zone", 0, {}, [bloc("jeu", "tp", 300)]);
+  bouger(zone, () => zone.refaire(bloc("ven", "tp", 400), bloc("jeu", "tp", 300)));
+  assert.deepEqual(pas(), [["ven", undefined]], "ven apparaît, jeu reste");
+});
+
+test("posé sur le bas, un élément qui grandit ne bouge pas, et rien ne s'écarte en partant", () => {
+  const zone = new El("zone", 0, {}, [bloc("a", "x", 0, 100, 40), bloc("b", "y", 0, 58, 40)]);
+  bouger(zone, () => zone.refaire(bloc("a", "x", 0, 80, 60)), { bas: true, cote: 0 });
+  assert.deepEqual(joues.map((j) => [j.nom, j.vers.transform]), [["copie de b", "translateX(0px)"]]);
+});
+
+test("la copie de ce qui part n'a plus aucune donnée, ses parents non plus", () => {
+  const jour = new El("jour", 0, { d: "3" }, [bloc("a", "x", 0)]);
+  const zone = new El("zone", 0, {}, [jour]);
+  bouger(zone, () => zone.refaire());
+  assert.deepEqual(zone.tous().map((e) => [e.nom, Object.keys(e.dataset).length]), [["copie de jour", 0], ["copie de a", 0]]);
 });

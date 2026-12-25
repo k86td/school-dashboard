@@ -88,7 +88,7 @@ export async function agir(action, message) {
   } catch (erreur) {
     vue = garde;
     fantome = null;
-    toutDessiner();
+    dessinerLeGeste();
     avertir(String(erreur));
     return false;
   }
@@ -102,6 +102,11 @@ let finDuFantome;
 export function poserFantome() {
   clearTimeout(finDuFantome);
   if (garde) fantome = garde;
+}
+
+export function oublierFantome() {
+  clearTimeout(finDuFantome);
+  fantome = null;
 }
 
 export function leverFantome() {

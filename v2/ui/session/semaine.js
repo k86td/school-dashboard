@@ -28,6 +28,12 @@ import {
 } from "./outils.js";
 import { bougerLaSemaine, dessiner, poignee, poserTire, tire } from "./vague.js";
 import { journee } from "./journee.js";
+import { bouger } from "../mouvement.js";
+
+// Le mouvement des blocs, posés sur le bas de leur jour. Quand on passe à une
+// autre semaine, rien ne vient de celle d'avant.
+export const glisserLesBlocs = (dessiner) =>
+  +$(".cj")?.dataset.d === lundi(semaineChoisie()) ? bouger($("#s7"), dessiner, { bas: true, cote: 0 }) : dessiner();
 
 // Hauteur d'une révision courte, pour qu'elle se lise.
 const REVISION = 18;
@@ -106,7 +112,10 @@ function colonne(j, pile) {
   ].filter(([, , h]) => h > 0);
   const dedans = blocs.map(([b, classe, h, revision]) => {
     const i = travail(b.id);
-    const attributs = `type="button" data-k="${esc(b.k)}" data-c="${classe}"`;
+    // Le `k` d'un bloc proposé change quand on le règle ou le déplace.
+    const cle = /^(moi|auto)/.test(classe) && !b.ferme ? `${j.d}|${b.id}` : b.k;
+    const famille = `${revision ? "r" : "t"}|${b.id}`;
+    const attributs = `type="button" data-k="${esc(b.k)}" data-c="${classe}" data-m="${esc(cle)}" data-famille="${esc(famille)}"`;
     const c = `--c:${couleur(i.c)}`;
     const haut = Math.max(8, h * parHeure - 2);
     if (revision) {
@@ -213,6 +222,8 @@ function porter(v) {
       image = el.cloneNode(true);
       image.classList.add("vol");
       image.style.width = `${largeur}px`;
+      // Repris avant la réponse du geste d'avant, le bloc est encore décalé.
+      image.style.transform = image.style.zIndex = "";
       $("#s7").setPointerCapture(v.pointerId);
       $("#page-session").append(image);
     }
@@ -229,13 +240,28 @@ function porter(v) {
   const lacher = (annule) => {
     fin.abort();
     if (!image) return;
+    const r = image.getBoundingClientRect();
     image.remove();
     const encore = bloc();
-    encore?.style.removeProperty("opacity");
     for (const z of $$(".vise")) z.classList.remove("vise");
     vientDeGlisser = true;
     setTimeout(() => (vientDeGlisser = false), 60);
-    if (!annule && encore && vise != null && vise !== d) deplacer(classe, k, d, vise);
+    if (!encore) return;
+    // Le vrai bloc prend la place de l'image, et glisse à partir de là.
+    const { style } = encore;
+    for (const s of ["opacity", "transform"]) style.removeProperty(s);
+    const q = encore.getBoundingClientRect();
+    style.transform = `translate(${r.left - q.left}px, ${r.bottom - q.bottom}px)`;
+    style.zIndex = 1;
+    const suite = !annule && vise != null && vise !== d && deplacer(classe, k, d, vise);
+    // Pas de promesse : rien n'est parti, le bloc retourne à sa place.
+    if (!(suite instanceof Promise)) {
+      return glisserLesBlocs(() => ["transform", "z-index"].forEach((s) => style.removeProperty(s)));
+    }
+    // Le jour a peut-être déjà ce travail : on suit le bloc lâché, pas l'autre.
+    const cle = (encore.dataset.m ?? "").replace(RegExp(`^${d}\\|`), `${vise}|`);
+    for (const b of $$(".bl")) if (b.dataset.m === cle) delete b.dataset.m;
+    encore.dataset.m = cle;
   };
   const fin = new AbortController();
   const suivre = (type, f) =>
