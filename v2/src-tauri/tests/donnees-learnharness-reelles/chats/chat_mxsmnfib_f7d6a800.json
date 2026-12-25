@@ -1,0 +1,202 @@
+{
+	"id": "chat_mxsmnfib_f7d6a800",
+	"title": "Incertitudes et propagation",
+	"createdAt": "2026-09-15T07:26:00.000Z",
+	"updatedAt": "2026-09-15T07:32:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfib38",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Incertitudes et propagation"
+				}
+			],
+			"timestamp": 1789457220000
+		},
+		{
+			"id": "msg_mxsmnfib3a",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfib39",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  types[Types d'erreurs] --> moyenne[Moyenne et écart-type] --> propagation[Propagation des incertitudes] --> chiffres[Chiffres significatifs]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789457280000
+		},
+		{
+			"id": "msg_mxsmnfib3b",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfib39",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "types",
+							"title": "Types d'erreurs"
+						},
+						{
+							"id": "moyenne",
+							"title": "Moyenne et écart-type"
+						},
+						{
+							"id": "propagation",
+							"title": "Propagation des incertitudes"
+						},
+						{
+							"id": "chiffres",
+							"title": "Chiffres significatifs"
+						}
+					],
+					"edges": [
+						{
+							"from": "types",
+							"to": "moyenne"
+						},
+						{
+							"from": "moyenne",
+							"to": "propagation"
+						},
+						{
+							"from": "propagation",
+							"to": "chiffres"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789457340000
+		},
+		{
+			"id": "msg_mxsmnfib3d",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfib3c",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "types",
+						"question": "Question sur types",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789457400000
+		},
+		{
+			"id": "msg_mxsmnfib3e",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfib3c",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789457460000
+		},
+		{
+			"id": "msg_mxsmnfib3f",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789457520000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "types",
+				"title": "Types d'erreurs"
+			},
+			{
+				"id": "moyenne",
+				"title": "Moyenne et écart-type"
+			},
+			{
+				"id": "propagation",
+				"title": "Propagation des incertitudes"
+			},
+			{
+				"id": "chiffres",
+				"title": "Chiffres significatifs"
+			}
+		],
+		"edges": [
+			{
+				"from": "types",
+				"to": "moyenne"
+			},
+			{
+				"from": "moyenne",
+				"to": "propagation"
+			},
+			{
+				"from": "propagation",
+				"to": "chiffres"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

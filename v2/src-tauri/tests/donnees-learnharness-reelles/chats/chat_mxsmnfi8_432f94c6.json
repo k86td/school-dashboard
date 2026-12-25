@@ -1,0 +1,512 @@
+{
+	"id": "chat_mxsmnfi8_432f94c6",
+	"title": "Séries : Taylor, puis Fourier (ch. 4 et 5)",
+	"createdAt": "2026-09-10T14:15:00.000Z",
+	"updatedAt": "2026-09-10T14:32:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfi8k",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Séries : Taylor, puis Fourier (ch. 4 et 5)"
+				}
+			],
+			"timestamp": 1789049760000
+		},
+		{
+			"id": "msg_mxsmnfi8m",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi8l",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  taylor[Polynôme de Taylor] --> reste[Reste]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789049820000
+		},
+		{
+			"id": "msg_mxsmnfi8n",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi8l",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "taylor",
+							"title": "Polynôme de Taylor"
+						},
+						{
+							"id": "reste",
+							"title": "Reste"
+						}
+					],
+					"edges": [
+						{
+							"from": "taylor",
+							"to": "reste"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789049880000
+		},
+		{
+			"id": "msg_mxsmnfi8p",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi8o",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  taylor[Polynôme de Taylor] --> reste[Reste de Lagrange] --> series[Séries entières]\n  series --> rayon[Rayon de convergence]\n  periodiques[Fonctions périodiques] --> coeffs[Coefficients de Fourier] --> convergence[Convergence de Dirichlet] --> parseval[Parseval]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789049940000
+		},
+		{
+			"id": "msg_mxsmnfi8q",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi8o",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "taylor",
+							"title": "Polynôme de Taylor"
+						},
+						{
+							"id": "reste",
+							"title": "Reste de Lagrange"
+						},
+						{
+							"id": "series",
+							"title": "Séries entières"
+						},
+						{
+							"id": "rayon",
+							"title": "Rayon de convergence"
+						},
+						{
+							"id": "periodiques",
+							"title": "Fonctions périodiques"
+						},
+						{
+							"id": "coeffs",
+							"title": "Coefficients de Fourier"
+						},
+						{
+							"id": "convergence",
+							"title": "Convergence de Dirichlet"
+						},
+						{
+							"id": "parseval",
+							"title": "Parseval"
+						}
+					],
+					"edges": [
+						{
+							"from": "taylor",
+							"to": "reste"
+						},
+						{
+							"from": "reste",
+							"to": "series"
+						},
+						{
+							"from": "series",
+							"to": "rayon"
+						},
+						{
+							"from": "periodiques",
+							"to": "coeffs"
+						},
+						{
+							"from": "coeffs",
+							"to": "convergence"
+						},
+						{
+							"from": "convergence",
+							"to": "parseval"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789050000000
+		},
+		{
+			"id": "msg_mxsmnfi8s",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi8r",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "taylor",
+						"question": "Question sur taylor",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789050060000
+		},
+		{
+			"id": "msg_mxsmnfi8t",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi8r",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789050120000
+		},
+		{
+			"id": "msg_mxsmnfi8u",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789050180000
+		},
+		{
+			"id": "msg_mxsmnfi8w",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi8v",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "reste",
+						"question": "Question sur reste",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789050240000
+		},
+		{
+			"id": "msg_mxsmnfi8x",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi8v",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789050300000
+		},
+		{
+			"id": "msg_mxsmnfi8y",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789050360000
+		},
+		{
+			"id": "msg_mxsmnfi810",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi8z",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "reste",
+						"question": "Question sur reste",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789050420000
+		},
+		{
+			"id": "msg_mxsmnfi811",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi8z",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789050480000
+		},
+		{
+			"id": "msg_mxsmnfi812",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789050540000
+		},
+		{
+			"id": "msg_mxsmnfi814",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi813",
+					"name": "explain",
+					"arguments": {
+						"type": "check",
+						"nodeId": "series",
+						"question": "Explique series",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789050600000
+		},
+		{
+			"id": "msg_mxsmnfi815",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi813",
+			"toolName": "explain",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789050660000
+		},
+		{
+			"id": "msg_mxsmnfi816",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789050720000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "taylor",
+				"title": "Polynôme de Taylor"
+			},
+			{
+				"id": "reste",
+				"title": "Reste de Lagrange"
+			},
+			{
+				"id": "series",
+				"title": "Séries entières"
+			},
+			{
+				"id": "rayon",
+				"title": "Rayon de convergence"
+			},
+			{
+				"id": "periodiques",
+				"title": "Fonctions périodiques"
+			},
+			{
+				"id": "coeffs",
+				"title": "Coefficients de Fourier"
+			},
+			{
+				"id": "convergence",
+				"title": "Convergence de Dirichlet"
+			},
+			{
+				"id": "parseval",
+				"title": "Parseval"
+			}
+		],
+		"edges": [
+			{
+				"from": "taylor",
+				"to": "reste"
+			},
+			{
+				"from": "reste",
+				"to": "series"
+			},
+			{
+				"from": "series",
+				"to": "rayon"
+			},
+			{
+				"from": "periodiques",
+				"to": "coeffs"
+			},
+			{
+				"from": "coeffs",
+				"to": "convergence"
+			},
+			{
+				"from": "convergence",
+				"to": "parseval"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

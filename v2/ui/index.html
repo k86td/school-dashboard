@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard d'étude</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="session.css" />
+    <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
+    <script src="theme.js"></script>
+  </head>
+  <body data-page="aujourdhui" class="vide">
+    <header class="barre-haut">
+      <h1 id="titre-page">Aujourd'hui</h1>
+    </header>
+
+    <!-- Tant que le plan est vide, « Aujourd'hui » et « Session » montrent ceci. -->
+    <main id="page-vide" class="vg">
+      <div id="se-vide"></div>
+      <div id="autour"></div>
+    </main>
+
+    <!-- L'aperçu : quoi étudier maintenant et ce qui s'en vient (voir session/). -->
+    <main id="page-aujourdhui" class="vg"></main>
+
+    <main id="page-session" class="vg" hidden>
+      <section class="mer">
+        <div class="wrap rang">
+          <div id="leg" class="leg"></div>
+          <span class="sp"></span>
+          <span class="s" id="max-nom">Maximum par semaine</span>
+          <span class="step" role="group" aria-labelledby="max-nom">
+            <button type="button" class="ico" id="capm" aria-label="Moins d'heures par semaine">−</button>
+            <b id="cap"></b>
+            <button type="button" class="ico" id="capp" aria-label="Plus d'heures par semaine">+</button>
+          </span>
+        </div>
+        <div class="wrap">
+          <div id="mer">
+            <svg id="mer-svg" role="img" aria-label="Heures d'étude par semaine et par cours"></svg>
+            <div id="flags"></div>
+            <button type="button" id="poi" class="poi" role="slider" aria-label="Heures de la semaine choisie" aria-valuemin="0">
+              <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
+            </button>
+            <div id="bul" hidden></div>
+          </div>
+        </div>
+      </section>
+      <section class="sem">
+        <div class="wrap">
+          <div id="sem"></div>
+          <div id="sj">
+            <div id="s7"></div>
+            <button type="button" id="pj" class="poi pt" role="slider" aria-label="Heures de la journée choisie" aria-valuemin="0">
+              <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
+            </button>
+          </div>
+          <div class="leg bas">
+            <span><i class="ech fait"></i>Fait</span>
+            <span><i class="ech moi"></i>Réglé par toi</span>
+            <span><i class="ech auto"></i>Proposé</span>
+            <span><i class="ech rate"></i>Prévu, pas noté</span>
+            <span><i class="ech rv"></i>Révision courte</span>
+          </div>
+        </div>
+      </section>
+      <div class="wrap">
+        <div id="al"></div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tj">Journée</button>
+          <button type="button" role="tab" id="tp">Plan de la session</button>
+        </div>
+        <div class="cols">
+          <div class="col" id="gauche">
+            <section class="col" id="jour"></section>
+          </div>
+          <section class="col" id="plan"></section>
+        </div>
+      </div>
+    </main>
+
+    <main id="page-organiser" hidden>
+      <form id="depot" class="carte zone-depot">
+        <svg class="icone grande" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 14h-3v3h-2v-3H8v-2h3v-3h2v3h3v2zm-3-7V3.5L18.5 9H13z" /></svg>
+        <p class="titre-moyen">Dépose un plan de cours ou un PDF de projet</p>
+        <p class="support">L'app le lit en arrière-plan et te propose les échéances, les chapitres et ce qui te manque.</p>
+        <div class="rangee">
+          <label class="champ">
+            <span class="etiquette-champ">Cours</span>
+            <select id="depot-cours"><option value="">Trouver tout seul</option></select>
+          </label>
+          <label class="bouton tonal">
+            Choisir des fichiers
+            <input id="depot-fichiers" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.md" />
+          </label>
+        </div>
+        <p class="support petit">Lu par Claude Code sur ton ordi, avec ton forfait Claude.</p>
+        <p id="depot-info" class="support erreur" hidden></p>
+      </form>
+      <p id="sans-google" class="banniere" hidden>Google n'est pas connecté : ce que tu confirmes est gardé dans l'app et compte quand même dans Aujourd'hui.</p>
+      <ul id="documents"></ul>
+    </main>
+
+    <main id="page-reglages" hidden>
+      <form id="form-reglages" class="carte">
+        <h2 class="titre-section">Étude</h2>
+        <label class="champ">
+          <span class="etiquette-champ">Heures d'école par semaine</span>
+          <input id="heures" type="number" min="0.5" max="168" step="0.5" inputmode="decimal" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Dossier LearnHarness</span>
+          <input id="dossier" type="text" spellcheck="false" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Commande Claude Code (page Organiser)</span>
+          <input id="claude" type="text" spellcheck="false" placeholder="claude" />
+        </label>
+        <h2 class="titre-section">Google</h2>
+        <label class="champ">
+          <span class="etiquette-champ">ID client Google</span>
+          <input id="google-id" type="text" spellcheck="false" placeholder="….apps.googleusercontent.com" />
+        </label>
+        <label class="champ">
+          <span class="etiquette-champ">Secret client Google</span>
+          <input id="google-secret" type="text" spellcheck="false" />
+        </label>
+        <div class="rangee fin">
+          <span id="reglages-info" class="support"></span>
+          <button type="submit" class="bouton plein">Enregistrer</button>
+        </div>
+      </form>
+
+      <section id="google" class="carte">
+        <p id="google-etat" class="support"></p>
+        <button id="google-bouton" type="button" class="bouton tonal" hidden></button>
+      </section>
+
+      <section class="carte">
+        <h2 class="titre-section">Apparence</h2>
+        <div id="theme" class="segments" role="radiogroup" aria-label="Thème">
+          <label><input type="radio" name="theme" value="auto" /><span>Auto</span></label>
+          <label><input type="radio" name="theme" value="clair" /><span>Clair</span></label>
+          <label><input type="radio" name="theme" value="sombre" /><span>Sombre</span></label>
+        </div>
+      </section>
+
+      <section id="sigles" class="carte" hidden>
+        <h2 class="titre-section">Sigles des dossiers LearnHarness</h2>
+        <ul id="sigles-liste" class="liste"></ul>
+      </section>
+    </main>
+
+    <nav id="onglets" class="barre-nav">
+      <button type="button" data-page="aujourdhui" data-titre="Aujourd'hui" aria-current="page">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z" /></svg></span>
+        <span class="etiquette">Aujourd'hui</span>
+      </button>
+      <button type="button" data-page="session" data-titre="Session">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 16.99c-1.35 0-2.2.42-2.95.8-.65.33-1.18.6-2.05.6-.9 0-1.4-.25-2.05-.6-.75-.38-1.57-.8-2.95-.8s-2.2.42-2.95.8c-.65.33-1.17.6-2.05.6v1.95c1.35 0 2.2-.42 2.95-.8.65-.33 1.17-.6 2.05-.6s1.4.25 2.05.6c.75.38 1.57.8 2.95.8s2.2-.42 2.95-.8c.65-.33 1.18-.6 2.05-.6.9 0 1.4.25 2.05.6.75.38 1.58.8 2.95.8v-1.95c-.9 0-1.4-.25-2.05-.6-.75-.38-1.6-.8-2.95-.8zm0-4.45c-1.35 0-2.2.43-2.95.8-.65.32-1.18.6-2.05.6-.9 0-1.4-.25-2.05-.6-.75-.38-1.57-.8-2.95-.8s-2.2.43-2.95.8c-.65.32-1.17.6-2.05.6v1.95c1.35 0 2.2-.43 2.95-.8.65-.35 1.15-.6 2.05-.6s1.4.25 2.05.6c.75.38 1.57.8 2.95.8s2.2-.43 2.95-.8c.65-.35 1.15-.6 2.05-.6s1.4.25 2.05.6c.75.38 1.58.8 2.95.8v-1.95c-.9 0-1.4-.25-2.05-.6-.75-.38-1.6-.8-2.95-.8zm2.95-8.08c-.75-.38-1.58-.8-2.95-.8s-2.2.42-2.95.8c-.65.32-1.18.6-2.05.6-.9 0-1.4-.25-2.05-.6-.75-.37-1.57-.8-2.95-.8s-2.2.42-2.95.8c-.65.33-1.17.6-2.05.6v1.93c1.35 0 2.2-.43 2.95-.8.65-.33 1.17-.6 2.05-.6s1.4.25 2.05.6c.75.38 1.57.8 2.95.8s2.2-.43 2.95-.8c.65-.32 1.18-.6 2.05-.6.9 0 1.4.25 2.05.6.75.38 1.58.8 2.95.8V5.04c-.9 0-1.4-.25-2.05-.58zM17 8.09c-1.35 0-2.2.43-2.95.8-.65.35-1.15.6-2.05.6s-1.4-.25-2.05-.6c-.75-.38-1.57-.8-2.95-.8s-2.2.43-2.95.8c-.65.35-1.15.6-2.05.6v1.95c1.35 0 2.2-.43 2.95-.8.65-.32 1.18-.6 2.05-.6s1.4.25 2.05.6c.75.38 1.57.8 2.95.8s2.2-.43 2.95-.8c.65-.32 1.18-.6 2.05-.6.9 0 1.4.25 2.05.6.75.38 1.58.8 2.95.8V9.49c-.9 0-1.4-.25-2.05-.6-.75-.38-1.6-.8-2.95-.8z" /></svg></span>
+        <span class="etiquette">Session</span>
+      </button>
+      <button type="button" data-page="organiser" data-titre="Organiser">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 14h-3v3h-2v-3H8v-2h3v-3h2v3h3v2zm-3-7V3.5L18.5 9H13z" /></svg></span>
+        <span class="etiquette">Organiser</span>
+      </button>
+      <button type="button" data-page="reglages" data-titre="Réglages">
+        <span class="indicateur"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" /></svg></span>
+        <span class="etiquette">Réglages</span>
+      </button>
+    </nav>
+    <!-- La vague en petit : épinglée en haut quand on défile, et dans les fiches. -->
+    <div id="mini" class="vg" hidden>
+      <svg preserveAspectRatio="none" aria-hidden="true"></svg>
+      <button type="button" id="pm" class="poi pt" role="slider" aria-label="Heures de la semaine choisie" aria-valuemin="0">
+        <b></b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5" /></svg></i>
+      </button>
+      <p></p>
+    </div>
+    <dialog id="fiche" class="vg" aria-labelledby="dt" tabindex="-1">
+      <div id="dh">
+        <h2 id="dt"></h2>
+        <button type="button" class="ico" id="dx" aria-label="Fermer">×</button>
+      </div>
+      <div id="db"></div>
+    </dialog>
+    <div id="snk" role="status" hidden>
+      <p></p>
+      <button type="button">Annuler</button>
+    </div>
+    <script src="main.js"></script>
+    <script src="organiser.js"></script>
+    <script type="module" src="session/index.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1283 @@
+/* « Session » : la vague, la semaine, la journée, le plan et leurs fiches ;
+   et « Aujourd'hui », son aperçu. Les couleurs viennent des rôles M3 de style.css ; seules celles des
+   cours et du ciel de la vague sont propres à cette page. */
+:root {
+  --sky: #dff1ec;
+  --c0: #1f8f7a;
+  --c1: #d0761a;
+  --c2: #6d62c4;
+  --c3: #c2457a;
+  --c4: #7d8a1c;
+  --c5: #2b7fc9;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="clair"]) {
+    --sky: #14241f;
+    --c0: #2fa58d;
+    --c1: #d1812f;
+    --c2: #8b80de;
+    --c3: #d4618f;
+    --c4: #94a02e;
+    --c5: #4a97dc;
+  }
+}
+:root[data-theme="sombre"] {
+  --sky: #14241f;
+  --c0: #2fa58d;
+  --c1: #d1812f;
+  --c2: #8b80de;
+  --c3: #d4618f;
+  --c4: #94a02e;
+  --c5: #4a97dc;
+}
+.vg {
+  --bg: var(--md-surface);
+  --ink: var(--md-on-surface);
+  --ink2: var(--md-on-surface-variant);
+  --card: var(--md-surface-container);
+  --line: var(--md-outline-variant);
+  --pri: var(--md-primary);
+  --onpri: var(--md-on-primary);
+  --pc: var(--md-primary-container);
+  --onpc: var(--md-on-primary-container);
+  --sec: var(--md-secondary-container);
+  font: 16px/1.45 var(--police);
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.vg * {
+  min-width: 0;
+}
+
+/* La page prend toute la largeur ; la barre du haut défile avec elle, pour
+   laisser la place à la vague épinglée. */
+#page-session {
+  max-width: none;
+  padding: 0 0 96px;
+}
+body[data-page="session"] {
+  overflow-x: clip;
+}
+body[data-page="session"]:not(.vide) .barre-haut {
+  position: static;
+  height: 56px;
+  width: min(100%, 1200px);
+  margin: 0 auto;
+  padding-inline: max(16px, 4vw);
+}
+#se-vide {
+  display: grid;
+  gap: 24px;
+  max-width: 40rem;
+  margin: 16px auto;
+}
+/* Sans plan, une seule page d'accueil pour « Aujourd'hui » et « Session ». */
+.vide :is(#page-aujourdhui, #page-session),
+body:not(.vide) #page-vide,
+body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
+  display: none;
+}
+
+/* ---- « Aujourd'hui » : l'aperçu ---- */
+#page-aujourdhui {
+  max-width: 36rem;
+}
+.auj-tete {
+  padding-block: 8px 20px;
+}
+.vg .auj-tete h2 {
+  font-size: 28px;
+}
+.auj-tete p {
+  margin-top: 4px;
+  font-size: 16px;
+}
+.auj-h {
+  display: flex;
+  align-items: center;
+}
+.auj-h p {
+  margin: 0 8px 0 0;
+}
+.vg .auj-h .ico {
+  width: 40px;
+  min-height: 40px;
+  color: var(--pri);
+}
+.vg .auj-tete .lien {
+  margin-top: 4px;
+}
+.vg .auj-un {
+  padding: 20px;
+  border-radius: 24px;
+}
+.vg .auj-un .nom > :last-child {
+  flex: none;
+  white-space: nowrap;
+}
+.vg .auj-un .nom {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.auj-un .act {
+  margin-top: 8px;
+}
+.lignes {
+  margin-top: 8px;
+}
+.lignes > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding-inline: 20px 8px;
+}
+.lignes > div + div {
+  border-top: 1px solid var(--line);
+}
+/* Ce qui vient de changer s'éclaire un instant (voir mouvement.js). */
+.auj-un,
+.lignes > [data-eclat] {
+  position: relative;
+  isolation: isolate;
+}
+.auj-un::after,
+.lignes > [data-eclat]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--md-primary-container);
+  opacity: 0;
+}
+/* En glissant, la carte passe par-dessus les lignes. */
+.auj-un {
+  z-index: 1;
+}
+.lignes p {
+  flex: 1;
+  padding-block: 8px;
+}
+.lignes .s {
+  white-space: nowrap;
+}
+.lignes p .s {
+  display: block;
+  white-space: normal;
+}
+.lignes .dot {
+  align-self: flex-start;
+  margin-top: 13px;
+}
+.rond svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--pri);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.auj-suite {
+  margin-top: 32px;
+}
+.vg .auj-suite h3 {
+  padding-inline: 20px;
+}
+.auj-suite .lignes > div {
+  min-height: 44px;
+  padding-inline-end: 20px;
+}
+.auj-suite .lignes .dot {
+  align-self: center;
+  margin: 0;
+}
+.auj-suite > .txt {
+  margin: 8px 0 0 10px;
+}
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-inline: max(16px, 4vw);
+}
+
+/* ---- Bases : textes, rangées, boutons, champs ---- */
+.vg h2 {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.vg h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pri);
+}
+.s {
+  font-size: 14px;
+  color: var(--ink2);
+}
+.vg ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.fort {
+  font-weight: 500;
+}
+.late {
+  color: var(--md-error);
+  font-weight: 500;
+}
+.rang {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rang.serre {
+  flex-wrap: nowrap;
+}
+.ajout {
+  margin-top: 8px;
+}
+.large {
+  flex: 1;
+}
+.pilef {
+  display: grid;
+  gap: 6px;
+}
+.pilef.espace {
+  gap: 14px;
+}
+.sp {
+  flex: 1;
+}
+.vg button {
+  font: 500 15px/1.4 var(--police);
+  letter-spacing: 0;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  border-radius: 22px;
+  min-height: 44px;
+  padding: 0 16px;
+}
+.vg button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.vg .fill {
+  background: var(--pri);
+  color: var(--onpri);
+}
+.vg .ton {
+  background: var(--sec);
+  color: var(--md-on-secondary-container);
+}
+.vg .txt {
+  color: var(--pri);
+  padding: 0 10px;
+}
+.vg .rouge {
+  color: var(--md-error);
+}
+.vg .ico {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+}
+.vg .lien {
+  display: block;
+  padding: 0;
+  min-height: 32px;
+  font-size: 14px;
+  text-align: start;
+  text-decoration: underline;
+}
+.vg .fill:hover,
+.vg .ton:hover {
+  filter: brightness(0.95);
+}
+.vg .txt:not(.lien, .dur):hover,
+.vg .ico:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.act .fill,
+.act .ton {
+  flex: 1 1 auto;
+}
+.act.centre {
+  justify-content: center;
+  margin-top: 12px;
+}
+.act.centre > * {
+  flex: none;
+}
+.step {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border-radius: 22px;
+}
+.step.gris {
+  background: var(--card);
+}
+.step b {
+  min-width: 66px;
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.vg .seg button {
+  border-radius: 0;
+  padding: 0 13px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.vg .seg button + button {
+  border-left: 1px solid var(--line);
+}
+.vg .seg [aria-pressed="true"] {
+  background: var(--pc);
+  color: var(--onpc);
+  font-weight: 600;
+}
+.vg .chip {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 0 14px;
+  min-height: 40px;
+}
+.vg .chip[aria-pressed="true"] {
+  background: var(--pc);
+  color: var(--onpc);
+  border-color: transparent;
+}
+.vg input[type="range"] {
+  flex: 1;
+  height: 36px;
+  margin: 0;
+  accent-color: var(--pri);
+}
+.vg input:not([type="range"], [type="checkbox"]),
+.vg select,
+.vg textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--police);
+  letter-spacing: 0;
+}
+.vg select {
+  text-overflow: ellipsis;
+  padding-right: 32px !important;
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+}
+.vg textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.vg textarea.petite {
+  min-height: 72px;
+}
+.f {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.f > .seg {
+  justify-self: start;
+}
+.g2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.g3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ck {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+}
+.ck input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--pri);
+}
+.ck > span {
+  flex: 1;
+}
+.hh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vg .hh input {
+  width: 84px;
+}
+.vg input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+
+/* ---- La grande vague ---- */
+.mer {
+  background: var(--sky);
+  padding-block: 10px 0;
+}
+.leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.leg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.leg.bas {
+  margin-top: 6px;
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.dot.remise {
+  background: var(--bg);
+  border: 2px solid var(--ink);
+}
+.hat {
+  width: 16px;
+  height: 12px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px);
+}
+#mer {
+  position: relative;
+  height: 290px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#mer-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+#mer-svg text {
+  font-size: 13px;
+  fill: var(--ink2);
+}
+.vg .flag {
+  position: absolute;
+  min-height: 0;
+  height: 26px;
+  padding: 0 5px;
+  border: 2px solid;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.flag::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.fd {
+  font-weight: 400;
+  color: var(--ink2);
+}
+.vg .pt0 {
+  position: absolute;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 10px;
+}
+
+/* La poignée qu'on tire. */
+.vg .poi {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  padding: 0;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.poi i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--pri);
+  color: var(--onpri);
+  box-shadow: 0 0 0 3px var(--bg), 0 2px 8px rgb(0 0 0 / 40%);
+}
+.poi svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.poi b {
+  position: absolute;
+  bottom: 46px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.vg .poi.pt {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+}
+.poi.pt i {
+  width: 26px;
+  height: 26px;
+}
+.poi.pt b {
+  display: none;
+  bottom: 36px;
+}
+.poi.pt.go b {
+  display: block;
+}
+
+/* La bulle d'une échéance. */
+#bul {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: min(290px, 100%);
+  background: var(--bg);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgb(0 0 0 / 30%);
+  overflow: hidden;
+}
+#bul button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: 10px 14px;
+  border-radius: 0;
+}
+#bul button + button {
+  border-top: 1px solid var(--line);
+}
+#bul .s {
+  display: block;
+  font-weight: 400;
+}
+#bul .nom {
+  align-items: center;
+}
+
+/* La vague épinglée en haut quand on défile, ou dans une fiche. */
+#mini {
+  position: fixed;
+  z-index: 5;
+  inset: 0 0 auto;
+  padding: 6px 12px;
+  background: var(--sky);
+}
+/* Son ombre en dégradé : une ombre floue se recalcule à chaque pas du défilement. */
+#mini::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 14px;
+  background: linear-gradient(rgb(0 0 0 / 20%), rgb(0 0 0 / 9%) 35%, rgb(0 0 0 / 2%) 75%, transparent);
+  pointer-events: none;
+}
+#mini > svg {
+  display: block;
+  width: 100%;
+  max-width: 1200px;
+  height: 92px;
+  margin: auto;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+#mini text,
+#mini circle {
+  display: none;
+}
+#mini .lx {
+  vector-effect: non-scaling-stroke;
+}
+#mini p {
+  font-size: 15px;
+  text-align: center;
+}
+#fiche #mini {
+  position: static;
+  flex: none;
+}
+#fiche #mini::after {
+  content: none;
+}
+#fiche #mini + #db {
+  padding-top: 16px;
+}
+html {
+  scroll-padding: 150px 0 80px;
+}
+
+/* ---- La semaine ---- */
+.sem {
+  background: var(--card);
+  padding-block: 10px;
+}
+.aide {
+  color: var(--pri);
+  font-weight: 500;
+}
+#sj {
+  position: relative;
+  padding-top: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#s7 {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cj {
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.cj.pas {
+  background: color-mix(in srgb, var(--bg) 45%, var(--card));
+}
+.cj.sel {
+  border-color: var(--pri);
+}
+.cj.vise {
+  background: var(--pc);
+}
+.vg .hd {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ink2);
+}
+.hd b {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.hd span {
+  white-space: nowrap;
+}
+.hd .auj {
+  justify-self: center;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--pri);
+  color: var(--onpri);
+  font-weight: 600;
+}
+.pile {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.vg .bl {
+  flex: none;
+  width: 100%;
+  min-height: 0;
+  padding: 0 2px;
+  border: 2px solid var(--c);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 28%, var(--bg));
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.15;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+/* Les tirets sont un trait SVG : une bordure en tirets aux coins ronds est
+   lente à dessiner, et la semaine se redessine pendant un geste. */
+.vg .bl:is(.auto, .rate) {
+  --trait: 1px;
+  position: relative;
+  padding: var(--trait) calc(2px + var(--trait));
+  border: 0;
+}
+@media (min-resolution: 2dppx) {
+  .vg .bl:is(.auto, .rate) {
+    --trait: 1.5px;
+  }
+}
+.tirets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tirets rect {
+  x: calc(var(--trait) / 2);
+  y: calc(var(--trait) / 2);
+  width: calc(100% - var(--trait));
+  width: calc(round(100%, 1px) - var(--trait));
+  height: calc(100% - var(--trait));
+  height: calc(round(100%, 1px) - var(--trait));
+  rx: 5.5px;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: var(--trait);
+  stroke-dasharray: 3 3;
+}
+.rate .tirets rect {
+  stroke: var(--ink2);
+}
+.vg .bl.fait {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--c) 55%, var(--bg));
+}
+.vg .bl.auto {
+  background: color-mix(in srgb, var(--c) 18%, var(--bg));
+}
+.vg .bl.rate {
+  background: none;
+  color: var(--ink2);
+  cursor: pointer;
+}
+.vg .bl.rv {
+  border: 1.5px dotted var(--c);
+  border-radius: 9px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.vg .bl.rv.moi {
+  border: 2px solid var(--c);
+}
+.vg .bl.rv.fait {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--c) 30%, var(--bg));
+}
+.bl .bn {
+  display: none;
+}
+.vg .bl.vol {
+  position: fixed;
+  z-index: 6;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 40%);
+  pointer-events: none;
+}
+.ech {
+  --c: var(--c0);
+  width: 16px;
+  height: 12px;
+  border-radius: 3px;
+}
+.ech.fait {
+  background: color-mix(in srgb, var(--c) 55%, var(--bg));
+}
+.ech.moi {
+  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 28%, var(--bg));
+}
+.ech.auto {
+  border: 1.5px dashed var(--c);
+}
+.ech.rate {
+  border: 1.5px dashed var(--ink2);
+}
+.ech.rv {
+  border: 1.5px dotted var(--c);
+  border-radius: 6px;
+}
+
+/* ---- Le bandeau, les onglets, les deux colonnes ---- */
+.al {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+.al p {
+  flex: 1;
+}
+.al button {
+  font-weight: 600;
+}
+#autour {
+  display: grid;
+  gap: 10px;
+}
+#autour:empty {
+  display: none;
+}
+#autour > * {
+  margin: 0;
+}
+#se-vide + #autour {
+  max-width: 40rem;
+  margin: 24px auto;
+}
+.al.info {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+.al.info .f {
+  flex: 1 1 16rem;
+  color: inherit;
+}
+form.al.info {
+  flex-wrap: wrap;
+  align-items: end;
+  padding: 14px 16px;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  min-height: 48px;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--ink2);
+}
+.tabs [aria-selected="true"] {
+  color: var(--pri);
+  border-color: var(--pri);
+}
+.cols {
+  display: grid;
+  gap: 32px;
+  padding-top: 16px;
+}
+.col {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.card.centre {
+  justify-items: center;
+  text-align: center;
+}
+.card.ok {
+  background: none;
+  border: 1px solid var(--line);
+}
+.card.moi {
+  outline: 2px solid var(--pri);
+  outline-offset: -2px;
+}
+.card.rat {
+  background: none;
+  border: 1.5px dashed var(--ink2);
+}
+.nom {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: start;
+}
+.nom .dot {
+  transform: translateY(1px);
+}
+.nom .s {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.vg button.nom {
+  width: 100%;
+  padding: 0;
+  border-radius: 8px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+.nom .j {
+  margin-inline-start: auto;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.cur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.cur p {
+  flex: 1 1 180px;
+}
+.vg .cur input {
+  flex: 1 1 100%;
+}
+.rvl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.rvl p {
+  flex: 1 1 200px;
+}
+.lue .dot {
+  width: 10px;
+  height: 10px;
+}
+.vg .pli {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 22px;
+  font-weight: 400;
+  text-align: start;
+}
+.pli svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: transform 0.2s;
+}
+.pli[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+/* ---- Les fiches ---- */
+#fiche {
+  width: 100%;
+  max-width: 640px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+#fiche[open] {
+  display: flex;
+  flex-direction: column;
+}
+#fiche:focus {
+  outline: none;
+}
+#fiche::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+#dh {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 12px 8px 20px;
+}
+#dh h2 {
+  flex: 1;
+  padding-top: 8px;
+}
+#db {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  padding: 0 20px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Le champ choisi ne passe pas sous les boutons du bas. */
+  scroll-padding-bottom: 76px;
+}
+/* « Garder » reste à portée quand la fiche est longue. */
+.finir {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-block: 0 -16px;
+  padding-block: 8px;
+  background: var(--bg);
+}
+.attente {
+  animation: attente 1.2s infinite alternate;
+}
+@keyframes attente {
+  to {
+    opacity: 0.5;
+  }
+}
+.et {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  align-items: center;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.et label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.et output {
+  min-width: 48px;
+  text-align: end;
+  font-weight: 500;
+}
+.vg .et > .lien {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.vg .dur {
+  display: inline-block;
+  min-height: 32px;
+  margin-left: -6px;
+  padding: 0 6px;
+  font-size: 14px;
+  text-decoration: underline;
+}
+.ptl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  gap: 0 8px;
+  align-items: center;
+  padding-top: 12px;
+}
+.ptl .ck {
+  grid-column: 1 / -1;
+}
+.std {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.jc {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  color: var(--ink);
+}
+.vg .jc button {
+  padding: 0;
+  border-radius: 12px;
+  background: var(--card);
+  line-height: 1.2;
+}
+.jc span {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.vg .jc [aria-pressed="true"] {
+  background: var(--pri);
+  color: var(--onpri);
+}
+.vg .jc :disabled {
+  opacity: 0.35;
+}
+
+/* ---- Le message en bas (snackbar), sur toutes les pages ---- */
+#snk {
+  position: fixed;
+  z-index: 7;
+  left: 16px;
+  right: 16px;
+  bottom: 76px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+  margin: auto;
+  padding: 4px 4px 4px 16px;
+  border-radius: var(--forme-m);
+  background: var(--md-on-surface);
+  color: var(--md-surface);
+  font-size: 15px;
+  line-height: 1.4;
+}
+#snk p {
+  flex: 1;
+  padding-block: 10px;
+}
+#snk button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  /* La teinte du thème opposé, lisible sur le fond inversé. */
+  color: color-mix(in srgb, var(--md-primary-container) 80%, var(--md-surface));
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="clair"]) #snk button {
+    color: #205026;
+  }
+}
+:root[data-theme="sombre"] #snk button {
+  color: #205026;
+}
+
+@media (max-width: 480px) {
+  .vg .sem .ico {
+    width: 36px;
+  }
+  .sem .step b {
+    min-width: 58px;
+  }
+}
+@media (max-width: 380px) {
+  .vg .hd {
+    font-size: 12.5px;
+  }
+  #s7 {
+    gap: 3px;
+  }
+}
+@media (max-height: 560px) {
+  #mini > svg {
+    height: 60px;
+  }
+}
+@media (min-width: 900px) {
+  #mer {
+    height: clamp(280px, 38vh, 360px);
+  }
+  .vg .hd {
+    font-size: 14px;
+  }
+  .bl .bn {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bl.ligne {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+  }
+  .bl.ligne span + span {
+    flex: none;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: none;
+  }
+  .cols {
+    grid-template-columns: 5fr 6fr;
+    padding-top: 24px;
+  }
+  .col[hidden] {
+    display: grid !important;
+  }
+  #gauche {
+    gap: 24px;
+  }
+  #fiche {
+    margin: auto;
+    border-radius: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pli svg {
+    transition: none;
+  }
+  .attente {
+    animation: none;
+  }
+}

@@ -1,0 +1,350 @@
+{
+	"id": "chat_mxsmnfid_545c6650",
+	"title": "Algèbre de Boole et Karnaugh",
+	"createdAt": "2026-09-18T13:36:00.000Z",
+	"updatedAt": "2026-09-18T13:48:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfid3l",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Algèbre de Boole et Karnaugh"
+				}
+			],
+			"timestamp": 1789738620000
+		},
+		{
+			"id": "msg_mxsmnfid3n",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfid3m",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  portes[Portes logiques] --> boole[Algèbre de Boole] --> canonique[Formes canoniques] --> karnaugh[Tables de Karnaugh]\n  karnaugh --> bascules[Bascules]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789738680000
+		},
+		{
+			"id": "msg_mxsmnfid3o",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfid3m",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "portes",
+							"title": "Portes logiques"
+						},
+						{
+							"id": "boole",
+							"title": "Algèbre de Boole"
+						},
+						{
+							"id": "canonique",
+							"title": "Formes canoniques"
+						},
+						{
+							"id": "karnaugh",
+							"title": "Tables de Karnaugh"
+						},
+						{
+							"id": "bascules",
+							"title": "Bascules"
+						}
+					],
+					"edges": [
+						{
+							"from": "portes",
+							"to": "boole"
+						},
+						{
+							"from": "boole",
+							"to": "canonique"
+						},
+						{
+							"from": "canonique",
+							"to": "karnaugh"
+						},
+						{
+							"from": "karnaugh",
+							"to": "bascules"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789738740000
+		},
+		{
+			"id": "msg_mxsmnfid3q",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfid3p",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "portes",
+						"question": "Question sur portes",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789738800000
+		},
+		{
+			"id": "msg_mxsmnfid3r",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfid3p",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789738860000
+		},
+		{
+			"id": "msg_mxsmnfid3s",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789738920000
+		},
+		{
+			"id": "msg_mxsmnfid3u",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfid3t",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "boole",
+						"question": "Question sur boole",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789738980000
+		},
+		{
+			"id": "msg_mxsmnfid3v",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfid3t",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789739040000
+		},
+		{
+			"id": "msg_mxsmnfid3w",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789739100000
+		},
+		{
+			"id": "msg_mxsmnfid3y",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfid3x",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "canonique",
+						"question": "Question sur canonique",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789739160000
+		},
+		{
+			"id": "msg_mxsmnfid3z",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfid3x",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789739220000
+		},
+		{
+			"id": "msg_mxsmnfid40",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789739280000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "portes",
+				"title": "Portes logiques"
+			},
+			{
+				"id": "boole",
+				"title": "Algèbre de Boole"
+			},
+			{
+				"id": "canonique",
+				"title": "Formes canoniques"
+			},
+			{
+				"id": "karnaugh",
+				"title": "Tables de Karnaugh"
+			},
+			{
+				"id": "bascules",
+				"title": "Bascules"
+			}
+		],
+		"edges": [
+			{
+				"from": "portes",
+				"to": "boole"
+			},
+			{
+				"from": "boole",
+				"to": "canonique"
+			},
+			{
+				"from": "canonique",
+				"to": "karnaugh"
+			},
+			{
+				"from": "karnaugh",
+				"to": "bascules"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

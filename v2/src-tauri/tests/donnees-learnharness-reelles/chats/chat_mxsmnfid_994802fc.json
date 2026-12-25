@@ -1,0 +1,170 @@
+{
+	"id": "chat_mxsmnfid_994802fc",
+	"title": "Comment apprendre efficacement",
+	"createdAt": "2026-09-19T13:48:00.000Z",
+	"updatedAt": "2026-09-19T13:54:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfid41",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Comment apprendre efficacement"
+				}
+			],
+			"timestamp": 1789825740000
+		},
+		{
+			"id": "msg_mxsmnfid43",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfid42",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  rappel[Rappel actif] --> espacement[Répétition espacée]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789825800000
+		},
+		{
+			"id": "msg_mxsmnfid44",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfid42",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "rappel",
+							"title": "Rappel actif"
+						},
+						{
+							"id": "espacement",
+							"title": "Répétition espacée"
+						}
+					],
+					"edges": [
+						{
+							"from": "rappel",
+							"to": "espacement"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789825860000
+		},
+		{
+			"id": "msg_mxsmnfid46",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfid45",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "rappel",
+						"question": "Question sur rappel",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789825920000
+		},
+		{
+			"id": "msg_mxsmnfid47",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfid45",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789825980000
+		},
+		{
+			"id": "msg_mxsmnfid48",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789826040000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "rappel",
+				"title": "Rappel actif"
+			},
+			{
+				"id": "espacement",
+				"title": "Répétition espacée"
+			}
+		],
+		"edges": [
+			{
+				"from": "rappel",
+				"to": "espacement"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}
