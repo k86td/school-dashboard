@@ -73,6 +73,7 @@ const vueDe = (heures) => ({
 });
 
 let heures = [3, 5];
+let claude = false;
 let organiser = { documents: [], cours: [], google_connecte: false };
 window.__TAURI__ = {
   core: {
@@ -80,13 +81,15 @@ window.__TAURI__ = {
       ({
         session: { vue: vueDe(heures), avis: [], a_relier: [], cours: [] },
         organiser: structuredClone(organiser),
-        aide_disponible: false,
+        aide_disponible: claude,
+        agir: vueDe(heures),
       })[commande],
   },
 };
 await import("../v2/ui/session/index.js");
 const { petite, vagues } = await import("../v2/ui/session/vague.js");
-const { recevoir, ui } = await import("../v2/ui/session/etat.js");
+const { agir, recevoir, ui } = await import("../v2/ui/session/etat.js");
+const { ouvrir: ouvrirUneFiche } = await import("../v2/ui/session/fiches.js");
 const fini = () => new Promise((ok) => setTimeout(ok, 5));
 const ouvrir = () => {
   document.dispatchEvent(new Event("ouvrir-session"));
@@ -180,4 +183,28 @@ test("Organiser ne se refait que si un document a changé, et suit une analyse e
   globalThis.setTimeout = vraie;
   assert.equal(refaits, 2);
   assert.equal(minuteries.length, 2);
+});
+
+test("une fiche ouverte se refait après un geste, jamais en arrière-plan : on y écrit peut-être", async (t) => {
+  const vraie = globalThis.setTimeout;
+  t.after(() => (globalThis.setTimeout = vraie));
+  const minuteries = [];
+  globalThis.setTimeout = (f, ms) => (ms === 3200 ? minuteries.push(f) : vraie(f, ms));
+  // Claude Code est trouvé alors que la fiche est déjà ouverte.
+  claude = new Promise((ok) => vraie(ok, 20, true));
+  document.dispatchEvent(new Event("ouvrir-session"));
+  await fini();
+  let refaite = 0;
+  ouvrirUneFiche(() => refaite++);
+  await claude;
+  await fini();
+  assert.equal(dessins["#plan"], 2, "le plan montre l'aide de Claude");
+  assert.equal(refaite, 1);
+  await agir({ type: "pourcent" });
+  assert.equal(refaite, 2);
+  // La vague d'avant s'efface, 3,2 s après le geste.
+  const vague = dessins[VAGUE];
+  for (const f of minuteries) f();
+  assert.ok(dessins[VAGUE] > vague);
+  assert.equal(refaite, 2);
 });

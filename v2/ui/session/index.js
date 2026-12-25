@@ -54,7 +54,6 @@ export function toutDessiner() {
   if (surAujourdhui()) {
     aujourdhui();
     petite();
-    if (ficheOuverte()) repeindre();
     return;
   }
   entete();
@@ -63,17 +62,17 @@ export function toutDessiner() {
   alerte();
   journee();
   plan();
-  if (!tire) {
-    drapeaux();
-    if (ficheOuverte()) repeindre();
-  }
+  if (!tire) drapeaux();
 }
 
 // Après un geste, « Aujourd'hui » et les blocs de la semaine glissent vers leur
 // nouvel état. Une relecture en arrière-plan passe par `toutDessiner`, sans
-// mouvement.
-export const dessinerLeGeste = () =>
-  surAujourdhui() ? bouger($("#page-aujourdhui"), toutDessiner) : glisserLesBlocs(toutDessiner);
+// mouvement, et sans refaire la fiche ouverte : on y écrit peut-être.
+export function dessinerLeGeste() {
+  if (surAujourdhui()) bouger($("#page-aujourdhui"), toutDessiner);
+  else glisserLesBlocs(toutDessiner);
+  if (!tire && ficheOuverte()) repeindre();
+}
 
 // Pendant un geste : la vague et la semaine seulement, pour ne pas toucher
 // au curseur qu'on tient. Ce qu'on tire suit le doigt à chaque pas ; le reste,
