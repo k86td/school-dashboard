@@ -3,7 +3,8 @@
 // Tout le calcul est côté Rust (`vagues`). L'écran reçoit une « vue »
 // complète : `garde` est la dernière gardée, `vue` celle qu'on montre
 // (pendant un geste, un aperçu qui n'est pas encore gardé).
-import { toutDessiner, dessinerApercu } from "./index.js";
+import { toutDessiner, dessinerApercu, dessinerLeGeste } from "./index.js";
+import { surAujourdhui } from "./outils.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -80,7 +81,7 @@ export async function agir(action, message) {
   try {
     const v = await invoke("agir", { action });
     recevoir(v);
-    toutDessiner();
+    dessinerLeGeste();
     leverFantome();
     if (message) avertir(typeof message === "function" ? message(avant, v) : message, true);
     return true;
@@ -107,6 +108,7 @@ export function leverFantome() {
   clearTimeout(finDuFantome);
   finDuFantome = setTimeout(() => {
     fantome = null;
-    toutDessiner();
+    // Pas de vague dans « Aujourd'hui » : redessiner couperait un mouvement.
+    if (!surAujourdhui()) toutDessiner();
   }, 3200);
 }

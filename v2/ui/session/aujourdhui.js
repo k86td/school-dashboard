@@ -83,6 +83,9 @@ function aFaire(t) {
       const i = travail(b.id);
       return {
         i,
+        // Le `k` d'un bloc proposé change quand on le règle, pas son travail.
+        // Un travail peut avoir en plus un bloc ferme, qui garde son `k`.
+        cle: b.ferme ? b.k : b.id,
         h: b.h,
         titre: nom(i),
         quoi: b.quoi.join(", puis "),
@@ -93,6 +96,7 @@ function aFaire(t) {
     }),
     ...j.rappels.map((r) => ({
       i: travail(r.id),
+      cle: r.k,
       h: r.h,
       titre: titreRevision(r.partie),
       quoi: `Révision courte, ${vue.cours[travail(r.id).c].court}`,
@@ -138,13 +142,14 @@ export function aujourdhui() {
       ? `C'est tout pour aujourd'hui, ${fmt(fait)} de fait.`
       : "Rien de prévu aujourd'hui.";
   const el = $("#page-aujourdhui");
+  const cle = (x) => `data-m="${esc(x.cle)}" data-eclat="${x.h}"`;
   el.innerHTML = `
-    <div class="auj-tete"><h2>${maj(jourLong(t))}</h2><div class="auj-h"><p>${etat}</p>
+    <div class="auj-tete"><h2>${maj(jourLong(t))}</h2><div class="auj-h"><p data-m="heures" data-roule="${reste}">${etat}</p>
         <button type="button" class="ico" data-a="moins" aria-label="30 minutes de moins aujourd'hui" title="30 min de moins"${attend ? "" : " disabled"}>−</button><button type="button" class="ico" data-a="plus" aria-label="30 minutes de plus aujourd'hui" title="30 min de plus">+</button></div>
       ${hier.length ? `<button type="button" class="txt lien" data-a="hier">Hier, il reste ${fmt(somme(hier.map((m) => m.h)))} à noter</button>` : ""}</div>
     ${
       un
-        ? `<section class="card auj-un">
+        ? `<section class="card auj-un" ${cle(un)}>
       <p class="nom">${pastille(un.i)}<span>${esc(un.titre)}</span><span class="sp"></span><span>${fmt(un.h)}</span></p>
       <p>${esc(un.quoi)}</p>
       ${un.echeance ? `<p class="s">${un.echeance}</p>` : ""}
@@ -155,10 +160,10 @@ export function aujourdhui() {
     <div class="lignes">${autres
       .map(
         (x, n) =>
-          `<div>${pastille(x.i)}<p>${esc(x.titre)}<span class="s">${esc(x.quoi)}</span></p><span class="s">${fmt(x.h)}</span><button type="button" class="ico rond" data-fait="${n + 1}" aria-label="${esc(x.titre)} : c'est fait" title="C'est fait">${CROCHET}</button></div>`,
+          `<div ${cle(x)}>${pastille(x.i)}<p>${esc(x.titre)}<span class="s">${esc(x.quoi)}</span></p><span class="s">${fmt(x.h)}</span><button type="button" class="ico rond" data-fait="${n + 1}" aria-label="${esc(x.titre)} : c'est fait" title="C'est fait">${CROCHET}</button></div>`,
       )
       .join("")}</div>
-    <section class="auj-suite"><h3>À venir</h3>
+    <section class="auj-suite" data-m="suite"><h3>À venir</h3>
       <div class="lignes">${venir.map((i) => `<div>${pastille(i)}<p>${esc(nom(i))}</p><span class="s">${quand(i.d)}</span></div>`).join("") || "<div><p>Rien à venir.</p></div>"}</div>
       <button type="button" class="txt" data-a="session">Voir la session</button>
     </section>`;

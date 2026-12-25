@@ -10,6 +10,7 @@ import { alerte } from "./alerte.js";
 import { autour, coursLus, aujourdhui } from "./aujourdhui.js";
 import { ajouterUnTravail, ficheOuverte, repeindre } from "./fiches.js";
 import { chercherClaude } from "./claude.js";
+import { bouger } from "../mouvement.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -67,6 +68,10 @@ export function toutDessiner() {
     if (ficheOuverte()) repeindre();
   }
 }
+
+// Après un geste, « Aujourd'hui » glisse vers son nouvel état. Une relecture
+// en arrière-plan passe par `toutDessiner`, sans mouvement.
+export const dessinerLeGeste = () => bouger($("#page-aujourdhui"), toutDessiner);
 
 // Pendant un geste : la vague et la semaine seulement, pour ne pas toucher
 // au curseur qu'on tient. Ce qu'on tire suit le doigt à chaque pas ; le reste,
@@ -135,7 +140,7 @@ document.addEventListener("ouvrir-session", () => {
 });
 document.addEventListener("plan-change", (e) => {
   recevoir(e.detail);
-  toutDessiner();
+  dessinerLeGeste();
 });
 
 // Une nouvelle journée pendant que l'app est ouverte, ou un retour sur l'app
