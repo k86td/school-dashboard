@@ -37,6 +37,7 @@ test("la bande s'ouvre sur une phrase déjà bonne, et Garder la garde", async (
   // GEL est déjà prévu ce jour-là : l'app propose l'autre cours.
   assert.equal(phrase(), "Ajouter 1 h à MAT aujourd'hui, une seule fois.");
   assert.equal($("#a-garder").disabled, false);
+  assert.equal($("#a-oter").hidden, true);
   assert.ok(document.body.classList.contains("regle"));
   await toucher("#a-garder");
   const { type, regle } = derniere("agir");
@@ -185,6 +186,24 @@ test("rien à ajouter, des heures qui s'arrêtent avant la fin, ou qui en rempla
   assert.match(texte("#a-bilan"), /Ensuite, tout est fait\. La semaine du 18 janv\. dépasse/);
 });
 
+test("un point par jour ajouté, et la fin se tire", async () => {
+  await ouvrir();
+  assert.equal($$("#a-jours i").length, 1);
+  assert.equal($("#a-fin").hidden, true);
+  await mot("quoi");
+  await choisir("c:GEL-9999");
+  await mot("fin");
+  await choisir("intra");
+  assert.equal($$("#a-jours i").length, 2);
+  assert.equal($("#a-fin").hidden, false);
+  await evenement("#a-fin", "input", { value: "10" });
+  assert.match(phrase(), /jusqu'au 29 janv/);
+  await mot("fin");
+  await evenement("#a-fin", "input", { value: "14" });
+  assert.match(phrase(), /jusqu'à l'intra/, "près de l'examen, elle s'y colle");
+  assert.equal($("#a-choix [data-v=intra]").getAttribute("aria-pressed"), "true");
+});
+
 test("la vague et la semaine montrent l'effet, sans leurs poignées", async () => {
   await ouvrir();
   assert.match(texte("#sem"), /10 h → 11 h/);
@@ -242,4 +261,39 @@ test("rien à planifier ce jour-là : un mot, pas de bande", async () => {
   await ouvrir(LUNDI + 27);
   assert.deepEqual(messages, ["Rien à planifier ce jour-là."]);
   assert.equal($("#ajout").hidden, true);
+});
+
+const avecRegle = async (regle) => {
+  etat.v = poser(planFictif(), "s", { cours: "GEL-9999", h: 1, debut: iso(AUJ), jours: [2, 4], fin: "une", ...regle });
+  document.dispatchEvent(new Event("ouvrir-session"));
+  await calme();
+};
+const carte = () => $$("#jour .card").find((c) => /en plus/.test(c.textContent));
+
+test("la carte dit la règle, et Modifier la rouvre dans la bande", async () => {
+  await avecRegle({ fin: { travail: "intra" } });
+  assert.match(carte().textContent, /Les mercredis et vendredis, jusqu'à l'intra/);
+  await toucher(carte().querySelector("[data-a=mod]"));
+  assert.equal(phrase(), "Ajouter 1 h à GEL, les mercredis et vendredis, jusqu'à l'intra.");
+  assert.equal($("#a-oter").hidden, false);
+  await mot("h");
+  await evenement("#a-choix input", "input", { value: "1.5" });
+  await toucher("#a-garder");
+  assert.equal(etat.v.series.s.h, 1.5);
+  await toucher(carte().querySelector("[data-a=mod]"));
+  await toucher("#a-oter");
+  assert.deepEqual(derniere("agir"), { type: "arreter_serie", serie: "s" });
+  assert.deepEqual(messages.at(-1), "GEL : toutes les heures en plus sont enlevées.");
+  assert.deepEqual(etat.v.series, {});
+});
+
+test("enlever un seul jour d'une règle, ou le seul", async () => {
+  await avecRegle({});
+  assert.equal(carte().querySelector("[data-a=non]").textContent, "Plus tard");
+  await toucher(carte().querySelector("[data-a=non]"));
+  assert.equal(messages.at(-1), "TP 1 GEL : pas aujourd'hui.");
+  await avecRegle({ jours: [2] });
+  assert.equal(carte().querySelector("[data-a=non]").textContent, "Enlever");
+  await toucher(carte().querySelector("[data-a=non]"));
+  assert.equal(messages.at(-1), "TP 1 GEL : heures en plus enlevées.");
 });

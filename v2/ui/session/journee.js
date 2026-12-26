@@ -19,7 +19,7 @@ import {
   travail,
 } from "./outils.js";
 import { bougerLaJournee } from "./semaine.js";
-import { ajouterDesHeures } from "./ajout.js";
+import { ajouterDesHeures, modifierLaSerie } from "./ajout.js";
 import { modifierLeBloc } from "./blocs.js";
 import { direLaSerie } from "./regle.js";
 import { ouvrirRevision } from "./revisions.js";
@@ -172,9 +172,9 @@ function carteBloc(b, n, auj) {
     <p class="s">${i.examen ? "Examen" : "Remise"} ${quand(i.d)} · ${b.lh ? "dans LearnHarness" : "hors LearnHarness"}</p>
     <div class="cur"><p class="ef">${effet(b)}</p>${b.ferme && b.cours != null ? "" : unite(b.mode)}${curseur(b, `cu${n}`)}</div>
     <div class="act">
-      ${auj ? bouton("fait", "fill", "C'est fait") + bouton("cr", "ton", "Compte rendu") : bouton("mod", "ton", "Modifier")}
+      ${auj ? bouton("fait", "fill", "C'est fait") + bouton("cr", "ton", "Compte rendu") : ""}
+      ${auj && !b.serie ? "" : bouton("mod", "ton", "Modifier")}
       ${bouton("non", "txt", b.ferme && !plusieurs(b) ? "Enlever" : auj ? "Plus tard" : "Pas ce jour-là")}
-      ${plusieurs(b) ? bouton("stop", "txt", "Tout arrêter") : ""}
     </div>
   </div>`;
 }
@@ -184,14 +184,13 @@ function brancherBloc(c, d, b, auj) {
   const clic = (a, f) => c.querySelector(`[data-a=${a}]`)?.addEventListener("click", f);
   clic("fait", () => agir({ type: "noter", d, id: b.id, h: b.h, bloc: b.k }, avancement(b.id)));
   clic("cr", () => noterUneSeance(d, { bloc: b }));
-  clic("mod", () => modifierLeBloc(d, b));
+  clic("mod", () => (vue.series[b.serie] ? modifierLaSerie(b.serie) : modifierLeBloc(d, b)));
   clic("non", () =>
     agir(
       { type: "enlever", d, k: b.k },
       `${nom(i)} : ${b.ferme && !plusieurs(b) ? "heures en plus enlevées" : auj ? "pas aujourd'hui" : "pas ce jour-là"}.`,
     ),
   );
-  clic("stop", () => agir({ type: "arreter_chaque_jour", serie: b.serie }, "Toutes ces heures en plus sont enlevées."));
   for (const s of $$("[data-m]", c)) {
     s.addEventListener("click", () => {
       const mode = s.dataset.m;

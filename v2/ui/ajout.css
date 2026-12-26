@@ -147,6 +147,63 @@
   color: var(--ink);
 }
 
+/* Les jours ajoutés, sous la vague et à la même échelle. */
+#a-jours {
+  position: relative;
+  height: 30px;
+}
+#a-jours::before {
+  content: "";
+  position: absolute;
+  inset: 14px 0 auto var(--x0);
+  height: 2px;
+  background: radial-gradient(circle, var(--ink2) 1px, transparent 1.3px) 0 0 / 6px 2px repeat-x;
+  opacity: 0.6;
+}
+#a-jours > p {
+  position: absolute;
+  top: 5px;
+  right: calc(100% - var(--x0) + 8px);
+  font-size: 13px;
+  white-space: nowrap;
+}
+#a-jours i {
+  position: absolute;
+  top: 15px;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1.5px var(--sky);
+  pointer-events: none;
+}
+#a-jours.serre i {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+}
+.vg #a-fin {
+  position: absolute;
+  top: 0;
+  height: 30px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#a-fin::-webkit-slider-runnable-track {
+  height: 30px;
+  background: none;
+}
+#a-fin::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 30px;
+  background: linear-gradient(var(--pri), var(--pri)) center / 4px 24px no-repeat;
+  cursor: ew-resize;
+}
+
 /* Pendant ce temps, la page montre l'effet, sans ses autres réglages. */
 .regle #mer {
   height: var(--mer);
@@ -195,6 +252,7 @@
     line-height: 18px;
   }
   #a-bilan .detail,
+  #a-jours > p,
   .regle #leg,
   .regle .sem .rang .s {
     display: none;
