@@ -2,7 +2,7 @@
 import { agir, ui, vue } from "./etat.js";
 import { $, $$, barre, dire, esc, fmt, nom, pastille, pourcent, travail } from "./outils.js";
 import { ajouterUnTravail, ouvrirEstimations, ouvrirFiche } from "./fiches.js";
-import { ouvrirRetention } from "./revisions.js";
+import { ouvrirRetention } from "./retention.js";
 import { claudePret, reglageClaude, verifier } from "./claude.js";
 
 const FILTRES = [
