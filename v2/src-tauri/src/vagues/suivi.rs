@@ -35,6 +35,7 @@ pub fn synchroniser(plan: &mut Plan, lectures: &Lectures, t: i64) {
     }
     plan.ranger_les_cours();
     avancer(plan, depuis, t);
+    super::series::suivre(plan, t);
     super::calcul::dater(plan, t);
     retenir_la_proposition(plan, t);
 }

@@ -270,11 +270,39 @@ pub struct Bloc {
     pub mode: Mode,
     /// % visé, si `mode` est en %.
     pub vise: f64,
-    /// Même valeur pour les heures en plus de chaque jour.
+    /// La clé de sa règle dans `Plan::series`.
     pub serie: Option<String>,
     /// Rien à avancer ce jour-là (heures en plus d'un cours fini).
     #[serde(skip)]
     pub dort: bool,
+}
+
+/// Jusqu'où vont des heures en plus.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fin {
+    /// Une seule fois chaque jour choisi, dans les sept jours.
+    #[default]
+    Une,
+    /// Jusqu'à cette échéance, même si sa date bouge.
+    Travail(String),
+    Jour(Jour),
+}
+
+/// La règle d'heures en plus. Ses blocs (`Bloc::serie`) sont dans le plan ;
+/// `id` ou `cours`, comme pour un bloc.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Serie {
+    pub id: Option<String>,
+    pub cours: Option<String>,
+    pub h: f64,
+    pub debut: Jour,
+    /// 0 = lundi, 6 = dimanche.
+    pub jours: Vec<u8>,
+    pub fin: Fin,
+    /// Dernier jour déjà posé.
+    pub pose: Jour,
 }
 
 /// Les heures voulues pour une journée, et celles que l'app proposait.
@@ -382,6 +410,7 @@ pub struct Plan {
     pub semaines: BTreeMap<Jour, f64>,
     pub cibles: BTreeMap<Jour, Cible>,
     pub blocs: BTreeMap<Jour, Vec<Bloc>>,
+    pub series: BTreeMap<String, Serie>,
     pub faits: BTreeMap<Jour, Vec<Fait>>,
     pub manques: BTreeMap<Jour, Vec<Manque>>,
     pub lus: BTreeMap<Jour, Vec<Lu>>,
@@ -407,6 +436,7 @@ impl Default for Plan {
             semaines: BTreeMap::new(),
             cibles: BTreeMap::new(),
             blocs: BTreeMap::new(),
+            series: BTreeMap::new(),
             faits: BTreeMap::new(),
             manques: BTreeMap::new(),
             lus: BTreeMap::new(),

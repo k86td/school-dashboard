@@ -14,8 +14,9 @@ use super::calcul::{
 };
 use super::modele::{
     cle_neuve, estimation_standard, quart, Avance, Bloc, Cible, Effort, Fait, Jour, Mode, Partie,
-    Plan, Rappel, Retention, Travail,
+    Plan, Rappel, Retention, Serie, Travail,
 };
+use super::series;
 use crate::calendar::Sorte;
 
 /// Heures par jour au plus, à la poignée.
@@ -111,6 +112,12 @@ pub enum Action {
         v: f64,
         #[serde(default)]
         chaque_jour: bool,
+    },
+    /// Régler des heures en plus : combien, à quoi, quels jours, jusqu'à
+    /// quand. Une clé déjà connue remplace la règle.
+    Serie {
+        cle: String,
+        regle: Serie,
     },
     ArreterChaqueJour {
         serie: String,
@@ -275,6 +282,7 @@ impl Etat {
             }
         }
         suivre_les_buts(p, t);
+        series::suivre(p, t);
         for i in &mut p.travaux {
             i.retard = i.retard.min(i.reste()).max(0.0);
         }
@@ -531,6 +539,18 @@ impl Etat {
                     pose.k = format!("f{d}|{n}");
                     l.push(pose);
                 }
+                p.vu = true;
+            }
+            Action::Serie { cle, regle } => {
+                futur(regle.debut.0)?;
+                if regle.cours.is_some() == regle.id.is_some() {
+                    return Err("Choisis un cours ou un travail.".into());
+                }
+                if cle.is_empty() || regle.jours.is_empty() {
+                    return Err("Choisis au moins un jour.".into());
+                }
+                let h = heures(regle.h, JOURNEE_MAX)?.max(0.25);
+                series::regler(p, cle, Serie { h, ..regle.clone() }, t);
                 p.vu = true;
             }
             Action::ArreterChaqueJour { serie } => {
