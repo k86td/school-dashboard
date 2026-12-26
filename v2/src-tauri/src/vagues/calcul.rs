@@ -84,6 +84,8 @@ pub struct Calcul {
     pub faites: Vec<f64>,
     pub rappels: Vec<f64>,
     pub revisions: BTreeMap<i64, Vec<Rev>>,
+    /// Vers quand un chapitre pas fini le sera : (id de l'examen, partie).
+    pub fins: BTreeMap<(String, String), i64>,
     /// Ce qui ne rentre plus avant son échéance.
     pub manque: Vec<(String, f64)>,
 }
@@ -518,7 +520,8 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
         l: &l,
         x: &x,
     };
-    let revisions = revisions(&plan, &fenetre);
+    let fins = fins_des_examens(&plan, &fenetre);
+    let revisions = revisions(&plan, &fins, t);
     let mut rappels_c = vec![zero(); nc];
     let mut rappels = zero();
     for (d, liste) in revisions.iter().filter(|(d, _)| dedans(**d)) {
@@ -582,6 +585,7 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
         faites,
         rappels,
         revisions,
+        fins,
         manque,
     }
 }
@@ -598,35 +602,34 @@ struct Fenetre<'a> {
 /// Les révisions courtes : 2, 7 et 21 jours (ou ceux que Tristan a choisis,
 /// pour un cours ou un chapitre aussi) après la fin d'un chapitre,
 /// jusqu'au dernier examen du cours.
-fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
+fn revisions(
+    plan: &Plan,
+    fins: &BTreeMap<(String, String), i64>,
+    t: i64,
+) -> BTreeMap<i64, Vec<Rev>> {
     let mut poses: BTreeMap<i64, Vec<Rev>> = BTreeMap::new();
     if !plan.retention.active {
         return poses;
     }
-    let examens: Vec<(usize, &Travail)> = plan
+    let examens: Vec<&Travail> = plan
         .travaux
         .iter()
-        .enumerate()
-        .filter(|(_, i)| i.examen() && !i.retire && !i.absent)
+        .filter(|i| i.examen() && !i.retire && !i.absent)
         .collect();
     let dernier_du_cours = |i: &Travail| {
         examens
             .iter()
-            .filter(|(_, z)| z.cours == i.cours)
-            .map(|(_, z)| z.date.0)
+            .filter(|z| z.cours == i.cours)
+            .map(|z| z.date.0)
             .max()
             .unwrap_or(-1)
     };
     let mut en_retard: Vec<(i64, Rev)> = Vec::new();
-    for (n, i) in &examens {
+    for i in &examens {
         let dernier = dernier_du_cours(i);
-        let prevus =
-            f.l.iter()
-                .position(|z| z == n)
-                .map(|k| fins_prevues(i, &f.x[k], f))
-                .unwrap_or_default();
         for s in i.parties.iter().filter(|s| s.est_un_chapitre()) {
-            let Some(fin) = s.fini.map(|d| d.0).or_else(|| prevus.get(&s.nom).copied()) else {
+            let prevu = || fins.get(&(i.id.clone(), s.nom.clone())).copied();
+            let Some(fin) = s.fini.map(|d| d.0).or_else(prevu) else {
                 continue;
             };
             let mut manquee: Option<Rev> = None;
@@ -648,7 +651,7 @@ fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
                     deplacee: change.jour.is_some(),
                     due,
                 };
-                if due < f.t {
+                if due < t {
                     // Plusieurs manquées pour un chapitre : une seule revient.
                     manquee = Some(r);
                 } else {
@@ -661,13 +664,24 @@ fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
         }
     }
     // Celles qu'on a manquées reviennent, deux par jour au plus.
-    en_retard.retain(|(dernier, _)| *dernier >= f.t);
+    en_retard.retain(|(dernier, _)| *dernier >= t);
     en_retard.sort_by_key(|(_, r)| std::cmp::Reverse(r.due));
     for (n, (dernier, r)) in en_retard.into_iter().enumerate() {
-        let d = dernier.min(f.t + n as i64 / 2);
+        let d = dernier.min(t + n as i64 / 2);
         poses.entry(d).or_default().push(r);
     }
     poses
+}
+
+fn fins_des_examens(plan: &Plan, f: &Fenetre) -> BTreeMap<(String, String), i64> {
+    let examens = (f.l.iter().zip(f.x)).filter(|(&n, _)| plan.travaux[n].examen());
+    examens
+        .flat_map(|(&n, x)| {
+            let i = &plan.travaux[n];
+            let fins = fins_prevues(i, x, f).into_iter();
+            fins.map(move |(nom, d)| ((i.id.clone(), nom), d))
+        })
+        .collect()
 }
 
 /// Vers quand chaque chapitre pas fini le sera, d'après le plan.

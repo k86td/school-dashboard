@@ -102,6 +102,17 @@ pub struct VuePartie {
     pub suit: bool,
     /// Le prochain rappel de ce chapitre, et s'il dépend du plan.
     pub rappel: Option<(i64, bool)>,
+    pub chapitre: Option<VueChapitre>,
+}
+
+/// Un chapitre d'examen : ses révisions se comptent à partir de son jour.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VueChapitre {
+    /// Où se gardent ses propres jours (`Retention::propres`).
+    pub cle: String,
+    /// Le jour où il a été fini, ou le sera d'après le plan (`prevu`).
+    pub jour: Option<i64>,
+    pub prevu: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -213,6 +224,18 @@ pub fn etiquette(titre: &str) -> String {
     }
 }
 
+fn chapitre(c: &Calcul, i: &Travail, s: &Partie) -> Option<VueChapitre> {
+    if !i.examen() || !s.est_un_chapitre() {
+        return None;
+    }
+    let prevu = || c.fins.get(&(i.id.clone(), s.nom.clone())).copied();
+    Some(VueChapitre {
+        cle: Retention::cle_du_chapitre(i, &s.nom),
+        jour: s.fini.map(|d| d.0).or_else(prevu),
+        prevu: s.fini.is_none(),
+    })
+}
+
 /// Construit la vue.
 pub fn vue(etat: &Etat, t: i64) -> Vue {
     let c = repartir(&etat.plan, t);
@@ -258,6 +281,7 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
                     partie: s.clone(),
                     suit: s.suit_learnharness(),
                     rappel: prochains.get(&(i.id.as_str(), s.nom.as_str())).copied(),
+                    chapitre: chapitre(&c, i, s),
                 })
                 .collect(),
         })
