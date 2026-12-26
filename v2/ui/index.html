@@ -45,6 +45,10 @@
             </button>
             <div id="bul" hidden></div>
           </div>
+          <div id="a-jours" data-ajout hidden>
+            <p class="s">jours ajoutés</p>
+            <input type="range" id="a-fin" min="0" step="1" aria-label="Dernier jour" />
+          </div>
         </div>
       </section>
       <section class="sem">
@@ -184,6 +188,7 @@
       <div id="a-choix" hidden></div>
       <p id="a-bilan" role="status"></p>
       <div id="a-boutons">
+        <button type="button" class="txt rouge" id="a-oter">Tout enlever</button>
         <button type="button" class="txt" id="a-annuler">Annuler</button>
         <button type="button" class="fill" id="a-garder">Garder</button>
       </div>

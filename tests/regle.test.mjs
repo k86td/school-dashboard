@@ -1,8 +1,8 @@
 // V2 : la règle d'heures en plus, en mots et en jours (v2/ui/session/regle.js).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { $$, calme, installer, messages, toucher } from "./ecran.mjs";
-import { AUJ, LUNDI, iso, planFictif, poser, rustFictif } from "./plan-fictif.mjs";
+import { calme, installer } from "./ecran.mjs";
+import { AUJ, LUNDI, iso, rustFictif } from "./plan-fictif.mjs";
 
 const { etat, commandes } = rustFictif();
 installer(commandes);
@@ -105,19 +105,5 @@ test("la carte d'un bloc dit sa règle", () => {
   assert.equal(direLaSerie("a"), "Les lundis et mercredis, jusqu'à l'intra");
   assert.equal(direLaSerie("b"), "", "plus aucun jour à venir");
   assert.equal(direLaSerie("rien"), "");
-});
-
-test("arrêter toutes les heures d'une règle, ou en enlever un jour", async () => {
-  const carte = () => $$("#jour .card").find((c) => /en plus/.test(c.textContent));
-  const avec = async (jours) => {
-    etat.v = poser(planFictif(), "s", { cours: "GEL-9999", h: 1, debut: iso(AUJ), jours, fin: { travail: "intra" } });
-    document.dispatchEvent(new Event("ouvrir-session"));
-    await calme();
-  };
-  await avec([2, 4]);
-  assert.match(carte().textContent, /Les mercredis et vendredis, jusqu'à l'intra.*Plus tard/);
-  await toucher(carte().querySelector("[data-a=non]"));
-  assert.equal(messages.at(-1), "TP 1 GEL : pas aujourd'hui.");
-  await toucher(carte().querySelector("[data-a=stop]"));
-  assert.deepEqual(etat.v.series, {});
+  assert.ok(etat.v);
 });

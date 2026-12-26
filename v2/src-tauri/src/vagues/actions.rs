@@ -119,7 +119,8 @@ pub enum Action {
         cle: String,
         regle: Serie,
     },
-    ArreterChaqueJour {
+    /// Enlever une règle et tous ses blocs.
+    ArreterSerie {
         serie: String,
     },
     /// Noter une séance. `bloc` : elle prend la place de ce bloc du jour ;
@@ -553,7 +554,7 @@ impl Etat {
                 series::regler(p, cle, Serie { h, ..regle.clone() }, t);
                 p.vu = true;
             }
-            Action::ArreterChaqueJour { serie } => {
+            Action::ArreterSerie { serie } => {
                 for l in p.blocs.values_mut() {
                     l.retain(|b| b.serie.as_ref() != Some(serie));
                 }
