@@ -1118,6 +1118,7 @@ form.al.info {
   font-size: 13px;
 }
 .vg[data-pas="oui"] #dx {
+  width: 36px;
   font-size: 20px;
 }
 [data-pas="oui"] .finir {
@@ -1239,9 +1240,10 @@ form.al.info {
   flex: 1;
 }
 .avec output {
-  min-width: 48px;
+  min-width: 3.4em;
   font-size: 18px;
   text-align: end;
+  white-space: nowrap;
 }
 /* Le bilan : une ligne par partie, et sa barre à tirer. */
 .bil {

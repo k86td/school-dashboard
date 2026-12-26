@@ -276,7 +276,7 @@ test("une barre se tire par bonds de 5, au clavier par 1 ; enlever se défait", 
 
 test("un % qui manque se tire, et « Retour » le retrouve", async () => {
   await demander("Le chapitre 4 avance.", { questions: [q("Où en est le chapitre 4 ?", [CH4]), q("Autre chose ?", [])] });
-  assert.match(texte(), /Avant : 30 %/);
+  assert.match(texte(), /Voir ch. 4 · avant : 30 %/);
   taper(".gli input", "45");
   assert.equal(db.querySelector("output").textContent, "45 %");
   await toucher("#es");
@@ -413,7 +413,7 @@ test("une réponse part du % que Claude vient de comprendre", async () => {
   await toucher('[data-r="0"]');
   assert.match(texte(), /Voir ch. 3 ?80 %/);
   await toucher('[data-r="0"]');
-  assert.match(texte(), /Avant : 97 %/);
+  assert.match(texte(), /Voir ch. 3 · avant : 97 %/);
   await toucher("#rp");
   assert.match(texte(), /60 → 97 %.*Alex · 1 h notées.*Voir ch. 3 reste à 97 %/);
 });
