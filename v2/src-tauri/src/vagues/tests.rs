@@ -105,21 +105,14 @@ fn le_calcul_tient_debout_apres_n_importe_quels_gestes() {
                     d,
                     h: r.sur(12) as f64 / 2.0,
                 },
-                4 if r.sur(2) == 0 => Action::Serie {
+                4 => Action::Serie {
                     cle: format!("s{}", r.sur(2)),
                     regle: Serie {
+                        cours: Some(["GEL-9999", "MAT-9998", "PHY-9997"][r.sur(3) as usize].into()),
                         jours: (0..=r.sur(7) as u8).collect(),
                         fin: [Fin::Une, Fin::Jour(Jour(d + 15))][r.sur(2) as usize].clone(),
                         ..pour_mat(d, 1.5)
                     },
-                },
-                4 => Action::EnPlus {
-                    d,
-                    cours: Some(["GEL-9999", "MAT-9998", "PHY-9997"][r.sur(3) as usize].into()),
-                    id: None,
-                    mode: Mode::Heures,
-                    v: 1.0 + r.sur(4) as f64 / 2.0,
-                    chaque_jour: r.sur(3) == 0,
                 },
                 n => {
                     let Some(b) = repartir(&e.plan, t).journee(d).first().cloned() else {
@@ -311,13 +304,13 @@ fn deplacer_enlever_et_heures_en_plus() {
     faire(
         &mut e,
         t,
-        Action::EnPlus {
-            d: t + 2,
-            cours: Some("MAT-9998".into()),
-            id: None,
-            mode: Mode::Heures,
-            v: 2.0,
-            chaque_jour: false,
+        Action::Serie {
+            cle: "s".into(),
+            regle: Serie {
+                jours: (0..7).collect(),
+                fin: Fin::Jour(Jour(t + 2)),
+                ..pour_mat(t + 2, 2.0)
+            },
         },
     );
     let plus = heures(&e, t, t + 2) - j;
@@ -340,23 +333,6 @@ fn deplacer_enlever_et_heures_en_plus() {
         },
     );
     assert_eq!(e.plan.blocs.len(), 0);
-    // Chaque jour, puis on arrête.
-    faire(
-        &mut e,
-        t,
-        Action::EnPlus {
-            d: t,
-            cours: Some("PHY-9997".into()),
-            id: None,
-            mode: Mode::Heures,
-            v: 0.5,
-            chaque_jour: true,
-        },
-    );
-    assert!(e.plan.blocs.len() > 30);
-    let serie = e.plan.blocs[&Jour(t)][0].serie.clone().unwrap();
-    faire(&mut e, t, Action::ArreterSerie { serie });
-    assert!(e.plan.blocs.is_empty());
 }
 
 fn pour_mat(d: i64, h: f64) -> Serie {

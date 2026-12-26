@@ -101,18 +101,6 @@ pub enum Action {
         d: i64,
         k: String,
     },
-    /// Des heures en plus, un jour ou chaque jour, pour un cours ou un travail.
-    EnPlus {
-        d: i64,
-        #[serde(default)]
-        cours: Option<String>,
-        #[serde(default)]
-        id: Option<String>,
-        mode: Mode,
-        v: f64,
-        #[serde(default)]
-        chaque_jour: bool,
-    },
     /// Régler des heures en plus : combien, à quoi, quels jours, jusqu'à
     /// quand. Une clé déjà connue remplace la règle.
     Serie {
@@ -480,67 +468,6 @@ impl Etat {
                 if l.is_empty() {
                     p.blocs.remove(&Jour(*d));
                 }
-            }
-            Action::EnPlus {
-                d,
-                cours,
-                id,
-                mode,
-                v,
-                chaque_jour,
-            } => {
-                futur(*d)?;
-                if cours.is_some() == id.is_some() {
-                    return Err("Choisis un cours ou un travail.".into());
-                }
-                let c = repartir(p, t);
-                let fin = c.lundi(c.semaines) - 1;
-                let v = if *mode == Mode::Heures {
-                    heures(*v, JOURNEE_MAX)?.max(0.25)
-                } else {
-                    *v
-                };
-                let mut pose = Bloc {
-                    k: format!("f{d}|{}", p.blocs.get(&Jour(*d)).map_or(0, Vec::len)),
-                    id: id.clone(),
-                    cours: cours.clone(),
-                    ferme: true,
-                    h: v,
-                    ..Bloc::default()
-                };
-                if *mode == Mode::Pourcent {
-                    if cours.is_some() || *chaque_jour {
-                        return Err("Un % se vise pour un seul travail, un seul jour.".into());
-                    }
-                    pose.h = 0.25;
-                    let mut essai = p.clone();
-                    essai.blocs.entry(Jour(*d)).or_default().push(pose.clone());
-                    let c = repartir(&essai, t);
-                    let src = bloc(&c, *d, &pose.k)?;
-                    (pose.h, pose.vise) = valeur(&c, *d, &src, *mode, v)?;
-                    pose.mode = *mode;
-                }
-                if *chaque_jour {
-                    let serie = cle_neuve();
-                    for e in *d..=fin.max(*d) {
-                        let l = p.blocs.entry(Jour(e)).or_default();
-                        l.push(Bloc {
-                            k: format!("f{e}|{}", serie),
-                            serie: Some(serie.clone()),
-                            ..pose.clone()
-                        });
-                    }
-                } else {
-                    // Une clé de plus en plus grande, même après un retrait.
-                    let l = p.blocs.entry(Jour(*d)).or_default();
-                    let mut n = l.len();
-                    while l.iter().any(|b| b.k == format!("f{d}|{n}")) {
-                        n += 1;
-                    }
-                    pose.k = format!("f{d}|{n}");
-                    l.push(pose);
-                }
-                p.vu = true;
             }
             Action::Serie { cle, regle } => {
                 futur(regle.debut.0)?;

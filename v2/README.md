@@ -73,8 +73,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    L'app ne demande le dossier LearnHarness que d'un cours qui a des échéances, une fois.
 8. **Session** : tout se fait à la main, et l'automatique remplit le reste.
    - Tire la poignée de la vague (une semaine) ou celle d'une journée ; glisse un bloc vers un
-     autre jour ; vise un temps ou un % ; ajoute des heures, ce jour-là ou chaque jour, pour
-     prendre de l'avance dans un cours. « Remettre en auto » rend la main à l'app. « Annuler »
+     autre jour ; vise un temps ou un % ; ajoute des heures en touchant les mots d'une
+     phrase (combien, à quoi, quels jours, jusqu'à quand), et vois l'effet sur ta session. « Remettre en auto » rend la main à l'app. « Annuler »
      défait le dernier geste.
    - Une journée passée se corrige : ce qui était prévu et pas noté y reste en pointillés, et
      « Ajouter ce que j'ai oublié » le note après coup. À minuit, ce qui n'est pas noté devient
