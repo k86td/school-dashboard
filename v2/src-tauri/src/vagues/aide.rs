@@ -3,7 +3,7 @@
 //! Deux demandes, faites à Claude Code (`claude -p`, comme dans
 //! « Organiser ») avec l'abonnement de Tristan :
 //! - raconter : un texte libre (« Alex a fini le boîtier, le firmware est à
-//!   70 % ») devient un % par partie du plan, ou une question ;
+//!   70 % ») devient un % par partie du plan, ou une question avec ses choix ;
 //! - vérifier : les questions réussies et ratées dans LearnHarness deviennent
 //!   un % de matière comprise par partie.
 //!
@@ -17,7 +17,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::Value;
 
 use super::modele::{Jour, Plan, Travail};
 use crate::learnharness::{fichiers, Session};
@@ -38,7 +39,25 @@ pub struct Compris {
     pub parties: Vec<PartieComprise>,
     /// Le temps passé par travail, quand le texte le dit.
     pub temps: Vec<(String, f64)>,
-    pub questions: Vec<String>,
+    pub questions: Vec<Question>,
+}
+
+/// Une question, avec les parties entre lesquelles choisir. Une seule : c'est
+/// son % qui manque. Aucune : Tristan répond en mots.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Question {
+    pub texte: String,
+    pub choix: Vec<Choix>,
+    /// Ce que le texte dit déjà de la partie à choisir : le temps, ou le %.
+    pub h: Option<f64>,
+    pub p: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Choix {
+    /// Id du travail.
+    pub id: String,
+    pub partie: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -97,11 +116,19 @@ Règles :
 - « qui » : le prénom de la personne qui l'a fait si ce n'est pas lui, sinon null.
 - « temps » : les heures passées par travail, seulement s'il les dit.
 - Si tu n'es pas sûr de la partie ou du %, ne devine pas : pose une question courte en \
-français, trois au plus, en le tutoyant.
+français, trois au plus, en le tutoyant. Chaque question se comprend sans les autres et nomme \
+les travaux par leur titre, jamais par leur numéro. Si tout est clair, « questions » est vide.
+- « choix » d'une question : les parties entre lesquelles il doit choisir, six au plus. Une \
+seule si tu sais laquelle et qu'il manque juste son %. Aucune si la question porte sur autre chose.
+- « heures » et « pourcent » d'une question : le temps ou le % qu'il dit pour la partie à \
+choisir, sinon null. Ce temps ne va pas dans « temps ».
 
 Réponds seulement par cet objet JSON, sans texte autour :
 {{\"parties\": [{{\"travail\": \"t1\", \"partie\": 1, \"pourcent\": 70, \"qui\": null}}], \
-\"temps\": [{{\"travail\": \"t1\", \"heures\": 1.5}}], \"questions\": []}}",
+\"temps\": [{{\"travail\": \"t1\", \"heures\": 1.5}}], \
+\"questions\": [{{\"texte\": \"Quel devoir as-tu avancé ?\", \
+\"choix\": [{{\"travail\": \"t2\", \"partie\": 1}}, {{\"travail\": \"t3\", \"partie\": 1}}], \
+\"heures\": 0.5, \"pourcent\": null}}]}}",
         jour = Jour(d),
         liste = liste(&travaux(plan, t), |_, _| true),
         texte = texte.trim(),
@@ -181,15 +208,16 @@ Réponds seulement par cet objet JSON, sans texte autour :
     })
 }
 
+/// Les éléments d'une liste, lus un par un : un mal fait ne perd pas le reste.
+fn lire_un_par_un<T: DeserializeOwned>(liste: &Value) -> Vec<T> {
+    let l = liste.as_array().map_or(&[][..], Vec::as_slice);
+    l.iter()
+        .filter_map(|x| serde_json::from_value(x.clone()).ok())
+        .collect()
+}
+
 /// Lit la réponse de Claude et ne garde que ce qui existe dans le plan.
 pub fn lire_la_reponse(texte: &str, plan: &Plan, t: i64) -> Result<Compris, String> {
-    #[derive(Deserialize, Default)]
-    #[serde(default)]
-    struct Brut {
-        parties: Vec<PartieBrute>,
-        temps: Vec<TempsBrut>,
-        questions: Vec<String>,
-    }
     #[derive(Deserialize)]
     struct PartieBrute {
         travail: String,
@@ -207,23 +235,50 @@ pub fn lire_la_reponse(texte: &str, plan: &Plan, t: i64) -> Result<Compris, Stri
         (Some(d), Some(f)) if d < f => &texte[d..=f],
         _ => return Err("Claude n'a pas rendu de réponse lisible. Réessaie.".into()),
     };
-    let brut: Brut = serde_json::from_str(json)
+    let brut: Value = serde_json::from_str(json)
         .map_err(|e| format!("Réponse de Claude illisible ({e}). Réessaie."))?;
     let l = travaux(plan, t);
     let trouver = |cle: &str| -> Option<&Travail> {
         let n: usize = cle.trim().strip_prefix('t')?.parse().ok()?;
         l.get(n.checked_sub(1)?).copied()
     };
+    let trouver_partie = |cle: &str, partie: usize| {
+        let i = trouver(cle)?;
+        Some((i, i.parties.get(partie.checked_sub(1)?)?))
+    };
+    // Les numéros « t2 » sont entre l'app et Claude : à l'écran, le titre.
+    // Sauf si un travail ou une partie a ce mot-là (« Labo t2 »).
+    let mots = |s: &str| -> Vec<String> {
+        let l = s.split(|c: char| !c.is_alphanumeric());
+        l.map(String::from).collect()
+    };
+    let noms = |i: &&Travail| -> Vec<String> {
+        let parties = i.parties.iter().map(|q| q.nom.as_str());
+        parties.chain([i.titre.as_str()]).flat_map(mots).collect()
+    };
+    let deja_un_nom: BTreeSet<String> = l.iter().flat_map(noms).collect();
+    let trouver_numero = |cle: &str| trouver(cle).filter(|_| !deja_un_nom.contains(cle));
+    let sans_numero = |mut s: String| -> String {
+        for n in 1..=l.len() {
+            if trouver_numero(&format!("t{n}")).is_some() {
+                s = s.replace(&format!(" (t{n})"), "");
+            }
+        }
+        s.split_inclusive(|c: char| !c.is_alphanumeric())
+            .map(|mot| {
+                let cle = mot.trim_end_matches(|c: char| !c.is_alphanumeric());
+                trouver_numero(cle).map_or(mot.into(), |i| mot.replacen(cle, &i.titre, 1))
+            })
+            .collect()
+    };
     let court = |s: String| -> Option<String> {
-        let s: String = s.trim().chars().take(200).collect();
+        let s: String = sans_numero(s).trim().chars().take(200).collect();
         (!s.is_empty()).then_some(s)
     };
+    let duree = |h: &f64| h.is_finite() && *h > 0.0 && *h <= 24.0;
     let mut c = Compris::default();
-    for b in brut.parties {
-        let Some(i) = trouver(&b.travail) else {
-            continue;
-        };
-        let Some(q) = b.partie.checked_sub(1).and_then(|k| i.parties.get(k)) else {
+    for b in lire_un_par_un::<PartieBrute>(&brut["parties"]) {
+        let Some((i, q)) = trouver_partie(&b.travail, b.partie) else {
             continue;
         };
         if !b.pourcent.is_finite() {
@@ -240,18 +295,44 @@ pub fn lire_la_reponse(texte: &str, plan: &Plan, t: i64) -> Result<Compris, Stri
             .retain(|p| p.id != neuve.id || p.partie != neuve.partie);
         c.parties.push(neuve);
     }
-    for b in brut.temps {
+    for b in lire_un_par_un::<TempsBrut>(&brut["temps"]) {
         if let Some(i) = trouver(&b.travail) {
-            if b.heures.is_finite() && b.heures > 0.0 && b.heures <= 24.0 {
+            if duree(&b.heures) {
                 c.temps.retain(|(id, _)| *id != i.id);
                 c.temps.push((i.id.clone(), b.heures));
             }
         }
     }
-    c.questions = brut
-        .questions
+    c.questions = lire_un_par_un::<Value>(&brut["questions"])
         .into_iter()
-        .filter_map(court)
+        .filter_map(|q| {
+            let donnes = q["choix"].as_array().map_or(&[][..], Vec::as_slice);
+            let mut choix: Vec<Choix> = Vec::new();
+            let mut inconnu = false;
+            for b in donnes {
+                let partie = b["partie"].as_u64().unwrap_or(0) as usize;
+                match trouver_partie(b["travail"].as_str().unwrap_or(""), partie) {
+                    Some((i, q)) => choix.push(Choix {
+                        id: i.id.clone(),
+                        partie: q.nom.clone(),
+                    }),
+                    None => inconnu = true,
+                }
+            }
+            let mut vus = BTreeSet::new();
+            choix.retain(|c| vus.insert((c.id.clone(), c.partie.clone())));
+            // Il reste un seul choix parce qu'un autre n'existe pas : Claude
+            // hésitait, donc on ne choisit pas à la place de Tristan.
+            if inconnu && choix.len() == 1 {
+                choix.clear();
+            }
+            Some(Question {
+                texte: court(q.as_str().or(q["texte"].as_str())?.into())?,
+                choix,
+                h: q["heures"].as_f64().filter(duree),
+                p: q["pourcent"].as_f64().map(|p| p.clamp(0.0, 100.0).round()),
+            })
+        })
         .take(3)
         .collect();
     Ok(c)
@@ -457,8 +538,78 @@ mod tests {
             ]
         );
         assert_eq!(c.temps, [("b".to_string(), 1.5)]);
-        assert_eq!(c.questions, ["Quel chapitre ?"]);
+        let q: Vec<_> = c.questions.iter().map(|q| q.texte.as_str()).collect();
+        assert_eq!(q, ["Quel chapitre ?"]);
         assert!(lire_la_reponse("Désolé.", &plan(), 100).is_err());
+    }
+
+    #[test]
+    fn une_question_garde_ses_choix_qui_existent() {
+        let r = "{\"questions\": [\
+            {\"texte\": \"Laquelle ?\", \"choix\": [{\"travail\": \"t2\", \"partie\": 1},\
+             {\"travail\": \"t2\", \"partie\": 2}, {\"travail\": \"t2\", \"partie\": 1},\
+             {\"travail\": \"t2\", \"partie\": 9}, {\"travail\": \"t8\", \"partie\": 1}],\
+             \"heures\": 0.5, \"pourcent\": null},\
+            {\"texte\": \"Combien ?\", \"choix\": [{\"travail\": \"t1\", \"partie\": 1}],\
+             \"heures\": -1, \"pourcent\": 140},\
+            {\"texte\": \"Autre chose ?\", \"choix\": null, \"heures\": \"1\"},\
+            {\"texte\": \"Hors des trois ?\"}]}";
+        let c = lire_la_reponse(r, &plan(), 100).unwrap();
+        let vues: Vec<_> = c
+            .questions
+            .iter()
+            .map(|q| {
+                let noms: Vec<_> = q.choix.iter().map(|c| c.partie.as_str()).collect();
+                (q.texte.as_str(), noms, q.h, q.p)
+            })
+            .collect();
+        assert_eq!(
+            vues,
+            [
+                ("Laquelle ?", vec!["Boîtier", "Firmware"], Some(0.5), None),
+                (
+                    "Combien ?",
+                    vec!["Voir ch. 1 : Microcontrôleurs"],
+                    None,
+                    Some(100.0)
+                ),
+                ("Autre chose ?", vec![], None, None),
+            ]
+        );
+        assert_eq!(c.questions[0].choix[0].id, "b");
+    }
+
+    #[test]
+    fn une_question_mal_faite_ne_perd_pas_le_reste() {
+        let r = "{\"parties\": [{\"travail\": \"t1\", \"partie\": 1, \"pourcent\": 80}],\
+            \"questions\": [12, {\"choix\": []}, {\"texte\": \"Laquelle ?\", \"choix\": [\"t1\",\
+            {\"travail\": \"t1\", \"partie\": null}, {\"travail\": \"t2\", \"partie\": 1}]}],\
+            \"temps\": [{\"travail\": \"t1\", \"heures\": null}, {\"travail\": \"t2\", \"heures\": 1}]}";
+        let c = lire_la_reponse(r, &plan(), 100).unwrap();
+        assert_eq!(c.parties.len(), 1);
+        assert_eq!(c.temps.len(), 1);
+        let vide = lire_la_reponse("{\"questions\": null, \"parties\": null}", &plan(), 100);
+        assert_eq!(vide, Ok(Compris::default()));
+        assert_eq!(c.questions.len(), 1);
+        // Un seul des choix existe : on répond en mots.
+        assert_eq!(c.questions[0].choix, []);
+    }
+
+    #[test]
+    fn les_numeros_de_claude_ne_sortent_pas() {
+        let r = "{\"questions\": [\"Ton projet (t2), c'est lequel : t1 ou t2 ? Le t9, le tout.\"],\
+            \"parties\": [{\"travail\": \"t1\", \"partie\": 1, \"pourcent\": 80,\
+            \"qui\": \"Vu avec t2\"}]}";
+        let c = lire_la_reponse(r, &plan(), 100).unwrap();
+        assert_eq!(
+            c.questions[0].texte,
+            "Ton projet, c'est lequel : Quiz 1 ou Projet ? Le t9, le tout."
+        );
+        assert_eq!(c.parties[0].note.as_deref(), Some("Vu avec Projet"));
+        let mut p = plan();
+        p.travaux[0].titre = "Labo t2".into();
+        let c = lire_la_reponse("{\"questions\": [\"Le Labo t2 ?\"]}", &p, 100).unwrap();
+        assert_eq!(c.questions[0].texte, "Le Labo t2 ?");
     }
 
     #[test]
@@ -514,7 +665,7 @@ mod tests {
         assert!(!commande_presente("claude-absent", Some(d.as_os_str())));
         let r = demander(faux.to_str().unwrap(), "Allo").unwrap();
         let c = lire_la_reponse(&r, &plan(), 100).unwrap();
-        assert_eq!(c.questions, ["Laquelle ?"]);
+        assert_eq!(c.questions[0].texte, "Laquelle ?");
         assert!(demander("/nulle/part/claude", "Allo").is_err());
         let _ = std::fs::remove_dir_all(&d);
     }

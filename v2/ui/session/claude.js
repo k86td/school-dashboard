@@ -55,7 +55,7 @@ export function raconter(d) {
           ? "Claude a besoin d'une précision."
           : "Claude n'a reconnu aucune partie de ton plan. Nomme-la comme dans le plan.",
       suite: questions.length
-        ? `<section><h3>Claude demande</h3><ul>${questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>
+        ? `<section><h3>Claude demande</h3><ul>${questions.map((q) => `<li>${esc(q.texte)}</li>`).join("")}</ul>
             <label class="f ajout">Ta réponse<textarea id="rq" class="petite"></textarea></label>
             <button type="button" class="ton ajout" id="rp">Répondre</button></section>`
         : "",
@@ -67,7 +67,7 @@ export function raconter(d) {
     clic("#rp", () => {
       const reponse = $("#rq").value.trim();
       if (!reponse) return $("#rq").focus();
-      lire(`${e.dit.trim()}\nTa question : ${questions.join(" ")}\nMa réponse : ${reponse}`);
+      lire(`${e.dit.trim()}\nTa question : ${questions.map((q) => q.texte).join(" ")}\nMa réponse : ${reponse}`);
     });
   });
 }
