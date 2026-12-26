@@ -24,13 +24,14 @@ function faireBloc(d, k, c, m, famille) {
       const [x, y] = style.transform?.match(/-?[\d.]+/g)?.map(Number) ?? [0, 0];
       return { left: 100 * (d - LUNDI) + 5 + x, top: 200 - haut + y, bottom: 200 + y, width: 90, height: haut };
     },
+    getAnimations: () => [],
     animate: ([de]) => joues.push([k, de.transform]) && {},
     closest: () => ({ dataset: { d } }),
     addEventListener: (n, f) => (ecoutes[n] = f),
     removeEventListener: (n) => delete ecoutes[n],
     setPointerCapture: () => (capture = bloc),
     cloneNode() {
-      const copie = { dataset: {}, style: { ...style }, animate: () => ({}), classList: classes(), remove: () => copies.delete(copie) };
+      const copie = { dataset: {}, removeAttribute() {}, querySelectorAll: () => [], style: { ...style }, animate: () => ({}), classList: classes(), remove: () => copies.delete(copie) };
       copie.getBoundingClientRect = () => ({ left: parseFloat(copie.style.left), bottom: parseFloat(copie.style.top) + 40 });
       return copie;
     },
@@ -66,7 +67,7 @@ function element(q) {
   if (q === ".cj") return colonnes[0];
   if (!elements.has(q)) {
     const el = { style: {}, dataset: {}, classList: classes(), hidden: q.startsWith("#page-"), open: false };
-    Object.assign(el, { getBoundingClientRect: () => ({}), querySelectorAll: chercher, setPointerCapture() {}, getClientRects: () => [1] });
+    Object.assign(el, { getBoundingClientRect: () => ({}), querySelectorAll: q === "#gauche" ? () => [] : chercher, setPointerCapture() {}, getClientRects: () => [1] });
     el.append = (x) => q === "#page-session" && copies.add(x);
     elements.set(q, new Proxy(el, {
       get: (o, k) => (k in o ? o[k] : k === "firstElementChild" ? element(`${q}>`) : () => null),
