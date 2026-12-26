@@ -33,13 +33,23 @@ class El {
     this.append(...liste);
   }
   cloneNode(profond) {
-    return new El(`copie de ${this.nom}`, this.top, this.dataset, profond ? this.enfants.map((e) => e.cloneNode(true)) : []);
+    const copie = new El(`copie de ${this.nom}`, this.top, this.dataset, profond ? this.enfants.map((e) => e.cloneNode(true)) : []);
+    return Object.assign(copie, { id: this.id });
   }
   tous() {
     return this.enfants.flatMap((e) => [e, ...e.tous()]);
   }
-  querySelectorAll() {
-    return this.tous().filter((e) => e.dataset.m);
+  querySelectorAll(q) {
+    return this.tous().filter((e) => q === "*" || e.dataset.m);
+  }
+  removeAttribute(nom) {
+    delete this[nom];
+  }
+  getAnimations() {
+    return this.enCours ?? [];
+  }
+  closest() {
+    return this.dataset.m ? this : (this.parentElement?.closest() ?? null);
   }
   getClientRects() {
     return this.cache ? [] : [1];
@@ -119,9 +129,36 @@ test("posé sur le bas, un élément qui grandit ne bouge pas, et rien ne s'éca
   assert.deepEqual(joues.map((j) => [j.nom, j.vers.transform]), [["copie de b", "translateX(0px)"]]);
 });
 
-test("la copie de ce qui part n'a plus aucune donnée, ses parents non plus", () => {
-  const jour = new El("jour", 0, { d: "3" }, [bloc("a", "x", 0)]);
+test("la copie de ce qui part n'a plus ni donnée ni id, ses parents et ses lignes non plus", () => {
+  const carte = bloc("a", "x", 0);
+  carte.append(Object.assign(m("ligne", 110), { id: "ja" }));
+  const jour = new El("jour", 0, { d: "3" }, [carte]);
   const zone = new El("zone", 0, {}, [jour]);
   bouger(zone, () => zone.refaire());
-  assert.deepEqual(zone.tous().map((e) => [e.nom, Object.keys(e.dataset).length]), [["copie de jour", 0], ["copie de a", 0]]);
+  assert.deepEqual(zone.tous().map((e) => [e.nom, Object.keys(e.dataset).length]), [["copie de jour", 0], ["copie de a", 0], ["copie de ligne", 0]]);
+  assert.ok(zone.tous().every((e) => !e.id));
+});
+
+test("une ligne dans une carte ne fait que son propre chemin", () => {
+  const carte = (top, ...lignes) => new El("carte", top, { m: "carte" }, lignes);
+  const zone = new El("zone", 0, {}, [carte(100, m("a", 120), m("b", 160))]);
+  bouger(zone, () => zone.refaire(carte(50, m("b", 70), m("a", 110))));
+  assert.deepEqual(pas(), [["carte", "translate(0px, 50px)"], ["b", "translate(0px, 40px)"], ["a", "translate(0px, -40px)"]]);
+});
+
+test("une carte qui part emporte ses lignes, sans les copier deux fois", () => {
+  const zone = new El("zone", 0, {}, [new El("carte", 100, { m: "carte" }, [m("a", 120)])]);
+  bouger(zone, () => zone.refaire());
+  assert.deepEqual(joues.map((j) => j.nom), ["copie de carte"]);
+});
+
+test("un élément gardé pendant qu'il glisse se mesure à sa vraie place", () => {
+  const avis = m("avis", 140);
+  const zone = new El("zone", 0, {}, [avis]);
+  bouger(zone, () => {
+    avis.top = 90;
+    // Son mouvement en cours le montre encore plus bas.
+    avis.enCours = [{ cancel: () => (avis.top = 50) }];
+  });
+  assert.deepEqual(pas(), [["avis", "translate(0px, 90px)"]]);
 });

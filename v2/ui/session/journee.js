@@ -18,6 +18,7 @@ import {
   titreRevision,
   travail,
 } from "./outils.js";
+import { bouger } from "../mouvement.js";
 import { bougerLaJournee } from "./semaine.js";
 import { ajouterDesHeures, modifierLeBloc } from "./blocs.js";
 import { ouvrirRevision } from "./revisions.js";
@@ -25,6 +26,14 @@ import { noterUneSeance } from "./seances.js";
 import { claudePret, raconter } from "./claude.js";
 
 const bouton = (a, classe, texte) => `<button type="button" class="${classe}" data-a="${a}">${texte}</button>`;
+
+// Après un geste, les cartes glissent vers leur nouvelle place. Un autre jour
+// s'affiche : rien ne vient de celui d'avant.
+export const glisserLaJournee = (dessiner) =>
+  +$("#jour").dataset.d === ui.jour ? bouger($("#gauche"), dessiner) : dessiner();
+
+// Une carte garde son travail quand elle passe de « prévu » à « fait ».
+const marque = (cle, x) => `data-m="${esc(cle)}" data-famille="t|${esc(x.id)}" data-eclat="${x.h}"`;
 
 export function journee() {
   const d = ui.jour;
@@ -34,20 +43,21 @@ export function journee() {
   const auj = d === t;
   const seances = j.faits.filter((f) => !f.rappel);
   const el = $("#jour");
+  el.dataset.d = d;
   const rien = !j.faits.length && !j.manques.length && !j.blocs.length && !j.rappels.length;
   // Le plus pressé en haut.
   const blocs = [...j.blocs].sort((a, b) => travail(b.id).urgence - travail(a.id).urgence);
   const fait = somme(j.faits.map((f) => f.h));
   const reste = somme([...j.blocs, ...j.rappels].map((b) => b.h));
-  const avance = auj && fait ? `<p class="s">${fmt(fait)} de fait${reste ? `, ${fmt(reste)} à faire` : ". C'est tout pour aujourd'hui."}</p>` : "";
+  const avance = auj && fait ? `<p class="s" data-m="avance" data-roule="${reste}">${fmt(fait)} de fait${reste ? `, ${fmt(reste)} à faire` : ". C'est tout pour aujourd'hui."}</p>` : "";
   el.innerHTML = `
     <div class="rang serre">
-      <div><h2>${auj ? "Aujourd'hui" : maj(jourLong(d))}</h2>${avance}${j.reglee ? '<button type="button" class="txt lien" id="ja">Remettre la journée en auto</button>' : ""}</div>
+      <div><h2 data-m="titre">${auj ? "Aujourd'hui" : maj(jourLong(d))}</h2>${avance}${j.reglee ? '<button type="button" class="txt lien" id="ja" data-m="auto">Remettre la journée en auto</button>' : ""}</div>
       <span class="sp"></span>
       ${
         passe
-          ? `<b>${fmt(j.h)}</b>`
-          : `<span class="step gris"><button type="button" class="ico" id="dm" aria-label="15 minutes de moins">−</button><b>${fmt(j.h)}</b><button type="button" class="ico" id="dp" aria-label="15 minutes de plus">+</button></span>`
+          ? `<b data-m="h" data-roule="${j.h}">${fmt(j.h)}</b>`
+          : `<span class="step gris" data-m="pas"><button type="button" class="ico" id="dm" aria-label="15 minutes de moins">−</button><b data-m="h" data-roule="${j.h}">${fmt(j.h)}</b><button type="button" class="ico" id="dp" aria-label="15 minutes de plus">+</button></span>`
       }
     </div>
     ${seances.map(carteFaite).join("")}
@@ -55,8 +65,8 @@ export function journee() {
     ${blocs.map((b, n) => carteBloc(b, n, auj)).join("")}
     ${carteRevisions(j, auj)}
     ${j.lus.map(ligneLue).join("")}
-    ${rien ? `<p class="card">${passe ? "Rien de noté cette journée-là." : "Rien de prévu cette journée-là."}</p>` : ""}
-    <div class="act">
+    ${rien ? `<p class="card" data-m="rien">${passe ? "Rien de noté cette journée-là." : "Rien de prévu cette journée-là."}</p>` : ""}
+    <div class="act" data-m="act">
       ${
         passe
           ? `<button type="button" class="fill" id="ret">Ajouter ce que j'ai oublié</button>`
@@ -64,7 +74,7 @@ export function journee() {
       }
       ${claudePret() && d <= t ? '<button type="button" class="txt" id="rac">Faire le point</button>' : ""}
     </div>
-    ${auj ? "<p class=\"s\">Ce qui n'est pas noté ce soir devient du retard, réparti de nouveau. Tu peux toujours revenir le corriger.</p>" : ""}`;
+    ${auj ? "<p class=\"s\" data-m=\"note\">Ce qui n'est pas noté ce soir devient du retard, réparti de nouveau. Tu peux toujours revenir le corriger.</p>" : ""}`;
   const clic = (id, f) => $(id)?.addEventListener("click", f);
   clic("#dm", () => bougerLaJournee(-0.25));
   clic("#dp", () => bougerLaJournee(0.25));
@@ -99,7 +109,7 @@ function carteFaite(f) {
   const quoi = f.avances.length
     ? `${esc(f.avances.map((a) => a.partie).join(", "))} · ${gagne >= 0 ? "+" : ""}${gagne} %`
     : "Fait";
-  return `<div class="card ok" data-f="${esc(f.k)}">
+  return `<div class="card ok" data-f="${esc(f.k)}" ${marque(f.k, f)}>
     ${titre(i, f.h ? fmt(f.h) : "")}
     <p class="s">${quoi}${f.apres ? " · ajouté après coup" : ""}</p>
     ${f.note ? `<p>« ${esc(f.note)} »</p>` : ""}
@@ -118,14 +128,14 @@ function brancherFaite(c, d, f) {
 function ligneLue(l) {
   const i = travail(l.id);
   if (!i) return "";
-  return `<p class="s lue">${pastille(i)} Vu dans LearnHarness : ${esc(l.partie)}, ${l.de} % → ${l.a} %</p>`;
+  return `<p class="s lue" data-m="${esc(`lu|${l.id}|${l.partie}`)}">${pastille(i)} Vu dans LearnHarness : ${esc(l.partie)}, ${l.de} % → ${l.a} %</p>`;
 }
 
 // ---- Prévu, pas noté -----------------------------------------------------------
 
 function carteOubliee(m) {
   const i = travail(m.id);
-  return `<div class="card rat" data-r="${esc(m.k)}">
+  return `<div class="card rat" data-r="${esc(m.k)}" ${marque(m.k, m)}>
     ${titre(i, fmt(m.h))}
     <p class="s">Prévu, mais pas noté.</p>
     <div class="act">${bouton("oui", "fill", "Je l'avais fait")}${bouton("cr", "ton", "Préciser")}${bouton("non", "txt", "Pas fait")}</div>
@@ -142,7 +152,7 @@ function brancherOubliee(c, d, m) {
 // ---- Prévu -------------------------------------------------------------------
 
 export const unite = (mode, temps = "Temps") =>
-  `<span class="seg" role="group" aria-label="Viser un temps ou un pourcentage"><button type="button" data-m="h" aria-pressed="${mode !== "p"}">${temps}</button><button type="button" data-m="p" aria-pressed="${mode === "p"}">%</button></span>`;
+  `<span class="seg" role="group" aria-label="Viser un temps ou un pourcentage"><button type="button" data-mode="h" aria-pressed="${mode !== "p"}">${temps}</button><button type="button" data-mode="p" aria-pressed="${mode === "p"}">%</button></span>`;
 
 export const curseur = (b, id) => {
   const quoi = esc(nom(travail(b.id)));
@@ -159,7 +169,7 @@ export const effet = (b) =>
 function carteBloc(b, n, auj) {
   const i = travail(b.id);
   const origine = b.ferme ? (b.serie ? "en plus, chaque jour" : "en plus") : b.moi ? "réglé par toi" : "proposé";
-  return `<div class="card${b.moi ? " moi" : ""}" data-b="${n}">
+  return `<div class="card${b.moi ? " moi" : ""}" data-b="${n}" ${marque(b.ferme ? b.k : b.id, b)}>
     <p class="nom">${pastille(i)}<span>${esc(nom(i))}</span><span class="sp"></span><span class="s">${origine}</span></p>
     <p>${esc(b.quoi.join(", puis "))}</p>
     <p class="s">${i.examen ? "Examen" : "Remise"} ${quand(i.d)} · ${b.lh ? "dans LearnHarness" : "hors LearnHarness"}</p>
@@ -187,9 +197,9 @@ function brancherBloc(c, d, b, auj) {
   clic("stop", () =>
     agir({ type: "arreter_chaque_jour", serie: b.serie }, "Les heures en plus de chaque jour sont enlevées."),
   );
-  for (const s of $$("[data-m]", c)) {
+  for (const s of $$("[data-mode]", c)) {
     s.addEventListener("click", () => {
-      const mode = s.dataset.m;
+      const mode = s.dataset.mode;
       if (mode !== b.mode) agir({ type: "bloc", d, k: b.k, mode, v: mode === "p" ? b.a : b.h });
     });
   }
@@ -223,18 +233,19 @@ function carteRevisions(j, auj) {
   if (!faites.length && !j.rappels.length) return "";
   const cours = (r) => vue.cours[travail(r.id).c].court;
   const total = somme([...faites, ...j.rappels].map((r) => r.h));
-  return `<div class="card">
+  const ligne = (r, partie) => `<div class="rvl" data-v="${esc(r.k)}" data-m="${esc(r.k)}" data-famille="${esc(`r|${r.id}|${partie}`)}">`;
+  return `<div class="card" data-m="revisions">
     <p class="nom"><span>Révisions courtes</span><span class="sp"></span><span>${fmt(total)}</span></p>
     ${faites
       .map(
         (f) =>
-          `<div class="rvl" data-v="${esc(f.k)}"><p>${pastille(travail(f.id))} <b>${esc(titreRevision(f.rappel))}</b><br><span class="s">${esc(cours(f))} · fait</span></p>${bouton("enl", "txt", "Enlever")}</div>`,
+          `${ligne(f, f.rappel)}<p>${pastille(travail(f.id))} <b>${esc(titreRevision(f.rappel))}</b><br><span class="s">${esc(cours(f))} · fait</span></p>${bouton("enl", "txt", "Enlever")}</div>`,
       )
       .join("")}
     ${j.rappels
       .map(
         (r) =>
-          `<div class="rvl" data-v="${esc(r.k)}"><p>${pastille(travail(r.id))} <b>${esc(titreRevision(r.partie))}</b><br><span class="s">${esc(cours(r))} · ${quandRevision(r)}</span></p>${auj && !r.prevue ? bouton("fait", "ton", "C'est fait") : ""}${bouton("mod", "txt", "Modifier")}</div>`,
+          `${ligne(r, r.partie)}<p>${pastille(travail(r.id))} <b>${esc(titreRevision(r.partie))}</b><br><span class="s">${esc(cours(r))} · ${quandRevision(r)}</span></p>${auj && !r.prevue ? bouton("fait", "ton", "C'est fait") : ""}${bouton("mod", "txt", "Modifier")}</div>`,
       )
       .join("")}
   </div>`;

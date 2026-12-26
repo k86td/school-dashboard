@@ -4,7 +4,7 @@ import { agir, garde, oublierApercu, oublierFantome, recevoir, ui, vue } from ".
 import { $, couleur, esc, fmt, surAujourdhui } from "./outils.js";
 import { drapeaux, petite, tire, vagues } from "./vague.js";
 import { glisserLesBlocs, semaine } from "./semaine.js";
-import { journee } from "./journee.js";
+import { glisserLaJournee, journee } from "./journee.js";
 import { plan } from "./plan.js";
 import { alerte } from "./alerte.js";
 import { autour, coursLus, aujourdhui } from "./aujourdhui.js";
@@ -65,12 +65,13 @@ export function toutDessiner() {
   if (!tire) drapeaux();
 }
 
-// Après un geste, « Aujourd'hui » et les blocs de la semaine glissent vers leur
-// nouvel état. Une relecture en arrière-plan passe par `toutDessiner`, sans
-// mouvement, et sans refaire la fiche ouverte : on y écrit peut-être.
+// Après un geste, « Aujourd'hui », les blocs de la semaine et les cartes de la
+// journée glissent vers leur nouvel état. Une relecture en arrière-plan passe
+// par `toutDessiner`, sans mouvement, et sans refaire la fiche ouverte : on y
+// écrit peut-être.
 export function dessinerLeGeste() {
   if (surAujourdhui()) bouger($("#page-aujourdhui"), toutDessiner);
-  else glisserLesBlocs(toutDessiner);
+  else glisserLaJournee(() => glisserLesBlocs(toutDessiner));
   if (!tire && ficheOuverte()) repeindre();
 }
 

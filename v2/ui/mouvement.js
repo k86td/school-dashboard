@@ -26,10 +26,13 @@ export function entrer(el, cote) {
   if (!reduit.matches) glisser(el, { transform: `translateX(${cote}px)`, opacity: 0 }, { transform: "none", opacity: 1 }, TEXTE, ENTREE);
 }
 
-// Une copie sans données, pour que l'app ne la prenne pas pour l'élément.
+// Une copie sans données ni `id`, pour que l'app ne la prenne pas pour l'élément.
 function copier(el, profond) {
   const copie = el.cloneNode(profond);
-  for (const k of Object.keys(copie.dataset)) delete copie.dataset[k];
+  for (const e of [copie, ...copie.querySelectorAll("*")]) {
+    e.removeAttribute("id");
+    for (const k of Object.keys(e.dataset)) delete e.dataset[k];
+  }
   return copie;
 }
 
@@ -60,6 +63,8 @@ export function bouger(zone, dessiner, { bas = false, cote = 28 } = {}) {
   const marques = () => [...zone.querySelectorAll("[data-m]")];
   const avant = new Map(marques().map((el) => [el.dataset.m, { el, r: el.getBoundingClientRect() }]));
   dessiner();
+  // Un élément gardé d'un dessin à l'autre se mesure à sa vraie place.
+  for (const el of marques()) for (const a of el.getAnimations()) a.cancel();
   const prendre = (cle) => {
     const vieux = avant.get(cle);
     avant.delete(cle);
@@ -69,10 +74,13 @@ export function bouger(zone, dessiner, { bas = false, cote = 28 } = {}) {
   for (const a of apres) {
     const { famille } = a.el.dataset;
     if (a.vieux || !famille) continue;
-    const loin = ([, v]) => Math.abs(v.r.left - a.r.left);
+    const loin = ([, v]) => Math.hypot(v.r.left - a.r.left, v.r.top - a.r.top);
     const parents = [...avant].filter(([, v]) => v.el.dataset.famille === famille);
     a.vieux = prendre(parents.sort((x, y) => loin(x) - loin(y))[0]?.[0]);
   }
+  // Une ligne dans une carte qui glisse : la carte fait déjà ce bout de chemin.
+  const dessus = (el) => el.parentElement?.closest("[data-m]");
+  const pas = new Map();
   for (const { el, vieux, r } of apres) {
     if (!vieux) {
       glisser(el, { opacity: 0 }, { opacity: 1 }, EFFET, "linear", { delay: 100 });
@@ -80,7 +88,9 @@ export function bouger(zone, dessiner, { bas = false, cote = 28 } = {}) {
     }
     const dx = vieux.r.left - r.left;
     const dy = vieux.r.top - r.top + (bas ? vieux.r.height - r.height : 0);
-    if (Math.hypot(dx, dy) > 1) glisser(el, { transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }, PLACE, COURBE);
+    pas.set(el, [dx, dy]);
+    const [x, y] = pas.get(dessus(el)) ?? [0, 0];
+    if (Math.hypot(dx - x, dy - y) > 1) glisser(el, { transform: `translate(${dx - x}px, ${dy - y}px)` }, { transform: "none" }, PLACE, COURBE);
     const { roule, eclat } = el.dataset;
     if (roule !== vieux.el.dataset.roule) {
       const sens = Number(roule) > Number(vieux.el.dataset.roule) ? 10 : -10;
@@ -88,5 +98,6 @@ export function bouger(zone, dessiner, { bas = false, cote = 28 } = {}) {
     }
     if (eclat !== vieux.el.dataset.eclat) glisser(el, { opacity: 1 }, { opacity: 0 }, ECLAT, "ease-out", { pseudoElement: "::after" });
   }
-  for (const { el, r } of avant.values()) faireSortir(zone, el, r, cote);
+  const partis = new Set([...avant.values()].map((v) => v.el));
+  for (const { el, r } of avant.values()) if (!partis.has(dessus(el))) faireSortir(zone, el, r, cote);
 }
