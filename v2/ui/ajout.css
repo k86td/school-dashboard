@@ -1,0 +1,115 @@
+/* « Ajouter des heures » : une bande basse, sans voile. La vague et la semaine
+   restent visibles au-dessus. */
+#ajout {
+  position: fixed;
+  z-index: 7;
+  inset: auto 8px 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  max-width: 1100px;
+  max-height: 78dvh;
+  margin: auto;
+  padding: 6px 16px 10px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line), 0 6px 28px rgb(0 0 0 / 32%);
+  animation: a-monte 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+#ajout[hidden],
+#a-choix[hidden] {
+  display: none;
+}
+#ajout:focus {
+  outline: 0;
+}
+@keyframes a-monte {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+#a-phrase {
+  font-size: 19px;
+  line-height: 38px;
+}
+#a-phrase > span {
+  white-space: nowrap;
+}
+/* Un mot à toucher : souligné de points. */
+.vg #a-phrase button {
+  display: inline-block;
+  max-width: calc(100% - 10px);
+  min-height: 0;
+  margin: 0 -2px;
+  padding: 5px 2px 4px;
+  border-radius: 8px 8px 0 0;
+  font-size: inherit;
+  line-height: 1.25;
+  text-align: start;
+  white-space: normal;
+  color: var(--pri);
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 1px 100% / 6px 4px repeat-x;
+}
+.vg #a-phrase button:hover {
+  background-color: color-mix(in srgb, var(--pri) 9%, transparent);
+}
+.vg #a-phrase [aria-expanded="true"] {
+  color: var(--onpc);
+  background-color: var(--pc);
+}
+#a-boutons {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.vg #a-boutons button {
+  font-size: 14px;
+}
+#a-choix {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0 4px;
+}
+#a-choix input[type="range"] {
+  flex: 0 1 420px;
+}
+@media (pointer: fine) {
+  .vg #ajout :is(#a-boutons, #a-choix) button,
+  #ajout :is(#a-boutons, #a-choix) button {
+    min-height: 36px;
+    font-size: 14px;
+  }
+}
+#a-bilan {
+  grid-column: 1 / -1;
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+
+@media (max-width: 699px) {
+  #ajout {
+    inset: auto 0 0;
+    align-items: center;
+    border-radius: 20px 20px 0 0;
+  }
+  #a-phrase {
+    grid-column: 1 / -1;
+    font-size: 18px;
+    line-height: 36px;
+  }
+  #a-boutons {
+    grid-area: auto;
+  }
+  #a-bilan {
+    grid-column: 1;
+    line-height: 18px;
+  }
+}
