@@ -45,6 +45,8 @@ export const fmt = (h) => {
   m %= 60;
   return heures ? `${heures} h${m ? ` ${String(m).padStart(2, "0")}` : ""}` : `${m} min`;
 };
+// « +1 h », « −30 min ».
+export const ecart = (h, ecrire = fmt) => (h > 0 ? "+" : "−") + ecrire(Math.abs(h));
 // « 1:30 » quand la place manque.
 export const fmtCourt = (h) =>
   innerWidth >= 900

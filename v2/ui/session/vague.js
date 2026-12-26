@@ -1,11 +1,12 @@
 // La vague : une couche par cours, une semaine par colonne. On la tire par
 // semaine. Épinglée en petit quand on défile, et dans les fiches.
-import { agir, apercu, fantome, garde, poserFantome, vue } from "./etat.js";
+import { agir, apercu, fantome, garde, poserFantome, ui, vue } from "./etat.js";
 import {
   $,
   $$,
   couleur,
   dire,
+  ecart,
   esc,
   fmt,
   jourLong,
@@ -79,7 +80,7 @@ export function dessiner() {
   let dessin = "";
   montre.couches.forEach((c, n) => {
     const haut = plus(pile, courbe(c));
-    dessin += `<path d="${bande(haut, pile)}" fill="${couleur(n)}" stroke="var(--sky)" stroke-width="1.5"/>`;
+    dessin += `<path d="${bande(haut, pile)}" fill="${couleur(n)}" stroke="var(--sky)" stroke-width="1.5"${ui.ajout && ui.ajout.cours !== n ? ' opacity=".5"' : ""}/>`;
     pile = haut;
   });
   // Le retard, hachuré, en haut de la vague.
@@ -90,6 +91,8 @@ export function dessiner() {
   // La vague d'avant, un moment.
   if (fantome && fantome.total.length === W && fantome !== vue) {
     const avant = fantome.couches.map(courbe).reduce(plus, plat);
+    // Pendant « Ajouter des heures », le vide laissé par ce qui s'allège.
+    if (ui.ajout) o += `<path clip-path="url(#fu)" d="${bande(combiner(avant, pile, Math.max), pile)}" fill="var(--ink)" opacity=".13"/>`;
     o += `<path clip-path="url(#fu)" d="M${trace(avant, x, Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0 5"/>`;
   }
 
@@ -124,6 +127,7 @@ export function dessiner() {
       ? `<path class="lx" d="M${x} 34V${g.bas}" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 6" opacity=".8"/>`
       : `<circle cx="${x}" cy="${g.bas}" r="5.5" fill="${couleur(i.c)}" stroke="var(--ink)" stroke-width="1.5"/>`;
   }
+  if (ui.ajout) o += ecarts();
   svg.innerHTML = dernier = o;
   petite();
 
@@ -138,6 +142,21 @@ export function dessiner() {
     poi.setAttribute("aria-valuemax", Math.round(ymax));
     poi.setAttribute("aria-valuetext", `Semaine du ${dire(lundi(sel))}, ${fmt(v)}`);
   }
+}
+
+// « +2 h », « −1 h 15 » : ce que l'aperçu change, semaine par semaine. Sur un
+// petit écran, seulement la plus grosse hausse et la plus grosse baisse.
+function ecarts() {
+  const e = vue.total.map((h, w) => quart(h - garde.total[w]));
+  const large = G.X(vue.w0 + 1) - G.X(vue.w0) >= 62;
+  const gros = [e.indexOf(Math.max(...e)), e.lastIndexOf(Math.min(...e))];
+  return e
+    .map((h, w) => {
+      if (!h || !(large || gros.includes(w))) return "";
+      const y = Math.max(G.haut + 4, G.Y(Math.max(vue.total[w], garde.total[w])) - 9);
+      return `<text class="ecart" text-anchor="middle" x="${(G.X(w) + G.X(w + 1)) / 2}" y="${y}">${ecart(h)}</text>`;
+    })
+    .join("");
 }
 
 // La place d'une échéance sur la vague, en semaines ; null hors de la vague.
@@ -192,7 +211,7 @@ const memeForme = (a, b) => JSON.stringify([a.couches, a.retard]) === JSON.strin
 export function vagues(directe = false) {
   cancelAnimationFrame(anim);
   const but = enCouleur(vue);
-  if (!tire) ymax = Math.max(12, vue.max * 1.2, Math.max(...vue.total) + 2.5);
+  if (!tire) ymax = Math.max(12, vue.max * 1.2, Math.max(...vue.total, ...(ui.ajout ? garde.total : [])) + 2.5);
   const pareille = montre && montre.total.length === but.total.length && montre.couches.length === but.couches.length;
   if (!pareille || tire || directe || sansMouvement.matches || memeForme(montre, but)) {
     montre = but;
@@ -457,7 +476,7 @@ svg.addEventListener("pointerdown", (v) => {
   const w = semaineSous(v.clientX - svg.getBoundingClientRect().left);
   choisirSemaine(w);
   glisse = true;
-  if (v.pointerType !== "mouse") return;
+  if (v.pointerType !== "mouse" || ui.ajout) return;
   v.preventDefault();
   svg.setPointerCapture(v.pointerId);
   if (w >= vue.w0) tirer(v, w);
