@@ -121,7 +121,8 @@ les travaux par leur titre, jamais par leur numéro. Si tout est clair, « quest
 - « choix » d'une question : les parties entre lesquelles il doit choisir, six au plus. Une \
 seule si tu sais laquelle et qu'il manque juste son %. Aucune si la question porte sur autre chose.
 - « heures » et « pourcent » d'une question : le temps ou le % qu'il dit pour la partie à \
-choisir, sinon null. Ce temps ne va pas dans « temps ».
+choisir, sinon null. Ce temps ne va pas dans « temps ». S'il dit un temps sans %, ne demande \
+pas le % en plus : l'app l'estime avec « heures ».
 
 Réponds seulement par cet objet JSON, sans texte autour :
 {{\"parties\": [{{\"travail\": \"t1\", \"partie\": 1, \"pourcent\": 70, \"qui\": null}}], \

@@ -2,7 +2,7 @@
 // propose des %, et rien ne change avant « Mettre à jour ».
 import { entrer } from "../mouvement.js";
 import { agir, vue } from "./etat.js";
-import { $, $$, couleur, esc, fmt, jourLong, nom, travail } from "./outils.js";
+import { $, $$, couleur, dire, esc, fmt, jourLong, maj, nom, travail } from "./outils.js";
 import { clic, db, fermer, fiche, ouvrir, titrer } from "./fiches.js";
 import { brancherGlissiere, glissiere } from "./glissiere.js";
 
@@ -30,6 +30,44 @@ const partieDe = (c) => travail(c.id)?.parties.find((s) => s.nom === c.partie);
 // « Boîtier » ne dit rien tout seul, « Faire le labo » n'ajoute rien.
 const nomDe = (c) => (travail(c.id).parties.length > 1 ? c.partie : nom(travail(c.id)));
 
+// Le % de départ : celui que Claude vient de comprendre, sinon celui du plan.
+const pareil = (c) => (x) => x.id === c.id && x.partie === c.partie;
+const dejaCompris = (compris, c) => compris.parties.find((x) => pareil(c)(x) && !x.ote);
+const actuel = (compris, c) => (dejaCompris(compris, c) ?? partieDe(c)).p;
+
+// Le % après une réponse : celui qu'il a dit, sinon estimé avec le temps
+// passé. `null` : il faut le demander.
+export function estimer(q, c, p = partieDe(c).p) {
+  if (q.p != null) return q.p;
+  const { h } = partieDe(c);
+  return q.h && h ? Math.min(100, Math.round(p + (100 * q.h) / h)) : null;
+}
+
+// Les choix d'une question, sans le début que tous les titres répètent.
+export function etiquettes(choix) {
+  const travaux = choix.map((c) => travail(c.id));
+  if (travaux.every((i) => i === travaux[0])) return choix.map((c) => c.partie);
+  const debut = `${travaux[0].titre.split(" : ")[0]} : `;
+  const commun = travaux.every((i) => i.titre.startsWith(debut));
+  return travaux.map((i, k) => {
+    const court = commun ? { ...i, titre: maj(i.titre.slice(debut.length)) } : i;
+    // Deux cours : `nom` ajoute le sien à chacun.
+    const titre = commun && travaux.every((x) => x.c === i.c) ? court.titre : nom(court);
+    return i.parties.length > 1 ? `${titre}, ${choix[k].partie}` : titre;
+  });
+}
+
+// Ajoute une réponse à ce que Claude a compris, sans rien modifier sur place.
+function retenir(compris, q, c, p) {
+  const autres = compris.parties.filter((x) => !pareil(c)(x));
+  const estime = !!q.h && q.p == null && p === estimer(q, c, actuel(compris, c));
+  const h = q.h ? q.h + (compris.temps.find(([id]) => id === c.id)?.[1] ?? 0) : 0;
+  return {
+    parties: [...autres, { ...c, p, note: dejaCompris(compris, c)?.note, estime }],
+    temps: h ? [...compris.temps.filter(([id]) => id !== c.id), [c.id, h]] : compris.temps,
+  };
+}
+
 export function raconter(d) {
   // `pas` : ce que la fiche montre. `avant` : les pas où « Retour » revient.
   let e = { pas: "ecrire", texte: localStorage.getItem(CLE) ?? "", erreur: "", passe: "" };
@@ -48,10 +86,19 @@ export function raconter(d) {
     const ici = fiche;
     aller({ pas: "lire", dit, montre });
     try {
-      const { questions, ...compris } = await invoke("raconter", { texte: dit, d });
+      const { parties, temps, questions } = await invoke("raconter", { texte: dit, d });
+      let compris = { parties, temps };
+      const reste = [];
+      for (const q of questions) {
+        const choix = q.choix.filter(partieDe);
+        // Une seule partie possible et son % se calcule : rien à demander.
+        const p = choix.length === 1 ? estimer(q, choix[0], actuel(compris, choix[0])) : null;
+        if (p == null) reste.push({ ...q, choix });
+        else compris = retenir(compris, q, choix[0], p);
+      }
       if (fiche !== ici) return;
       // « Retour » saute l'attente et ramène à ce qu'on a écrit.
-      e = { ...e, compris, reste: questions, passe: "" };
+      e = { ...e, compris, reste, passe: "" };
       suivre();
     } catch (erreur) {
       if (fiche !== ici) return;
@@ -62,7 +109,7 @@ export function raconter(d) {
   };
   // La prochaine question, sinon le bilan.
   const suivre = () => {
-    e = { ...e, pas: e.reste.length ? "question" : "bilan", erreur: "", reponse: "" };
+    e = { ...e, pas: e.reste.length ? "question" : "bilan", erreur: "", vise: null, valeur: null, libre: false, reponse: "" };
     changer(1);
   };
   const repondre = (reponse, suite) => {
@@ -71,6 +118,10 @@ export function raconter(d) {
     e = { ...e, reste, dit: `${e.dit.trim()}\nTa question : ${q.texte}\nMa réponse : ${reponse}`, ...suite };
     suivre();
   };
+  const choisir = (c, p) =>
+    p == null
+      ? aller({ vise: c })
+      : repondre(`${nom(travail(c.id))}, ${c.partie} : ${p} %`, { compris: retenir(e.compris, e.reste[0], c, p) });
 
   const pas = {
     ecrire() {
@@ -88,10 +139,12 @@ export function raconter(d) {
     lire: () => patienter("Claude lit ton texte…", e.montre),
     question() {
       const [q] = e.reste;
-      enMots(q);
+      const c = e.vise ?? (q.choix.length === 1 ? q.choix[0] : null);
+      if (c) combien(q, c);
+      else lequel(q);
       clic("#rr", retour);
       clic("#rp", () => {
-        const reste = q.h ? `${fmt(q.h)} pas comptées.` : "";
+        const reste = c ? `${nomDe(c)} reste à ${actuel(e.compris, c)} %.` : q.h ? `${fmt(q.h)} pas comptées.` : "";
         repondre("je passe cette question", { passe: `${e.passe} ${reste}`.trim() });
       });
     },
@@ -113,9 +166,30 @@ export function raconter(d) {
     },
   };
 
-  function enMots(q) {
-    db.innerHTML = `${question(q.texte)}<textarea id="rq" class="nu" rows="2" aria-label="Ta réponse" placeholder="Écris ta réponse"></textarea>
-      ${erreur(e)}${deja()}${bas(RETOUR, PASSER + CONTINUER)}`;
+  // Choisir une partie en la touchant, ou répondre en mots.
+  function lequel(q) {
+    const libre = e.libre || !q.choix.length;
+    const noms = etiquettes(q.choix);
+    const meme = new Set(q.choix.map((c) => c.id)).size === 1;
+    db.innerHTML = `${question(q.texte)}<div class="reps">${q.choix
+      .map((c, k) => {
+        const cote = meme ? `${actuel(e.compris, c)} %` : dire(travail(c.id).d);
+        return `<button type="button" data-r="${k}"><span>${esc(noms[k])}</span><span class="s">${cote}</span></button>`;
+      })
+      .join("")}${
+      libre
+        ? `<textarea id="rq" class="nu" rows="2" aria-label="Ta réponse" placeholder="Écris ta réponse"></textarea>`
+        : '<button type="button" class="txt" id="rl">Écrire ma réponse</button>'
+    }</div>${erreur(e)}${deja()}${bas(RETOUR, PASSER + (libre ? CONTINUER : ""))}`;
+    for (const b of $$("[data-r]", db)) {
+      const c = q.choix[+b.dataset.r];
+      b.addEventListener("click", () => choisir(c, estimer(q, c, actuel(e.compris, c))));
+    }
+    clic("#rl", () => {
+      e.libre = true;
+      fiche.peindre();
+    });
+    if (!libre) return;
     const champ = $("#rq");
     champ.value = e.reponse;
     champ.focus();
@@ -131,6 +205,20 @@ export function raconter(d) {
       v.preventDefault();
       envoyer();
     });
+  }
+
+  function combien(q, c) {
+    const p = actuel(e.compris, c);
+    e.valeur ??= p;
+    db.innerHTML = `${question(e.vise ? "À combien es-tu rendu ?" : q.texte)}
+      <p class="s">${esc(nomDe(c))} était à ${p} %. Tire la barre.</p>
+      <p class="gros"><output aria-live="off">${e.valeur} %</output></p>${glissiere(nomDe(c), e.valeur, p, couleur(travail(c.id).c))}
+      ${deja()}${bas(RETOUR, PASSER + CONTINUER)}`;
+    brancherGlissiere($("#db .gli"), (v) => {
+      e.valeur = v;
+      $("#db output").textContent = `${v} %`;
+    });
+    clic("#es", () => choisir(c, e.valeur));
   }
 
   const deja = () => {
@@ -219,7 +307,7 @@ function proposition(compris, { titre, intro, fin = "", retour, garder }) {
         const h = parties.findIndex((x) => x.id === c.id && !x.ote) === k && temps.find(([id]) => id === c.id)?.[1];
         const notes = [i.parties.length > 1 ? nom(i) : c.partie, c.note, h && `${fmt(h)} notées`];
         return `<section class="bil${c.ote ? " ote" : ""}"><p class="rang serre"><span class="large">${esc(nomDe(c))}</span><b data-e="${k}">${ecart(c)}</b></p>
-          <div class="rang serre"><p class="s large">${esc(notes.filter(Boolean).join(" · "))}</p><button type="button" class="lien s" data-o="${k}" aria-label="${c.ote ? "Remettre" : "Enlever"} ${esc(nomDe(c))}">${c.ote ? "Remettre" : "Enlever"}</button></div>
+          <div class="rang serre"><p class="s large">${esc(notes.filter(Boolean).join(" · "))}${c.estime ? "<span> · % estimé</span>" : ""}</p><button type="button" class="lien s" data-o="${k}" aria-label="${c.ote ? "Remettre" : "Enlever"} ${esc(nomDe(c))}">${c.ote ? "Remettre" : "Enlever"}</button></div>
           ${c.ote ? "" : glissiere(nomDe(c), c.p, partieDe(c).p, couleur(i.c))}</section>`;
       })
       .join("")}
@@ -228,7 +316,8 @@ function proposition(compris, { titre, intro, fin = "", retour, garder }) {
   $$(".gli", db).forEach((g, n) => {
     const c = parties.filter((x) => !x.ote)[n];
     brancherGlissiere(g, (p) => {
-      c.p = p;
+      Object.assign(c, { p, estime: false });
+      g.parentElement.querySelector(".s span")?.remove();
       $(`#db [data-e="${parties.indexOf(c)}"]`).textContent = ecart(c);
     });
   });
