@@ -1,7 +1,8 @@
 // « Ajouter des heures » : une phrase dont on touche les mots, dans une bande
 // au bas de la page. La vague et la semaine restent visibles et suivent chaque
 // mot ; rien n'est gardé avant « Garder ».
-import { agir, apercu, garde, oublierApercu, poserFantome, ui, vue } from "./etat.js";
+import { annulerBande, fermerBande, finirBande, ouvrirBande, placerBande } from "./bande.js";
+import { apercu, garde, ui, vue } from "./etat.js";
 import {
   $,
   $$,
@@ -51,8 +52,6 @@ const cle = () => `k${Date.now().toString(36)}${Math.random().toString(36).slice
 // La règle qu'on écrit, et le mot ouvert.
 let r = null;
 let mot = null;
-let retour = 0;
-let jourVu = null;
 
 const faisables = (d) =>
   garde.travaux.filter((i) => i.actif && d < trop_tard(i) && i.reste > 0.2).sort((a, b) => a.d - b.d);
@@ -76,33 +75,18 @@ function ouvrir(regle) {
   r = regle;
   mot = null;
   zone.innerHTML = "";
-  retour = scrollY;
-  jourVu = ui.jour;
-  ui.ajout = { serie: r.cle, cours: numeroDuCours(r) };
-  $("#snk").hidden = true;
   $("#a-garder").disabled = true;
   $("#a-oter").hidden = !!r.neuve;
-  for (const el of $$("[data-ajout]")) el.hidden = false;
-  figer(true);
-  poserFantome();
-  placer();
+  ouvrirBande("ajout", { serie: r.cle, cours: numeroDuCours(r) }, montrer);
+  placerBande();
   montrer(true);
   bande.focus({ preventScroll: true });
 }
 
-function figer(oui) {
-  document.body.classList.toggle("regle", oui);
-  for (const el of $$(".barre-haut, #flags, #onglets, .tabs, .cols")) el.inert = oui;
-}
-
-function fermerLAjout() {
+function fermer(quitter) {
   if (!r) return;
-  r = ui.ajout = null;
-  for (const el of $$("[data-ajout]")) el.hidden = true;
-  figer(false);
-  document.body.style.removeProperty("--mer");
-  oublierApercu();
-  scrollTo(0, retour);
+  r = null;
+  quitter();
   $("#plu")?.focus({ preventScroll: true });
 }
 
@@ -117,19 +101,12 @@ async function garder() {
 }
 
 async function finir(geste, message) {
-  const { ajout } = ui;
-  ui.ajout = null;
   $("#a-garder").disabled = true;
-  if (await agir(geste, message)) return fermerLAjout();
-  if (!r) return;
-  ui.ajout = ajout;
-  montrer();
+  if (await finirBande(geste, message)) fermer(fermerBande);
+  else if (r) montrer();
 }
 
-const annuler = () => {
-  ui.jour = jourVu;
-  fermerLAjout();
-};
+const annuler = () => fermer(annulerBande);
 $("#a-annuler").addEventListener("click", annuler);
 $("#a-garder").addEventListener("click", garder);
 $("#a-oter").addEventListener("click", () =>
@@ -139,23 +116,6 @@ addEventListener("keydown", (v) => {
   if (v.key !== "Escape" || !r) return;
   if (mot) choisir(null);
   else annuler();
-});
-
-// La vague prend la hauteur qui reste au-dessus de la bande.
-function placer() {
-  const etroit = innerWidth < 700;
-  const libre = innerHeight - bande.offsetHeight + zone.offsetHeight - (etroit ? 56 : 58);
-  ui.ajout.pile = libre < 430 ? 80 : libre < 540 ? 110 : libre < 640 ? 140 : 180;
-  const bas = $("#sj").getBoundingClientRect().bottom - $(".sem").getBoundingClientRect().top;
-  // 26 : le haut de la pile, 18 : la ligne « +1 h » des jours.
-  const autre = $(".mer").offsetHeight - $("#mer").offsetHeight + bas - $(".pile").offsetHeight + ui.ajout.pile + 26 + 18;
-  document.body.style.setProperty("--mer", `${Math.max(150, Math.min(360, libre - autre))}px`);
-  scrollTo(0, $(".mer").offsetTop);
-}
-addEventListener("resize", () => {
-  if (!r) return;
-  placer();
-  montrer();
 });
 
 // ---- L'effet, à chaque changement --------------------------------------------------
