@@ -215,17 +215,39 @@ beforeEach(() => {
   for (const k in garde) delete garde[k];
 });
 
-test("écrire, attendre, puis voir ce que Claude a compris", async () => {
-  await demander("Fini, et du projet.", { parties: [FINI], questions: [LEQUEL] }, { parties: [FINI] });
-  assert.match(texte(), /Claude demande.*Quelle partie du projet/);
-  taper("#rq", "La présentation");
-  db.querySelector("#rp").jouer("click");
-  assert.match(texte(), /Claude lit ton texte….*Fini, et du projet/);
+test("une question à la fois, en mots, et tout est relu avec la réponse", async () => {
+  await demander("Fini, et du projet.", { parties: [FINI], questions: [LEQUEL, q("Autre chose ?", [])] }, { parties: [FINI] });
+  assert.equal(titre(), "Quelle partie du projet ?");
+  assert.match(texte(), /Laboratoire 1 : rapport à 100 %/);
+  assert.doesNotMatch(texte(), /Autre chose/);
+  await toucher("#rp");
+  assert.equal(titre(), "Autre chose ?");
+  await toucher("#es");
+  assert.equal(document.activeElement, db.querySelector("#rq"), "une réponse vide n'est pas envoyée");
+  taper("#rq", "Non");
+  db.querySelector("#rq").jouer("keydown", { key: "a" });
+  db.querySelector("#rq").jouer("keydown", { key: "Enter" });
+  assert.match(texte(), /Claude lit ton texte….*Non/);
   await fini();
-  assert.match(appels.at(-1)[1].texte, /Ma réponse : La présentation$/);
+  assert.equal(
+    appels.at(-1)[1].texte,
+    `Fini, et du projet.\nTa question : ${LEQUEL.texte}\nMa réponse : je passe cette question\nTa question : Autre chose ?\nMa réponse : Non`,
+  );
   await toucher("#ro");
   assert.deepEqual(rendu().rendus, [{ id: "labo", parties: { "Faire le labo": 100 }, h: 0 }]);
   assert.deepEqual(garde, {}, "le texte est oublié une fois gardé");
+});
+
+test("« Retour » revient d'un pas, puis au texte, sans repasser par l'attente", async () => {
+  await demander("Le projet a avancé.", { questions: [LEQUEL] });
+  await toucher("#rp");
+  assert.equal(titre(), "Rien ne change");
+  assert.match(texte(), /30 min pas comptées/);
+  await toucher("#rr");
+  assert.equal(titre(), LEQUEL.texte);
+  assert.equal(mouvements.at(-1), "translateX(-24px)");
+  await toucher("#rr");
+  assert.equal(db.querySelector("#rt").value, "Le projet a avancé.");
 });
 
 test("une barre se tire par bonds de 5, au clavier par 1 ; enlever se défait", async () => {
@@ -268,6 +290,49 @@ test("une barre lâchée garde le % montré, pour le clavier", async () => {
   assert.equal(+curseur.value, 70);
 });
 
+test("« Mettre à jour » ne compte qu'une fois", async () => {
+  await demander("Fini.", { parties: [FINI] });
+  await toucher("#ro");
+  assert.equal(fiche.open, false);
+  await demander("Fini.", { parties: [FINI] });
+  const b = db.querySelector("#ro");
+  b.jouer("click");
+  assert.equal(b.disabled, true);
+  await fini();
+});
+
+test("une erreur ne reste pas affichée plus loin, ni au retour", async () => {
+  await demander("Du projet.", { questions: [LEQUEL, q("Autre ?", [CH3, CH4])] }, "Raté.");
+  taper("#rq", "Bof");
+  await toucher("#es");
+  assert.match(texte(), /Raté/);
+  await toucher("#rp");
+  assert.equal(titre(), "Autre ?");
+  assert.doesNotMatch(texte(), /Raté/);
+  await toucher("#rr");
+  assert.doesNotMatch(texte(), /Raté/);
+});
+
+test("une partie enlevée ne laisse pas un crochet tout seul", async () => {
+  await demander("Fini.", { parties: [FINI], questions: [LEQUEL] });
+  await toucher("#rp");
+  await toucher('[data-o="0"]');
+  await toucher("#rr");
+  assert.equal(db.querySelector(".deja"), null);
+});
+
+test("relire tout remet à zéro ce qui était passé, et dit un temps perdu", async () => {
+  await demander("Du projet.", { questions: [LEQUEL, q("Autre ?", [])] }, { temps: [["exam", 2]], questions: [LEQUEL] }, { temps: [["exam", 2]], questions: [q("Autre ?", [])] });
+  await toucher("#rp");
+  taper("#rq", "Non");
+  await toucher("#es");
+  assert.equal(titre(), LEQUEL.texte);
+  await toucher("#rr");
+  await toucher("#es");
+  await toucher("#rp");
+  assert.match(texte(), /Examen <intra> : 2 h pas comptées/);
+});
+
 test("Claude qui échoue ramène au texte, avec la raison", async () => {
   await demander("Bonjour.", "Claude Code n'a pas pu répondre.");
   assert.equal(db.querySelector("#rt").value, "Bonjour.");
@@ -278,9 +343,7 @@ test("Claude qui échoue ramène au texte, avec la raison", async () => {
   taper("#rt", "Bof.");
   reponses = [{}];
   await toucher("#es");
-  assert.match(texte(), /n'a reconnu aucune partie/);
-  await toucher("#rr");
-  assert.equal(db.querySelector("#rt").value, "Bof.");
+  assert.equal(titre(), "Claude n'a reconnu aucune partie");
 });
 
 test("fermer pendant l'attente ne rouvre rien et garde le texte", async () => {
@@ -314,4 +377,17 @@ test("vérifier LearnHarness : même bilan, ou rien à changer, ou réessayer", 
   assert.equal(titre(), "Rien à changer");
   await toucher("#ea");
   assert.equal(fiche.open, false);
+});
+
+test("le deuxième clic d'un double-clic ne touche pas ce qui vient d'apparaître", () => {
+  raconter(20838);
+  const [bouton, nouveau] = [{}, {}];
+  const joue = (nom, detail, target) => {
+    let arrete = 0;
+    db.jouer(nom, { detail, target, stopPropagation: () => arrete++ });
+    return arrete;
+  };
+  assert.equal(joue("mousedown", 1, bouton) + joue("click", 1, bouton), 0);
+  assert.deepEqual([joue("mousedown", 2, nouveau), joue("click", 2, nouveau)], [1, 1]);
+  assert.equal(joue("mousedown", 2, bouton), 0, "une barre se reprend, un mot se choisit");
 });

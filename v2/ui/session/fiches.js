@@ -73,6 +73,22 @@ dlg.addEventListener("close", () => {
 $("#dx").addEventListener("click", fermer);
 dlg.addEventListener("click", (v) => v.target === dlg && fermer());
 
+// D'un pas à l'autre, les boutons changent sous le curseur : le deuxième clic
+// d'un double-clic ne compte que sur ce que le premier a touché.
+let premier;
+for (const nom of ["mousedown", "click"]) {
+  db.addEventListener(
+    nom,
+    (v) => {
+      if (v.detail < 2) premier = v.target;
+      if (v.target === premier || dlg.dataset.pas !== "oui") return;
+      v.preventDefault();
+      v.stopPropagation();
+    },
+    true,
+  );
+}
+
 export const titrer = (t) => ($("#dt").textContent = t);
 export const clic = (id, f) => $(id)?.addEventListener("click", f);
 export const boutonsDuBas = () =>
