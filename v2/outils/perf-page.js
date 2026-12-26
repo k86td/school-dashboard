@@ -49,12 +49,13 @@
   const cliquer = (geste, bouton) => mesurer(geste, () => bouton.click());
 
   // Tirer une poignée : pas à pas, puis sans attendre, puis la lâcher.
-  async function tirer(geste, poignee) {
+  async function tirer(geste, poignee, deCote = false) {
     await calme();
     const { x, y, width, height } = poignee.getBoundingClientRect();
     const souris = (type, u) => {
-      const ou = { clientX: x + width / 2, clientY: y + height / 2 + 8 + 30 * Math.sin(u * Math.PI) };
-      poignee.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", ...ou }));
+      const [dx, dy] = deCote ? [40 * Math.abs(Math.sin(8 * u * Math.PI)), 0] : [0, 8 + 30 * Math.sin(u * Math.PI)];
+      const ou = { clientX: x + width / 2 + dx, clientY: y + height / 2 + dy };
+      poignee.dispatchEvent(new PointerEvent(type, { bubbles: deCote, pointerId: 1, pointerType: "mouse", ...ou }));
     };
     souris("pointerdown", 0);
     for (let i = 1; i <= 15; i++) {
@@ -105,6 +106,14 @@
       q("[data-mot=quoi]").click();
       await cliquer("Ajouter des heures : changer un mot", q("#a-choix [aria-pressed=false]"));
       await cliquer("Ajouter des heures : annuler", q("#a-annuler"));
+    }
+    q("#tp").click();
+    for (let tour = 0; tour < 3; tour++) {
+      await cliquer("Révisions courtes : ouvrir", q("#rt0"));
+      q("#r-phrase [data-m=h]").click();
+      await cliquer("Révisions courtes : changer la durée", q("#r-choix [aria-pressed=false]"));
+      await tirer("Révisions courtes : tirer un point", [...document.querySelectorAll(".lg:last-child i")].at(1), true);
+      await cliquer("Révisions courtes : annuler", q("#r-annuler"));
     }
     await pause(7000);
     for (let tour = 0; tour < 3; tour++) await suivre("Défiler Session", (u) => scrollTo(0, 1000 * u));

@@ -1,13 +1,13 @@
-// Les gestes sur les lignes des révisions courtes : toucher un point permet de
-// l'enlever, toucher la ligne en ajoute un.
+// Les gestes sur les lignes des révisions courtes : tirer un point change ses
+// jours, toucher un point permet de l'enlever, toucher la ligne en ajoute un.
 // Une bulle dit toujours ce que le geste fait, et pour qui.
 import { ui, vue } from "./etat.js";
 import { enListe, nomDuCours } from "./mots.js";
 import { $, $$, dire, esc } from "./outils.js";
-import { appliquer, chapitresDe, duChapitre, JOURS_MAX, nettoyer, RAPPELS_MAX, rappel } from "./reglage.js";
+import { appliquer, chapitresDe, dernierExamen, duChapitre, JOURS_MAX, nettoyer, prochain, RAPPELS_MAX, rappel } from "./reglage.js";
 import { milieu, nomCourt, points, zone } from "./lignes.js";
 import { essayer, reglage } from "./retention.js";
-import { jourSous } from "./vague.js";
+import { jourSous, poserTire } from "./vague.js";
 
 const bulle = $("#r-bulle");
 // La ligne dont la bulle reste ouverte, et le geste en cours.
@@ -83,7 +83,10 @@ function fixer(piste, o) {
   eclairer(q, l);
   o.classList.add("pris");
   montrer(piste, q.d, `${texte(q, l, "Vaut pour")}<button type="button">Enlever</button>`, true);
-  bulle.querySelector("button").addEventListener("click", () => enlever(l, q));
+  bulle.querySelector("button").addEventListener("click", () => {
+    piste.focus({ focusVisible: false, preventScroll: true });
+    enlever(l, q);
+  });
 }
 
 // ---- Enlever, ajouter --------------------------------------------------------
@@ -134,10 +137,16 @@ function survoler(piste, v) {
   cacher();
   const l = ligneDe(piste);
   const o = proche(piste, v);
-  piste.style.cursor = o ? "pointer" : "";
+  piste.style.cursor = o ? "grab" : "";
   if (o) {
     eclairer(o.q, l);
-    return montrer(piste, o.q.d, texte(o.q, l, "Vaut pour"));
+    return montrer(piste, o.q.d, texte(o.q, l, "Tire pour changer"));
+  }
+  if (l.ch && Math.abs(piste.getBoundingClientRect().left + milieu(l.ch.jour) - v.clientX) < 9) {
+    const [quand, pourquoi] = l.ch.prevu
+      ? ["fini vers le", "Selon ton plan. Ce sera le jour où il atteint 100 %"]
+      : ["fini le", "Il a atteint 100 % ce jour-là"];
+    return montrer(piste, l.ch.jour, dit(`<b>Jour 0 : ${esc(l.nom)} ${quand} ${dire(l.ch.jour)}</b>`, pourquoi));
   }
   const q = aAjouter(l, jourDe(piste, v));
   if (!q) return;
@@ -149,16 +158,50 @@ function prendre(piste, v) {
   if (v.button) return;
   const o = proche(piste, v);
   // Une bulle ouverte se ferme d'abord : toucher à côté n'ajoute rien.
-  pris = { o, x: v.clientX, ferme: fixe !== null };
+  pris = { o, q: o?.q, x: v.clientX, base: reglage.r, jour: ui.jour, bouge: false, ferme: fixe !== null };
   piste.setPointerCapture(v.pointerId);
   v.preventDefault();
+}
+
+function tirer(piste, v) {
+  const { o, q, base } = pris;
+  if (!o) return;
+  const l = ligneDe(piste);
+  if (!pris.bouge) {
+    if (Math.abs(v.clientX - pris.x) < 4) return;
+    pris.bouge = true;
+    cacher();
+    fixe = piste;
+    zone.classList.add("tire");
+    // La vague suit le doigt ; la semaine, longue à dessiner, suit de plus loin.
+    poserTire({ vague: true, bouger() {} });
+    eclairer(q, l);
+    o.classList.add("pris");
+    for (const x of $$(".lie", zone)) ombre(x.parentElement, x.q.d);
+  }
+  const debut = Math.max(q.ch.jour + 1, vue.aujourdhui);
+  const d = Math.max(debut, Math.min(dernierExamen(vue, q.ch.c), q.ch.jour + JOURS_MAX, jourDe(piste, v)));
+  const n = d - q.ch.jour;
+  ui.jour = d;
+  essayer(changer(base, l, (liste) => liste.map((e) => (memeJour(q)(e) ? { ...e, n } : e))), false);
+  montrer(piste, d, texte({ ...q, d, n }, l, "Change"));
+}
+
+function detendre() {
+  if (!zone.classList.contains("tire")) return;
+  zone.classList.remove("tire");
+  poserTire(null);
 }
 
 function lacher(piste, v) {
   const geste = pris;
   pris = null;
+  detendre();
   if (!geste) return;
-  if (geste.o) {
+  if (geste.bouge) {
+    cacher();
+    essayer(propre(reglage.r));
+  } else if (geste.o) {
     if (geste.o.classList.contains("pris")) cacher();
     else fixer(piste, geste.o);
   } else if (geste.ferme) {
@@ -170,16 +213,87 @@ function lacher(piste, v) {
   }
 }
 
+// Échap, ou un geste interrompu : tout revient où c'était.
 export function abandonner() {
+  if (pris?.bouge) {
+    ui.jour = pris.jour;
+    essayer(pris.base);
+  }
   pris = null;
+  detendre();
   cacher();
 }
 
 export function brancherPiste(piste) {
   const ecouter = (nom, f) => piste.addEventListener(nom, (v) => f(piste, v));
   ecouter("pointerdown", prendre);
-  ecouter("pointermove", (p, v) => !pris && survoler(p, v));
+  ecouter("pointermove", (p, v) => (pris ? tirer(p, v) : survoler(p, v)));
   ecouter("pointerup", lacher);
   ecouter("pointercancel", abandonner);
   ecouter("pointerleave", () => !pris && !fixe && cacher());
+  ecouter("keydown", auClavier);
+  // Au clavier, la bulle suit le point choisi.
+  ecouter("focusin", (p, v) => {
+    const o = v.target.closest("i");
+    if (o?.matches(":focus-visible") && !pris) fixer(p, o);
+  });
+  ecouter("focusout", (p, v) => {
+    if (fixe === p && !pris && v.relatedTarget && !bulle.contains(v.relatedTarget)) cacher();
+  });
+}
+
+// ---- Au clavier --------------------------------------------------------------
+// ← → choisir, Maj + ← → déplacer, Suppr enlever, + ajouter.
+
+let occupe = false;
+async function auClavier(piste, v) {
+  if (!["ArrowLeft", "ArrowRight", "Delete", "Backspace", "+"].includes(v.key)) return;
+  v.preventDefault();
+  // Une touche tenue attend que le point soit arrivé.
+  if (occupe) return;
+  occupe = true;
+  await jouer(piste, v).finally(() => (occupe = false));
+}
+
+async function jouer(piste, v) {
+  const o = v.target.closest("i");
+  const liste = points(piste);
+  const rang = liste.indexOf(o);
+  const l = ligneDe(piste);
+  const pas = { ArrowLeft: -1, ArrowRight: 1 }[v.key];
+  const viser = (x) => {
+    if (!x) return;
+    for (const z of points(piste)) z.tabIndex = z === x ? 0 : -1;
+    x.focus();
+    fixer(piste, x);
+  };
+  if (v.key === "+") {
+    const ch = l.ch ?? o?.q.ch ?? chapitresDe(vue).find((x) => x.cours === l.cle);
+    const n = prochain(duChapitre(reglage.r, ch), Math.min(JOURS_MAX, l.fin - ch.jour));
+    const ajout = aAjouter({ ...l, ch }, ch.jour + n);
+    if (ajout) viser(await ajouter(piste, ajout));
+    return;
+  }
+  if (!o) return pas && viser(liste[0]);
+  const { q } = o;
+  if (pas && v.shiftKey) {
+    // On saute par-dessus un autre rappel, sans l'effacer.
+    const pris = duChapitre(reglage.r, q.ch).map((e) => e.n);
+    let n = q.d + pas - q.ch.jour;
+    while (pris.includes(n)) n += pas;
+    const d = q.ch.jour + n;
+    if (n < 1 || n > JOURS_MAX || d < vue.aujourdhui || d > l.fin) return;
+    ui.jour = d;
+    const fait = await essayer(
+      propre(changer(reglage.r, l, (e) => e.map((x) => (memeJour(q)(x) ? { ...x, n } : x)))),
+    );
+    if (fait) viser(points(piste).find((x) => x.q.ch.cle === q.ch.cle && x.q.n === n));
+  } else if (pas) {
+    viser(liste[rang + pas]);
+  } else {
+    if (!(await enlever(l, q))) return;
+    const reste = points(piste);
+    if (reste.length) viser(reste[Math.min(rang, reste.length - 1)]);
+    else piste.focus();
+  }
 }
