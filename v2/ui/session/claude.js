@@ -2,8 +2,9 @@
 // propose des %, et rien ne change avant « Mettre à jour ».
 import { entrer } from "../mouvement.js";
 import { agir, vue } from "./etat.js";
-import { $, $$, esc, fmt, jourLong, nom, pastille, somme, travail } from "./outils.js";
+import { $, $$, couleur, esc, fmt, jourLong, nom, travail } from "./outils.js";
 import { clic, db, fermer, fiche, ouvrir, titrer } from "./fiches.js";
+import { brancherGlissiere, glissiere } from "./glissiere.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -24,6 +25,10 @@ export const reglageClaude = () =>
 
 // Le texte en cours, gardé si la fiche se ferme.
 const CLE = "session-raconte";
+
+const partieDe = (c) => travail(c.id)?.parties.find((s) => s.nom === c.partie);
+// « Boîtier » ne dit rien tout seul, « Faire le labo » n'ajoute rien.
+const nomDe = (c) => (travail(c.id).parties.length > 1 ? c.partie : nom(travail(c.id)));
 
 export function raconter(d) {
   const e = { texte: localStorage.getItem(CLE) ?? "", dit: "", compris: null, attend: false, erreur: "" };
@@ -48,10 +53,10 @@ export function raconter(d) {
       return;
     }
     const { questions } = e.compris;
-    proposition(e, {
+    proposition(e.compris, {
       titre: e.compris.parties.length ? "Voici ce qui change" : "Rien de clair encore",
       intro: e.compris.parties.length
-        ? "Voici ce que Claude a compris. Corrige au besoin."
+        ? "Tire une barre pour corriger."
         : questions.length
           ? "Claude a besoin d'une précision."
           : "Claude n'a reconnu aucune partie de ton plan. Nomme-la comme dans le plan.",
@@ -60,9 +65,12 @@ export function raconter(d) {
             <label class="f ajout">Ta réponse<textarea id="rq" class="petite"></textarea></label>
             <button type="button" class="ton ajout" id="rp">Répondre</button></section>`
         : "",
-      retour: "Modifier le texte",
+      retour: () => {
+        e.compris = null;
+        fiche.peindre();
+      },
       garder: async () => {
-        if (await rendre(e, d, e.texte.trim())) localStorage.removeItem(CLE);
+        if (await rendre(e.compris, d, e.texte.trim())) localStorage.removeItem(CLE);
       },
     });
     clic("#rp", () => {
@@ -96,12 +104,12 @@ export function verifier() {
         return clic("#es", lire);
       }
       const vide = !e.compris.parties.length;
-      proposition(e, {
+      proposition(e.compris, {
         titre: vide ? "Rien à changer" : "Ce que tu maîtrises",
         intro: vide
           ? "Les % de ton plan vont avec tes réponses."
           : "D'après tes réponses. Un % gardé ici ne suit plus LearnHarness ; la fiche du travail permet d'y revenir.",
-        garder: () => rendre(e, vue.aujourdhui, "Vérifié avec Claude."),
+        garder: () => rendre(e.compris, vue.aujourdhui, "Vérifié avec Claude."),
       });
     },
     { pas: true },
@@ -112,6 +120,7 @@ export function verifier() {
 
 // ---- Les morceaux d'un pas -----------------------------------------------------
 
+const RETOUR = '<button type="button" class="txt" id="rr">Retour</button>';
 const CONTINUER = '<button type="button" class="fill" id="es">Continuer</button>';
 const question = (texte) => `<h2 id="dq" tabindex="-1">${esc(texte)}</h2>`;
 const bas = (gauche, droite) => `<div class="rang serre finir">${gauche}<span class="sp"></span>${droite}</div>`;
@@ -145,74 +154,57 @@ async function demander(e, commande, args) {
   if (fiche === ici) changer(1);
 }
 
-// Les % proposés, avec un curseur chacun.
-function proposition(e, { titre, intro, suite = "", retour, garder }) {
-  const { parties, temps } = e.compris;
-  const partie = (p) => travail(p.id).parties.find((s) => s.nom === p.partie);
+// Les % proposés, une barre chacun.
+function proposition(compris, { titre, intro, suite = "", retour, garder }) {
   // Un travail retiré ou une partie renommée entre-temps.
-  e.compris.parties = parties.filter((p) => travail(p.id) && partie(p));
-  const ids = [...new Set(e.compris.parties.map((p) => p.id))];
-  const apres = (i) =>
-    Math.round(
-      somme(
-        i.parties.map((s) => s.h * (e.compris.parties.find((p) => p.id === i.id && p.partie === s.nom)?.p ?? s.p)),
-      ) / (i.total || 1),
-    );
-  const total = (i) => `${i.fait} % → ${apres(i)} %`;
-  db.innerHTML = `${question(titre)}<p>${intro}</p>
-    ${ids
-      .map((id) => {
-        const i = travail(id);
-        const h = temps.find(([z]) => z === id)?.[1];
-        return `<section><p class="nom">${pastille(i)}<span>${esc(nom(i))}</span><span class="sp"></span><span data-tot="${esc(id)}">${total(i)}</span></p>
-          ${h ? `<p class="s">${fmt(h)} notées</p>` : ""}
-          ${e.compris.parties
-            .map((p, k) =>
-              p.id === id
-                ? `<div class="et"><div><p class="fort">${esc(p.partie)}</p><p class="s">avant : ${partie(p).p} %${p.note ? ` · ${esc(p.note)}` : ""}</p></div>
-                    <button type="button" class="txt" data-x="${k}">Enlever</button>
-                    <label><input type="range" min="0" max="100" step="5" value="${p.p}" data-q="${k}" aria-label="${esc(p.partie)}"><output>${p.p} %</output></label></div>`
-                : "",
-            )
-            .join("")}</section>`;
+  compris.parties = compris.parties.filter(partieDe);
+  const { parties, temps } = compris;
+  const ecart = (c) => {
+    const { p } = partieDe(c);
+    return c.ote ? "" : c.p === p ? `${p} %, inchangé` : `${p} → ${c.p} %`;
+  };
+  db.innerHTML = `${question(titre)}<p class="s">${intro}</p>
+    ${parties
+      .map((c, k) => {
+        const i = travail(c.id);
+        // Le temps va au travail : une fois, sur sa première partie.
+        const h = parties.findIndex((x) => x.id === c.id && !x.ote) === k && temps.find(([id]) => id === c.id)?.[1];
+        const notes = [i.parties.length > 1 ? nom(i) : c.partie, c.note, h && `${fmt(h)} notées`];
+        return `<section class="bil${c.ote ? " ote" : ""}"><p class="rang serre"><span class="large">${esc(nomDe(c))}</span><b data-e="${k}">${ecart(c)}</b></p>
+          <div class="rang serre"><p class="s large">${esc(notes.filter(Boolean).join(" · "))}</p><button type="button" class="lien s" data-o="${k}" aria-label="${c.ote ? "Remettre" : "Enlever"} ${esc(nomDe(c))}">${c.ote ? "Remettre" : "Enlever"}</button></div>
+          ${c.ote ? "" : glissiere(nomDe(c), c.p, partieDe(c).p, couleur(i.c))}</section>`;
       })
       .join("")}
     ${suite}
-    <div class="rang finir">${retour ? `<button type="button" class="txt" id="rr">${retour}</button>` : ""}<span class="sp"></span>${
-      ids.length
-        ? '<button type="button" class="fill" id="ro">Mettre à jour</button>'
-        : retour
-          ? ""
-          : '<button type="button" class="ton" id="ea">Fermer</button>'
-    }</div>`;
-  for (const g of $$("[data-q]", db)) {
-    g.addEventListener("input", () => {
-      const p = e.compris.parties[+g.dataset.q];
-      p.p = +g.value;
-      g.nextElementSibling.textContent = `${g.value} %`;
-      for (const t of $$("[data-tot]", db)) t.textContent = total(travail(t.dataset.tot));
+    ${bas(retour ? RETOUR : "", parties.length ? '<button type="button" class="fill" id="ro">Mettre à jour</button>' : retour ? "" : '<button type="button" class="ton" id="ea">Fermer</button>')}`;
+  $$(".gli", db).forEach((g, n) => {
+    const c = parties.filter((x) => !x.ote)[n];
+    brancherGlissiere(g, (p) => {
+      c.p = p;
+      $(`#db [data-e="${parties.indexOf(c)}"]`).textContent = ecart(c);
     });
-  }
-  for (const b of $$("[data-x]", db)) {
-    b.addEventListener("click", () => {
-      e.compris.parties.splice(+b.dataset.x, 1);
-      fiche.peindre();
-    });
-  }
-  clic("#rr", () => {
-    e.compris = null;
-    fiche.peindre();
   });
+  for (const b of $$("[data-o]", db)) {
+    b.addEventListener("click", () => {
+      const c = parties[+b.dataset.o];
+      c.ote = !c.ote;
+      fiche.peindre();
+      $(`#db [data-o="${b.dataset.o}"]`).focus();
+    });
+  }
+  if (parties.length) $("#ro").disabled = parties.every((c) => c.ote);
+  clic("#rr", retour);
   clic("#ea", fermer);
   clic("#ro", garder);
 }
 
-async function rendre(e, d, note) {
-  const ids = [...new Set(e.compris.parties.map((p) => p.id))];
+async function rendre(compris, d, note) {
+  const gardees = compris.parties.filter((p) => !p.ote);
+  const ids = [...new Set(gardees.map((p) => p.id))];
   const rendus = ids.map((id) => ({
     id,
-    parties: Object.fromEntries(e.compris.parties.filter((p) => p.id === id).map((p) => [p.partie, p.p])),
-    h: e.compris.temps.find(([z]) => z === id)?.[1] ?? 0,
+    parties: Object.fromEntries(gardees.filter((p) => p.id === id).map((p) => [p.partie, p.p])),
+    h: compris.temps.find(([z]) => z === id)?.[1] ?? 0,
   }));
   const message = (avant, apres) =>
     `${ids.map((id) => `${nom(travail(id, apres))} : ${travail(id, avant).fait} % → ${travail(id, apres).fait} %`).join(". ")}.`;
