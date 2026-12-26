@@ -633,7 +633,7 @@ fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
                 let k = cle_de_revision(&i.id, &s.nom, ecart);
                 let change = plan.rappels.get(&k).cloned().unwrap_or_default();
                 let due = change.jour.map_or(fin + ecart, |d| d.0);
-                let trop_tard = s.fini.is_some() && change.trop_tard == s.fini;
+                let trop_tard = change.ajoute.is_some_and(|d| due < d.0);
                 if change.fait || change.saute || trop_tard || due > dernier {
                     continue;
                 }

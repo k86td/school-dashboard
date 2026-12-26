@@ -386,8 +386,8 @@ pub struct Rappel {
     pub jour: Option<Jour>,
     pub fait: bool,
     pub saute: bool,
-    /// Son intervalle a été ajouté trop tard pour le chapitre fini ce jour-là.
-    pub trop_tard: Option<Jour>,
+    /// Son intervalle a été ajouté ce jour-là : due avant, elle ne revient pas.
+    pub ajoute: Option<Jour>,
 }
 
 /// Ce que l'app proposait la dernière fois, pour savoir le lendemain ce qui

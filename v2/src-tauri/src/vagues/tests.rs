@@ -955,12 +955,12 @@ fn un_intervalle_ajoute_apres_sa_date_ne_revient_pas() {
         // Celle qu'on a manquée, elle, revient encore.
         assert_eq!(ecarts_a_venir(&e, t, &id, &partie), [7, 21]);
     }
-    // Rouvert puis fini le même jour, 11 reste passé ; un autre jour, il compte.
+    // Fini le même jour ou plus tôt, 11 reste passé ; fini plus tard, il compte.
     // Ce que Tristan a sauté le reste.
     let k = cle_de_revision(&id, &partie, 21);
     faire(&mut e, t, Action::SauterRevision { k });
     e.plan.faits.clear(); // sinon la date vient des séances notées
-    for (fini, attendu) in [(fin, vec![7]), (t, vec![2, 7, 11])] {
+    for (fini, attendu) in [(fin, vec![7]), (fin - 1, vec![7]), (t, vec![2, 7, 11])] {
         let i = e.plan.travail_mut(&id).unwrap();
         for s in i.parties.iter_mut().filter(|s| s.nom == partie) {
             s.fini = Some(Jour(fini));
