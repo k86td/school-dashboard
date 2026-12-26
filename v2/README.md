@@ -86,7 +86,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    - Révisions courtes : 15 minutes, 2, 7 et 21 jours après un chapitre fini. Tout se règle.
    - Avec Google connecté, chaque séance notée est copiée dans SchoolDashboard (`type=etude`).
 9. **L'aide de Claude**, facultative : « Faire le point » traduit un texte libre en % (« Alex a
-   fini le boîtier, le firmware est à 70 % ») et « Vérifier LearnHarness avec Claude » estime ce
+   fini le boîtier, le firmware est à 70 % »). S'il hésite, Claude pose une question à la fois, et
+   tu touches la réponse, tires un % ou écris. « Vérifier LearnHarness avec Claude » estime ce
    que tu maîtrises d'après tes questions réussies et ratées. Claude propose, tu confirmes. Sans
    Claude Code installé, ou l'aide coupée au bas du plan, la page n'en parle pas.
 10. **Thème** : Réglages > Apparence, Auto (suit le système), Clair ou Sombre.

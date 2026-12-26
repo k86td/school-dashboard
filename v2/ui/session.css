@@ -1170,6 +1170,39 @@ form.al.info {
     transform: translateY(-14px);
   }
 }
+/* Les réponses à toucher, séparées par des points. */
+.reps {
+  margin-top: 10px;
+}
+.vg .reps button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 24px);
+  min-height: 56px;
+  margin-inline: -12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 400;
+  text-align: start;
+}
+.vg .reps button:hover {
+  background: var(--sec);
+}
+.reps button > :first-child {
+  flex: 1;
+}
+.reps button + button::before {
+  content: "";
+  position: absolute;
+  inset: 0 12px auto;
+  border-top: 2px dotted var(--line);
+}
+.bil + .bil {
+  border-top: 2px dotted var(--line);
+}
 .deja {
   display: flex;
   gap: 10px;
@@ -1185,9 +1218,22 @@ form.al.info {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.gros {
+  margin-top: 20px;
+  font-size: 56px;
+  font-weight: 300;
+  line-height: 1.1;
+  text-align: center;
+}
+.gros + .gli {
+  margin: 8px 10px 0;
+}
 /* Le bilan : une ligne par partie, et sa barre à tirer. */
 .bil {
   padding: 14px 0 4px;
+}
+.bil + .s {
+  padding-top: 12px;
 }
 .bil .rang:first-child {
   align-items: baseline;
