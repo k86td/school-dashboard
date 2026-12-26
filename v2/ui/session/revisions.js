@@ -52,9 +52,11 @@ export function ouvrirRevision(d, r) {
 
 export function ouvrirRetention() {
   const r = structuredClone(garde.retention);
+  // Une case vide pour chaque jour qu'on peut ajouter.
+  while (r.ecarts.length < 3) r.ecarts.push(0);
   const action = () => ({
     type: "retention",
-    retention: { ...r, ecarts: r.ecarts.map((n) => Math.max(1, Math.min(90, Math.round(n) || 1))) },
+    retention: { ...r, ecarts: r.ecarts.filter((n) => n > 0) },
   });
   const montrer = () => {
     const liste = vue.journees.flatMap((j) => j.rappels.map((q) => [j.d, q]));
@@ -79,7 +81,7 @@ export function ouvrirRetention() {
       db.innerHTML = `<p>Quand un chapitre est fini, l'app prévoit de courts rappels pour ne pas l'oublier, jusqu'au dernier examen du cours.</p>
         <label class="ck"><input type="checkbox" id="ro"${r.active ? " checked" : ""}><span>Planifier ces révisions</span></label>
         <div class="f">Durée de chacune<div class="seg" role="group">${[0.25, 0.5, 0.75].map((h) => `<button type="button" data-h="${h}" aria-pressed="${r.h === h}">${fmt(h)}</button>`).join("")}</div></div>
-        <div class="f">Jours après la fin du chapitre<div class="g3">${r.ecarts.map((n, k) => `<input type="number" inputmode="numeric" min="1" max="90" data-n="${k}" value="${n}" aria-label="Rappel ${k + 1}, en jours">`).join("")}</div></div>
+        <div class="f">Jours après la fin du chapitre<div class="g3">${r.ecarts.map((n, k) => `<input type="number" inputmode="numeric" min="1" max="90" data-n="${k}" value="${n || ""}" aria-label="Rappel ${k + 1}, en jours">`).join("")}</div></div>
         <section><h3 id="rn"></h3><div id="rl"></div></section>${boutonsDuBas()}`;
       montrer();
       $("#ro").addEventListener("change", (q) => {
@@ -95,11 +97,8 @@ export function ouvrirRetention() {
       }
       for (const c of $$("[data-n]", db)) {
         c.addEventListener("input", () => {
-          const n = parseInt(c.value, 10);
-          if (n > 0) {
-            r.ecarts[+c.dataset.n] = n;
-            suivre();
-          }
+          r.ecarts[+c.dataset.n] = Math.min(90, parseInt(c.value, 10) || 0);
+          suivre();
         });
       }
       clic("#ea", fermer);

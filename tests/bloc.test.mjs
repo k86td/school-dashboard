@@ -348,5 +348,5 @@ test("la fiche des révisions courtes n'ajoute pas un jour que tu n'as pas régl
   v.retention = { active: true, h: 0.25, ecarts: [7, 21] };
   recevoir(v);
   ouvrirRetention();
-  assert.deepEqual([...element("#db").innerHTML.matchAll(/data-n="\d" value="(\d+)"/g)].map((m) => m[1]), ["7", "21"]);
+  assert.deepEqual([...element("#db").innerHTML.matchAll(/data-n="\d" value="(\d*)"/g)].map((m) => m[1]), ["7", "21", ""]);
 });

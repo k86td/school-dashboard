@@ -364,9 +364,7 @@ fn suivre_learnharness(
                 }
                 let de = std::mem::replace(&mut s.p, p);
                 let jour = Jour(jour.map_or(t, |j| j.0).min(t));
-                if p >= 100.0 {
-                    s.fini = Some(jour);
-                }
+                s.fini = (p >= 100.0).then_some(jour);
                 if p > de && !(premiere_fois && jour.0 < depuis) {
                     let lu = Lu {
                         id: i.id.clone(),

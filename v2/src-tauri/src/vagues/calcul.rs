@@ -274,26 +274,14 @@ fn attribuer_les_heures_en_plus(plan: &mut Plan, t: i64) {
     }
 }
 
-/// Note le jour où chaque chapitre a été fini, d'après les séances notées. Un
-/// chapitre rouvert sera fini un autre jour : ses rappels sautés reviennent.
+/// Note le jour où chaque chapitre a été fini, d'après les séances notées.
 pub fn dater(plan: &mut Plan, t: i64) {
-    let Plan {
-        travaux,
-        faits,
-        rappels,
-        ..
-    } = plan;
+    let Plan { travaux, faits, .. } = plan;
     for i in travaux.iter_mut().filter(|i| i.examen()) {
         let id = i.id.clone();
         for s in i.parties.iter_mut().filter(|s| s.est_un_chapitre()) {
             if s.p < 100.0 {
-                if s.fini.take().is_some() {
-                    for (k, r) in rappels.iter_mut() {
-                        let du_chapitre = lire_cle_de_revision(k)
-                            .is_some_and(|(z, partie, _)| z == id && partie == s.nom);
-                        r.saute &= !du_chapitre;
-                    }
-                }
+                s.fini = None;
                 continue;
             }
             let mut gagne = 0.0;
@@ -645,7 +633,8 @@ fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
                 let k = cle_de_revision(&i.id, &s.nom, ecart);
                 let change = plan.rappels.get(&k).cloned().unwrap_or_default();
                 let due = change.jour.map_or(fin + ecart, |d| d.0);
-                if change.fait || change.saute || due > dernier {
+                let trop_tard = s.fini.is_some() && change.trop_tard == s.fini;
+                if change.fait || change.saute || trop_tard || due > dernier {
                     continue;
                 }
                 let r = Rev {

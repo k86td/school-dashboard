@@ -1193,7 +1193,9 @@ fn ne_pas_rattraper(p: &mut Plan, avant: &Retention, t: i64) {
                     let k = cle_de_revision(&i.id, &s.nom, *e);
                     let r = p.rappels.entry(k).or_default();
                     // Déplacée à un jour qui vient : elle revient ce jour-là.
-                    r.saute |= r.jour.is_none_or(|d| d.0 < t);
+                    if r.jour.is_none_or(|d| d.0 < t) {
+                        r.trop_tard = Some(fin);
+                    }
                 }
             }
         }
