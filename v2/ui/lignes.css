@@ -50,7 +50,8 @@
 }
 .piste i,
 .piste s,
-.piste u {
+.piste u,
+.piste .vieux {
   position: absolute;
   top: calc(12px + var(--y, 0px));
   translate: -50% -50%;
@@ -90,9 +91,22 @@
 .piste i.serre::after {
   content: none;
 }
+.piste i.lie {
+  scale: 1.25;
+}
+.piste i.pris {
+  scale: 1.5;
+  z-index: 2;
+}
 .piste i.sort {
   scale: 0.2;
   opacity: 0;
+}
+/* Où serait le point, ou d'où il part. */
+.piste s {
+  border: 1.5px dashed var(--c);
+  opacity: 0.8;
+  pointer-events: none;
 }
 /* Le jour 0 : plein si le chapitre est fini, creux s'il suit le plan. */
 .piste u {
@@ -106,6 +120,13 @@
 }
 .prevu .piste u {
   background: var(--sky);
+}
+.piste .vieux {
+  width: 6px;
+  height: 6px;
+  background: var(--c);
+  opacity: 0.55;
+  pointer-events: none;
 }
 .eti {
   position: absolute;
@@ -177,11 +198,116 @@
 .nm[aria-expanded="false"] svg {
   rotate: -90deg;
 }
+.vg .lg .retour {
+  flex: none;
+  width: 28px;
+  margin-left: 4px;
+  pointer-events: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink2);
+}
 .vg .lg [hidden] {
   display: none;
 }
+.retour svg {
+  width: 17px;
+  height: 17px;
+}
+#r-bulle {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#r-bulle[hidden] {
+  display: none;
+}
+#r-bulle.fixe {
+  padding-right: 4px;
+  pointer-events: auto;
+}
+#r-bulle button {
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+#r-bulle :is(button, .fait) {
+  color: light-dark(#b9f0b7, #205026);
+}
 #r-lignes {
   position: relative;
+}
+#r-cle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+#r-cle[hidden] {
+  display: none;
+}
+#r-cle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#r-cle i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink2);
+}
+#r-cle .creux {
+  background: var(--sky);
+  border: 2.5px solid var(--ink2);
+}
+#r-cle b {
+  width: 16px;
+  height: 12px;
+  border: 1px solid var(--pri);
+  border-radius: 3px;
+  background: radial-gradient(circle, var(--pri) 1.3px, transparent 1.6px) 0 0 / 5px 5px var(--bg);
+}
+#r-cle u {
+  width: 9px;
+  height: 9px;
+  margin: 0 2px;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: var(--ink2);
+}
+#lignes:not(.etage) .chap .eti {
+  background: var(--sky);
+}
+/* Le nom au-dessus de sa ligne, quand la place manque à gauche. */
+.etage .lg {
+  height: 44px;
+}
+.etage .lg.chap {
+  height: 50px;
+}
+.etage .piste {
+  top: 20px;
+}
+.etage .eti {
+  top: -3px;
+  left: 0;
+  max-width: none;
+}
+.etage .chap .eti {
+  left: 4px;
 }
 /* « + rappel », au bout de la phrase. */
 .vg .bande-phrase #r-plus {
