@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use super::modele::{Bloc, Fin, Jour, Mode, Plan, Serie};
+use super::modele::{cle_neuve, Bloc, Fin, Jour, Mode, Plan, Serie};
 
 /// Aucune série ne va plus loin.
 const JOURS_MAX: i64 = 280;
@@ -90,6 +90,7 @@ pub fn regler(plan: &mut Plan, cle: &str, mut s: Serie, t: i64) {
 /// Les séries suivent leur échéance quand sa date bouge, et s'en vont avec
 /// leur dernier bloc.
 pub fn suivre(plan: &mut Plan, t: i64) {
+    adopter(plan, t);
     for (cle, mut s) in std::mem::take(&mut plan.series) {
         if let Some(dernier) = s.dernier(plan) {
             for (_, l) in plan.blocs.range_mut(Jour(dernier + 1)..) {
@@ -113,4 +114,51 @@ pub fn suivre(plan: &mut Plan, t: i64) {
         plan.series.insert(cle, s);
     }
     ranger(plan);
+}
+
+/// Des heures en plus sans règle (posées par une version d'avant, ou un bloc
+/// déplacé hors de sa série) en reçoivent une.
+fn adopter(plan: &mut Plan, t: i64) {
+    let Plan { blocs, series, .. } = plan;
+    for (d, l) in blocs.range_mut(Jour(t)..) {
+        for b in l
+            .iter_mut()
+            .filter(|b| b.ferme && (b.serie.is_some() || b.mode == Mode::Heures))
+        {
+            let neuve = Serie {
+                // Le travail d'un bloc « pour un cours » est choisi au calcul.
+                id: b.id.clone().filter(|_| b.cours.is_none()),
+                cours: b.cours.clone(),
+                h: b.h,
+                debut: *d,
+                jours: vec![((d.0 + 3).rem_euclid(7)) as u8],
+                fin: Fin::Une,
+                pose: Jour(d.0 + 6),
+            };
+            match &b.serie {
+                None => {
+                    let cle = cle_neuve();
+                    series.insert(cle.clone(), neuve);
+                    b.serie = Some(cle);
+                }
+                // Une ancienne série de chaque jour : jusqu'à son dernier bloc.
+                Some(cle) => {
+                    let s = series.entry(cle.clone()).or_insert(Serie {
+                        jours: (0..7).collect(),
+                        fin: Fin::Jour(*d),
+                        pose: Jour(i64::MIN),
+                        ..neuve
+                    });
+                    if s.pose.0 == i64::MIN {
+                        s.fin = Fin::Jour(*d);
+                    }
+                }
+            }
+        }
+    }
+    for s in series.values_mut().filter(|s| s.pose.0 == i64::MIN) {
+        if let Fin::Jour(j) = s.fin {
+            s.pose = j;
+        }
+    }
 }

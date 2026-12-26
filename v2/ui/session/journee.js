@@ -20,6 +20,7 @@ import {
 } from "./outils.js";
 import { bougerLaJournee } from "./semaine.js";
 import { ajouterDesHeures, modifierLeBloc } from "./blocs.js";
+import { direLaSerie } from "./regle.js";
 import { ouvrirRevision } from "./revisions.js";
 import { noterUneSeance } from "./seances.js";
 import { claudePret, raconter } from "./claude.js";
@@ -156,18 +157,23 @@ export const effet = (b) =>
     ? `Viser <b>${b.vise} %</b> (de ${b.de} %), environ ${fmt(b.h)}`
     : `<b>${fmt(b.h)}</b>, de ${b.de} % à ${b.a} %`;
 
+// Des heures en plus qui reviennent d'autres jours.
+const plusieurs = (b) =>
+  vue.journees.some((j) => j.blocs.some((x) => x !== b && x.serie && x.serie === b.serie));
+
 function carteBloc(b, n, auj) {
   const i = travail(b.id);
-  const origine = b.ferme ? (b.serie ? "en plus, chaque jour" : "en plus") : b.moi ? "réglé par toi" : "proposé";
+  const origine = b.ferme ? "en plus" : b.moi ? "réglé par toi" : "proposé";
   return `<div class="card${b.moi ? " moi" : ""}" data-b="${n}">
     <p class="nom">${pastille(i)}<span>${esc(nom(i))}</span><span class="sp"></span><span class="s">${origine}</span></p>
     <p>${esc(b.quoi.join(", puis "))}</p>
+    ${b.serie ? `<p class="s">${esc(direLaSerie(b.serie))}</p>` : ""}
     <p class="s">${i.examen ? "Examen" : "Remise"} ${quand(i.d)} · ${b.lh ? "dans LearnHarness" : "hors LearnHarness"}</p>
     <div class="cur"><p class="ef">${effet(b)}</p>${b.ferme && b.cours != null ? "" : unite(b.mode)}${curseur(b, `cu${n}`)}</div>
     <div class="act">
       ${auj ? bouton("fait", "fill", "C'est fait") + bouton("cr", "ton", "Compte rendu") : bouton("mod", "ton", "Modifier")}
-      ${bouton("non", "txt", b.ferme ? "Enlever" : auj ? "Plus tard" : "Pas ce jour-là")}
-      ${b.serie ? bouton("stop", "txt", "Arrêter chaque jour") : ""}
+      ${bouton("non", "txt", b.ferme && !plusieurs(b) ? "Enlever" : auj ? "Plus tard" : "Pas ce jour-là")}
+      ${plusieurs(b) ? bouton("stop", "txt", "Tout arrêter") : ""}
     </div>
   </div>`;
 }
@@ -181,12 +187,10 @@ function brancherBloc(c, d, b, auj) {
   clic("non", () =>
     agir(
       { type: "enlever", d, k: b.k },
-      `${nom(i)} : ${b.ferme ? "heures en plus enlevées" : auj ? "pas aujourd'hui" : "pas ce jour-là"}.`,
+      `${nom(i)} : ${b.ferme && !plusieurs(b) ? "heures en plus enlevées" : auj ? "pas aujourd'hui" : "pas ce jour-là"}.`,
     ),
   );
-  clic("stop", () =>
-    agir({ type: "arreter_chaque_jour", serie: b.serie }, "Les heures en plus de chaque jour sont enlevées."),
-  );
+  clic("stop", () => agir({ type: "arreter_chaque_jour", serie: b.serie }, "Toutes ces heures en plus sont enlevées."));
   for (const s of $$("[data-m]", c)) {
     s.addEventListener("click", () => {
       const mode = s.dataset.m;
