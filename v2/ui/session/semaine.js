@@ -56,13 +56,15 @@ export function semaine() {
   const total = vue.total[w];
   const etat = !futur ? "Heures faites" : w === vue.w0 ? "Faite et proposée" : "Proposée par l'app";
   const avant = garde.total[w];
+  const revisions = somme(vue.journees.slice(7 * w, 7 * w + 7).flatMap((j) => j.rappels.map((r) => r.h)));
+  const dit = ui.ajout?.revisions && revisions ? `Dont ${fmt(revisions)} de révisions` : etat;
   const heures = ui.ajout && quart(avant) !== quart(total) ? `${fmt(avant)} → ${fmt(total)}` : fmt(total);
   const tete = `<div class="rang serre">
       <button type="button" class="ico" id="s-av" aria-label="Semaine d'avant"${w ? "" : " disabled"}>‹</button>
       <div><b>Semaine du ${dire(lundi(w))}</b>${
         tiree
           ? '<button type="button" class="txt lien" id="auto">Remettre en auto</button>'
-          : `<p class="s">${etat}</p>`
+          : `<p class="s">${dit}</p>`
       }</div>
       <button type="button" class="ico" id="s-ap" aria-label="Semaine d'après"${w < vue.total.length - 1 ? "" : " disabled"}>›</button>
       <span class="sp"></span>
