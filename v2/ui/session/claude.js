@@ -211,8 +211,8 @@ export function raconter(d) {
     const p = actuel(e.compris, c);
     e.valeur ??= p;
     db.innerHTML = `${question(e.vise ? "À combien es-tu rendu ?" : q.texte)}
-      <p class="s">${esc(nomDe(c))} était à ${p} %. Tire la barre.</p>
-      <p class="gros"><output aria-live="off">${e.valeur} %</output></p>${glissiere(nomDe(c), e.valeur, p, couleur(travail(c.id).c))}
+      <p class="s">${e.vise ? `${esc(nomDe(c))} · avant` : "Avant"} : ${p} %</p>
+      <div class="avec">${glissiere(nomDe(c), e.valeur, p, couleur(travail(c.id).c))}<output aria-live="off">${e.valeur} %</output></div>
       ${deja()}${bas(RETOUR, PASSER + CONTINUER)}`;
     brancherGlissiere($("#db .gli"), (v) => {
       e.valeur = v;
