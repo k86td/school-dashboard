@@ -134,6 +134,7 @@ window.__TAURI__ = {
 await import("../v2/ui/session/index.js");
 const { recevoir, ui } = await import("../v2/ui/session/etat.js");
 const { glisserLesBlocs, semaine } = await import("../v2/ui/session/semaine.js");
+const { ouvrirRetention } = await import("../v2/ui/session/revisions.js");
 
 // L'événement va au bloc qui a capturé le pointeur, s'il est encore à l'écran,
 // puis à la fenêtre.
@@ -340,4 +341,12 @@ test("un bloc proposé garde sa clé de mouvement quand on le règle, et sa fami
   assert.equal(html("a1|tp", 4), html("m1|tp", 4));
   assert.notEqual(html("a1|tp", 4), html("m2|tp", 5));
   assert.equal(html("a1|tp", 4).split(" ")[1], html("m2|tp", 5).split(" ")[1]);
+});
+
+test("la fiche des révisions courtes n'ajoute pas un jour que tu n'as pas réglé", () => {
+  const v = vueAvec([], []);
+  v.retention = { active: true, h: 0.25, ecarts: [7, 21] };
+  recevoir(v);
+  ouvrirRetention();
+  assert.deepEqual([...element("#db").innerHTML.matchAll(/data-n="\d" value="(\d*)"/g)].map((m) => m[1]), ["7", "21", ""]);
 });

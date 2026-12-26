@@ -63,6 +63,7 @@ pub fn mettre_a_jour<R>(
         plan: reglages.plan,
     };
     let garde = etat.clone();
+    etat.plan.cles_en_jours();
     let r = suivre(&mut etat);
     if etat != garde {
         garder(app, &etat)?;

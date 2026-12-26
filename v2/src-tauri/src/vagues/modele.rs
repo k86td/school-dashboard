@@ -386,6 +386,8 @@ pub struct Rappel {
     pub jour: Option<Jour>,
     pub fait: bool,
     pub saute: bool,
+    /// Son intervalle a été ajouté ce jour-là : due avant, elle ne revient pas.
+    pub ajoute: Option<Jour>,
 }
 
 /// Ce que l'app proposait la dernière fois, pour savoir le lendemain ce qui
@@ -474,6 +476,34 @@ impl Plan {
                 self.cours.push(sigle);
             }
         }
+    }
+
+    /// Les clés des révisions disaient la place du rappel dans la liste
+    /// (« …|1 »), et changeaient de sens quand la liste changeait. Elles disent
+    /// maintenant le nombre de jours (« …|7j »).
+    pub fn cles_en_jours(&mut self) {
+        let ecarts = &self.retention.ecarts;
+        let cle = |k: &str| -> Option<String> {
+            let (debut, place) = k.rsplit_once('|')?;
+            let jours = ecarts.get(place.parse::<usize>().ok()?).unwrap_or(&0);
+            Some(format!("{debut}|{jours}j"))
+        };
+        let vieilles: Vec<String> = self.rappels.keys().cloned().collect();
+        for k in vieilles {
+            if let (Some(neuve), Some(r)) = (cle(&k), self.rappels.get(&k).cloned()) {
+                self.rappels.remove(&k);
+                let deja = self.rappels.entry(neuve).or_default();
+                deja.fait |= r.fait;
+                deja.saute |= r.saute;
+                deja.jour = deja.jour.or(r.jour);
+            }
+        }
+        for f in self.faits.values_mut().flatten() {
+            if let Some(neuve) = f.rev.as_deref().and_then(cle) {
+                f.rev = Some(neuve);
+            }
+        }
+        self.retention.ecarts.dedup();
     }
 
     /// Heures notées un jour.

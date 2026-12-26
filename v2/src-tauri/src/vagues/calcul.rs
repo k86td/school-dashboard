@@ -24,7 +24,7 @@ const PASSE_MAX: i64 = 20;
 /// Une révision courte, posée un jour.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rev {
-    /// « id de l'examen|partie|numéro du rappel ».
+    /// « id de l'examen|partie|7j » : 7 jours après la fin du chapitre.
     pub k: String,
     pub id: String,
     pub partie: String,
@@ -302,15 +302,15 @@ pub fn dater(plan: &mut Plan, t: i64) {
     }
 }
 
-pub fn cle_de_revision(id: &str, partie: &str, n: usize) -> String {
-    format!("{id}|{partie}|{n}")
+pub fn cle_de_revision(id: &str, partie: &str, ecart: i64) -> String {
+    format!("{id}|{partie}|{ecart}j")
 }
 
-/// « id|partie|n », dans l'autre sens.
-pub fn lire_cle_de_revision(k: &str) -> Option<(&str, &str, usize)> {
+/// « id|partie|7j », dans l'autre sens.
+pub fn lire_cle_de_revision(k: &str) -> Option<(&str, &str, i64)> {
     let (id, reste) = k.split_once('|')?;
-    let (partie, n) = reste.rsplit_once('|')?;
-    Some((id, partie, n.parse().ok()?))
+    let (partie, ecart) = reste.rsplit_once('|')?;
+    Some((id, partie, ecart.strip_suffix('j')?.parse().ok()?))
 }
 
 /// Répartit le travail qui reste dans les semaines.
@@ -629,11 +629,12 @@ fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
                 continue;
             };
             let mut manquee: Option<Rev> = None;
-            for (e, &ecart) in plan.retention.ecarts.iter().enumerate() {
-                let k = cle_de_revision(&i.id, &s.nom, e);
+            for &ecart in &plan.retention.ecarts {
+                let k = cle_de_revision(&i.id, &s.nom, ecart);
                 let change = plan.rappels.get(&k).cloned().unwrap_or_default();
                 let due = change.jour.map_or(fin + ecart, |d| d.0);
-                if change.fait || change.saute || due > dernier {
+                let trop_tard = change.ajoute.is_some_and(|d| due < d.0);
+                if change.fait || change.saute || trop_tard || due > dernier {
                     continue;
                 }
                 let r = Rev {
