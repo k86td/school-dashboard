@@ -1,8 +1,9 @@
 // L'aide de Claude, facultative : la page est complète sans elle. Claude
 // propose des %, et rien ne change avant « Mettre à jour ».
+import { entrer } from "../mouvement.js";
 import { agir, vue } from "./etat.js";
 import { $, $$, esc, fmt, jourLong, nom, pastille, somme, travail } from "./outils.js";
-import { boutonsDuBas, clic, db, fermer, fiche, ouvrir, titrer } from "./fiches.js";
+import { clic, db, fermer, fiche, ouvrir, titrer } from "./fiches.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -32,23 +33,23 @@ export function raconter(d) {
     await demander(e, "raconter", { texte, d });
   };
   ouvrir(() => {
-    titrer("Faire le point");
-    if (e.attend) return patienter("Claude lit ton texte…");
+    if (e.attend) return patienter("Claude lit ton texte…", e.dit);
     if (!e.compris) {
-      db.innerHTML = `<label class="f">Ce qui est fait ${quand}, par toi ou tes collègues<textarea id="rt" placeholder="Écris comme tu parles. Ex. : Alex a terminé le boîtier et le firmware est à 70 %."></textarea></label>
-        ${erreur(e)}${boutonsDuBas("Lire")}`;
-      $("#rt").value = e.texte;
-      $("#rt").focus();
-      $("#rt").addEventListener("input", (v) => {
-        e.texte = v.target.value;
+      db.innerHTML = `${question(`Qu'est-ce qui a avancé ${quand} ?`)}
+        <textarea id="rt" class="nu" aria-labelledby="dq" placeholder="Écris comme tu parles. Ce que tes collègues ont fait compte aussi.">${esc(e.texte)}</textarea>
+        ${erreur(e)}${bas("", CONTINUER)}`;
+      const champ = $("#rt");
+      champ.focus();
+      champ.addEventListener("input", () => {
+        e.texte = champ.value;
         localStorage.setItem(CLE, e.texte);
       });
-      clic("#ea", fermer);
-      clic("#es", () => (e.texte.trim() ? lire(e.texte) : $("#rt").focus()));
+      clic("#es", () => (e.texte.trim() ? lire(e.texte) : champ.focus()));
       return;
     }
     const { questions } = e.compris;
     proposition(e, {
+      titre: e.compris.parties.length ? "Voici ce qui change" : "Rien de clair encore",
       intro: e.compris.parties.length
         ? "Voici ce que Claude a compris. Corrige au besoin."
         : questions.length
@@ -69,53 +70,83 @@ export function raconter(d) {
       if (!reponse) return $("#rq").focus();
       lire(`${e.dit.trim()}\nTa question : ${questions.map((q) => q.texte).join(" ")}\nMa réponse : ${reponse}`);
     });
-  });
+  }, { pas: true });
+  titrer("Faire le point");
 }
 
 export function verifier() {
   const e = { compris: null, attend: true, erreur: "" };
-  const lire = () => demander(e, "verifier_learnharness", {});
-  ouvrir(() => {
-    titrer("Vérifier LearnHarness avec Claude");
-    if (e.attend) return patienter("Claude regarde tes questions réussies et ratées…");
-    if (!e.compris) {
-      db.innerHTML = `${erreur(e)}${boutonsDuBas("Réessayer")}`;
-      clic("#ea", fermer);
-      clic("#es", lire);
-      return;
+  const lire = async () => {
+    const ici = fiche;
+    Object.assign(e, { attend: true, erreur: "" });
+    fiche.peindre();
+    try {
+      e.compris = await invoke("verifier_learnharness", {});
+    } catch (erreur) {
+      e.erreur = String(erreur);
     }
-    proposition(e, {
-      intro: e.compris.parties.length
-        ? "Le % que tu maîtrises, d'après tes réponses. Un % gardé ici ne suit plus LearnHarness ; la fiche du travail permet d'y revenir."
-        : "Claude ne changerait rien : les % de ton plan vont avec tes réponses.",
-      garder: () => rendre(e, vue.aujourdhui, "Vérifié avec Claude."),
-    });
-  });
+    e.attend = false;
+    if (fiche === ici) changer(1);
+  };
+  ouvrir(
+    () => {
+      if (e.attend) return patienter("Claude regarde tes questions réussies et ratées…");
+      if (!e.compris) {
+        db.innerHTML = `${question("Claude n'a pas pu vérifier")}${erreur(e)}${bas("", '<button type="button" class="fill" id="es">Réessayer</button>')}`;
+        return clic("#es", lire);
+      }
+      const vide = !e.compris.parties.length;
+      proposition(e, {
+        titre: vide ? "Rien à changer" : "Ce que tu maîtrises",
+        intro: vide
+          ? "Les % de ton plan vont avec tes réponses."
+          : "D'après tes réponses. Un % gardé ici ne suit plus LearnHarness ; la fiche du travail permet d'y revenir.",
+        garder: () => rendre(e, vue.aujourdhui, "Vérifié avec Claude."),
+      });
+    },
+    { pas: true },
+  );
+  titrer("Vérifier LearnHarness avec Claude");
   lire();
 }
 
+// ---- Les morceaux d'un pas -----------------------------------------------------
+
+const CONTINUER = '<button type="button" class="fill" id="es">Continuer</button>';
+const question = (texte) => `<h2 id="dq" tabindex="-1">${esc(texte)}</h2>`;
+const bas = (gauche, droite) => `<div class="rang serre finir">${gauche}<span class="sp"></span>${droite}</div>`;
 const erreur = (e) => (e.erreur ? `<p class="late" role="alert">${esc(e.erreur)}</p>` : "");
 
-const patienter = (texte) => {
-  db.innerHTML = `<p class="attente" role="status">${texte}</p><p class="s">Tu peux fermer : rien ne change sans toi.</p>`;
+// Dessine le nouveau pas, qui arrive de la droite, ou de la gauche au retour.
+function changer(sens) {
+  fiche.peindre();
+  db.scrollTop = 0;
+  if (!db.contains(document.activeElement)) $("#dq").focus();
+  entrer(db, 24 * sens);
+}
+
+const patienter = (titre, texte = "") => {
+  const points = Array.from({ length: 29 }, (_, k) => `<i style="animation-delay:${-160 * k}ms"></i>`);
+  db.innerHTML = `<div role="status">${question(titre)}</div><p class="cite">${esc(texte)}</p>
+    <div class="points" aria-hidden="true">${points.join("")}</div>${bas("", '<p class="s">Rien ne change sans toi.</p>')}`;
 };
 
 // Pose la question à Claude, puis repeint la fiche si elle est encore là.
 async function demander(e, commande, args) {
   const ici = fiche;
   Object.assign(e, { attend: true, erreur: "" });
-  ici.peindre();
+  changer(1);
   try {
     e.compris = await invoke(commande, args);
   } catch (erreur) {
     e.erreur = String(erreur);
   }
   e.attend = false;
-  if (fiche === ici) ici.peindre();
+  if (fiche === ici) changer(1);
 }
 
 // Les % proposés, avec un curseur chacun.
-function proposition(e, { intro, suite = "", retour, garder }) {
+function proposition(e, { titre, intro, suite = "", retour, garder }) {
   const { parties, temps } = e.compris;
   const partie = (p) => travail(p.id).parties.find((s) => s.nom === p.partie);
   // Un travail retiré ou une partie renommée entre-temps.
@@ -128,7 +159,7 @@ function proposition(e, { intro, suite = "", retour, garder }) {
       ) / (i.total || 1),
     );
   const total = (i) => `${i.fait} % → ${apres(i)} %`;
-  db.innerHTML = `<p>${intro}</p>
+  db.innerHTML = `${question(titre)}<p>${intro}</p>
     ${ids
       .map((id) => {
         const i = travail(id);

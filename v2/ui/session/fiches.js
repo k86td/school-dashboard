@@ -33,11 +33,13 @@ export let fiche = null;
 
 export const ficheOuverte = () => !!fiche;
 
-// `peindre` remplit la fenêtre ; `vague` : la petite vague suit l'aperçu.
-export function ouvrir(peindre, { vague = false } = {}) {
+// `peindre` remplit la fenêtre ; `vague` : la petite vague suit l'aperçu ;
+// `pas` : la fiche avance pas à pas, en petit.
+export function ouvrir(peindre, { vague = false, pas = false } = {}) {
   if (fiche?.vague) oublierApercu();
   fiche = { peindre, vague };
   dlg.dataset.vague = vague ? "oui" : "non";
+  dlg.dataset.pas = pas ? "oui" : "non";
   if (vague) poserFantome();
   db.innerHTML = "";
   if (!dlg.open) dlg.showModal();
@@ -73,8 +75,8 @@ dlg.addEventListener("click", (v) => v.target === dlg && fermer());
 
 export const titrer = (t) => ($("#dt").textContent = t);
 export const clic = (id, f) => $(id)?.addEventListener("click", f);
-export const boutonsDuBas = (texte = "Garder") =>
-  `<div class="rang finir"><span class="sp"></span><button type="button" class="txt" id="ea">Annuler</button><button type="button" class="fill" id="es">${texte}</button></div>`;
+export const boutonsDuBas = () =>
+  `<div class="rang finir"><span class="sp"></span><button type="button" class="txt" id="ea">Annuler</button><button type="button" class="fill" id="es">Garder</button></div>`;
 
 // Garde l'action montrée en aperçu, puis ferme.
 export async function garder(action, message, jour) {

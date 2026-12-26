@@ -3,6 +3,7 @@
    cours et du ciel de la vague sont propres à cette page. */
 :root {
   --sky: #dff1ec;
+  --fond-fiche: var(--md-surface);
   --c0: #1f8f7a;
   --c1: #d0761a;
   --c2: #6d62c4;
@@ -13,6 +14,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) {
     --sky: #14241f;
+    --fond-fiche: var(--md-surface-container);
     --c0: #2fa58d;
     --c1: #d1812f;
     --c2: #8b80de;
@@ -23,6 +25,7 @@
 }
 :root[data-theme="sombre"] {
   --sky: #14241f;
+  --fond-fiche: var(--md-surface-container);
   --c0: #2fa58d;
   --c1: #d1812f;
   --c2: #8b80de;
@@ -1088,12 +1091,79 @@ form.al.info {
   padding-block: 8px;
   background: var(--bg);
 }
-.attente {
-  animation: attente 1.2s infinite alternate;
+/* Une fiche pas à pas : petite, à la taille de son contenu, la question en titre. */
+#fiche[data-pas="oui"] {
+  max-width: 560px;
+  background: var(--fond-fiche);
 }
-@keyframes attente {
+[data-pas="oui"] #dh {
+  align-items: center;
+  padding-bottom: 0;
+}
+.vg[data-pas="oui"] #dt {
+  padding: 0;
+  font-size: 14px;
+  color: var(--ink2);
+}
+[data-pas="oui"] #db {
+  padding-bottom: 12px;
+}
+[data-pas="oui"] .finir {
+  margin-block: 12px 0;
+  background: var(--fond-fiche);
+}
+[data-pas="oui"] .finir > .txt:first-child {
+  margin-left: -10px;
+}
+#dq {
+  margin-bottom: 6px;
+  font-size: 24px;
+  text-wrap: balance;
+}
+#dq:focus,
+.vg .nu:focus {
+  outline: none;
+}
+.vg .nu,
+.cite {
+  margin-top: 10px;
+  font-size: 18px;
+  line-height: 1.55;
+}
+.vg .nu {
+  padding: 0;
+  border: 0;
+  background: none;
+  resize: none;
+}
+/* Le champ grandit avec le texte, là où le moteur sait le faire. */
+.vg .nu {
+  min-height: 84px;
+  field-sizing: content;
+}
+.cite {
+  color: var(--ink2);
+}
+/* L'attente : une vague de points. */
+.points {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 40px 20px;
+}
+.points i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pri);
+  animation: houle 1.8s ease-in-out infinite alternate;
+}
+@keyframes houle {
+  from {
+    transform: translateY(14px);
+    opacity: 0.3;
+  }
   to {
-    opacity: 0.5;
+    transform: translateY(-14px);
   }
 }
 .et {
@@ -1277,7 +1347,7 @@ form.al.info {
   .pli svg {
     transition: none;
   }
-  .attente {
+  .points i {
     animation: none;
   }
 }
