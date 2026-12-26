@@ -105,6 +105,14 @@ fn le_calcul_tient_debout_apres_n_importe_quels_gestes() {
                     d,
                     h: r.sur(12) as f64 / 2.0,
                 },
+                4 if r.sur(2) == 0 => Action::Serie {
+                    cle: format!("s{}", r.sur(2)),
+                    regle: Serie {
+                        jours: (0..=r.sur(7) as u8).collect(),
+                        fin: [Fin::Une, Fin::Jour(Jour(d + 15))][r.sur(2) as usize].clone(),
+                        ..pour_mat(d, 1.5)
+                    },
+                },
                 4 => Action::EnPlus {
                     d,
                     cours: Some(["GEL-9999", "MAT-9998", "PHY-9997"][r.sur(3) as usize].into()),
@@ -351,6 +359,170 @@ fn deplacer_enlever_et_heures_en_plus() {
     assert!(e.plan.blocs.is_empty());
 }
 
+fn pour_mat(d: i64, h: f64) -> Serie {
+    Serie {
+        cours: Some("MAT-9998".into()),
+        h,
+        debut: Jour(d),
+        jours: vec![0, 2],
+        ..Serie::default()
+    }
+}
+
+/// Les jours où la série « s » a un bloc, et ses heures.
+fn poses(e: &Etat) -> Vec<(i64, f64)> {
+    let l = e.plan.blocs.iter();
+    l.flat_map(|(d, l)| l.iter().map(move |b| (d.0, b)))
+        .filter(|(_, b)| b.serie.as_deref() == Some("s"))
+        .map(|(d, b)| (d, b.h))
+        .collect()
+}
+
+fn regler(e: &mut Etat, t: i64, regle: Serie) {
+    faire(
+        e,
+        t,
+        Action::Serie {
+            cle: "s".into(),
+            regle,
+        },
+    );
+}
+
+/// Le plan part un mercredi ; `jours: [0, 2]` = lundi et mercredi.
+#[test]
+fn des_heures_en_plus_certains_jours_jusqu_a_une_date() {
+    let (mut e, t) = depart();
+    let avant = heures(&e, t, t);
+    regler(&mut e, t, pour_mat(t, 1.0));
+    assert_eq!(poses(&e), [(t, 1.0), (t + 5, 1.0)], "une seule fois chacun");
+    assert!(proche(heures(&e, t, t), avant + 1.0));
+    // La même clé remplace la règle, sans doubler.
+    let fin = Fin::Jour(Jour(t + 14));
+    regler(
+        &mut e,
+        t,
+        Serie {
+            fin,
+            ..pour_mat(t, 1.5)
+        },
+    );
+    let attendu = [t, t + 5, t + 7, t + 12, t + 14].map(|d| (d, 1.5));
+    assert_eq!(poses(&e), attendu);
+    let vue = super::vue::vue(&e, t);
+    assert_eq!(vue.series["s"].jours, [0, 2]);
+
+    let mut refuse = |r: Serie| {
+        let a = Action::Serie {
+            cle: "s".into(),
+            regle: r,
+        };
+        assert!(e.appliquer(&a, t).is_err());
+    };
+    refuse(pour_mat(t - 1, 1.0));
+    refuse(pour_mat(t, 99.0));
+    refuse(Serie {
+        jours: vec![],
+        ..pour_mat(t, 1.0)
+    });
+    refuse(Serie {
+        cours: None,
+        ..pour_mat(t, 1.0)
+    });
+    assert_eq!(poses(&e), attendu);
+
+    faire(&mut e, t, Action::ArreterChaqueJour { serie: "s".into() });
+    assert!(e.plan.series.is_empty() && e.plan.blocs.is_empty());
+}
+
+/// Ce qui est réglé un jour reste, même si la règle change ensuite.
+#[test]
+fn changer_la_regle_garde_les_jours_regles_a_part() {
+    let (mut e, t) = depart();
+    let fin = Fin::Jour(Jour(t + 14));
+    let regle = |h: f64| Serie {
+        fin: fin.clone(),
+        ..pour_mat(t, h)
+    };
+    regler(&mut e, t, regle(1.0));
+    let k = |d: i64| format!("f{d}|s");
+    faire(
+        &mut e,
+        t,
+        Action::Enlever {
+            d: t + 5,
+            k: k(t + 5),
+        },
+    );
+    let v = 2.0;
+    faire(
+        &mut e,
+        t,
+        Action::Bloc {
+            d: t + 7,
+            k: k(t + 7),
+            mode: Mode::Heures,
+            v,
+        },
+    );
+    // Un jour de plus : le jeudi. Le lundi enlevé ne revient pas.
+    let jours = vec![0, 2, 3];
+    regler(
+        &mut e,
+        t,
+        Serie {
+            jours,
+            ..regle(1.0)
+        },
+    );
+    let attendu = [
+        (t, 1.0),
+        (t + 1, 1.0),
+        (t + 7, 2.0),
+        (t + 8, 1.0),
+        (t + 12, 1.0),
+        (t + 14, 1.0),
+    ];
+    assert_eq!(poses(&e), attendu);
+    // D'autres heures : elles valent pour tous les jours.
+    regler(&mut e, t, regle(0.5));
+    assert_eq!(poses(&e), [t, t + 7, t + 12, t + 14].map(|d| (d, 0.5)));
+}
+
+/// « Jusqu'à la remise » suit la remise quand sa date bouge.
+#[test]
+fn la_fin_suit_l_echeance() {
+    let (mut e, t) = depart();
+    let i = e
+        .plan
+        .travaux
+        .iter()
+        .find(|i| i.date.0 > t + 10 && !i.examen());
+    let (id, date) = i.map(|i| (i.id.clone(), i.date.0)).unwrap();
+    let fin = Fin::Travail(id.clone());
+    let regle = Serie {
+        cours: None,
+        id: Some(id.clone()),
+        fin,
+        ..pour_mat(t, 0.25)
+    };
+    regler(&mut e, t, regle);
+    let n = poses(&e).len();
+    assert!(poses(&e).iter().all(|(d, _)| *d <= date));
+    let mut bouger = |a: i64| {
+        e.plan.travail_mut(&id).unwrap().date = Jour(a);
+        super::series::suivre(&mut e.plan, t);
+        poses(&e).len()
+    };
+    assert_eq!(bouger(date + 14), n + 4);
+    assert_eq!(bouger(date), n);
+    // L'échéance disparaît : ce qui est posé ne bouge plus.
+    e.plan.travail_mut(&id).unwrap().absent = true;
+    super::series::suivre(&mut e.plan, t);
+    assert_eq!(poses(&e).len(), n);
+}
+
+/// Un plan gardé avant les règles : ses heures en plus en reçoivent une.
 #[test]
 fn plus_et_moins_reglent_les_heures_du_jour() {
     let blocs = |e: &Etat, t: i64| -> BTreeMap<String, f64> {
