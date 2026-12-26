@@ -17,6 +17,7 @@ const ouvrir = async (d = AUJ) => {
   await calme();
 };
 const mot = (m) => toucher(`[data-mot=${m}]`);
+const choisir = (v) => toucher($$("[data-v]").find((b) => b.dataset.v === v));
 const derniere = (commande) => demandes.filter(([c]) => c === commande).at(-1)?.[1];
 const echap = () => evenement(fenetre, "keydown", { key: "Escape" });
 
@@ -31,7 +32,7 @@ beforeEach(async () => {
 });
 
 test("la bande s'ouvre sur une phrase déjà bonne, et Garder la garde", async () => {
-  await ouvrir();
+  await toucher("#plu");
   assert.equal($("#ajout").hidden, false);
   // GEL est déjà prévu ce jour-là : l'app propose l'autre cours.
   assert.equal(phrase(), "Ajouter 1 h à MAT aujourd'hui, une seule fois.");
@@ -75,9 +76,67 @@ test("la durée : au curseur ou par 15 minutes", async () => {
   assert.equal($("#a-choix").hidden, true);
 });
 
+test("à quoi : un cours montre ses travaux, un travail ferme la liste", async () => {
+  await ouvrir();
+  await mot("quoi");
+  assert.match(texte("#a-choix"), /Devoir 1/);
+  assert.doesNotMatch(texte("#a-choix"), /TP 1|Devoir 0/);
+  await choisir("c:GEL-9999");
+  assert.match(texte("#a-choix"), /TP 1.*Intra/);
+  await choisir("i:intra");
+  assert.equal($("#a-choix").hidden, true);
+  assert.equal(phrase(), "Ajouter 1 h à Intra GEL aujourd'hui, une seule fois.");
+  assert.equal(derniere("essayer_action").regle.id, "intra");
+});
+
+test("les jours et la fin", async () => {
+  await ouvrir();
+  await mot("quoi");
+  await choisir("c:GEL-9999");
+  await mot("jours");
+  await toucher("[data-j=2]");
+  assert.equal(texte("[data-mot=jours]"), "aujourd'hui", "il en reste toujours un");
+  await toucher("[data-j=4]");
+  assert.equal(phrase(), "Ajouter 1 h à GEL, mercredi et vendredi, une seule semaine.");
+  await mot("fin");
+  assert.match(texte("#a-choix"), /jusqu'à l'intra/);
+  assert.doesNotMatch(texte("#a-choix"), /remise/, "pour un cours : seulement ses examens");
+  await choisir("intra");
+  assert.equal(phrase(), "Ajouter 1 h à GEL, les mercredis et vendredis, jusqu'à l'intra.");
+  await mot("jours");
+  await toucher("[data-j=2]");
+  assert.equal(phrase(), "Ajouter 1 h à GEL, tous les vendredis, jusqu'à l'intra.");
+  await mot("fin");
+  await evenement("#a-choix input", "change", { value: iso(AUJ + 9) });
+  assert.equal(phrase(), "Ajouter 1 h à GEL, tous les vendredis, jusqu'au 29 janv.");
+  await toucher("#a-garder");
+  assert.deepEqual(derniere("agir").regle.fin, { jour: iso(AUJ + 9) });
+  assert.equal(ui.jour, AUJ + 2, "on voit le premier jour ajouté");
+});
+
+test("à partir d'un autre jour ; une date impossible est refusée", async () => {
+  await ouvrir();
+  await mot("jours");
+  const champ = () => $("#a-choix input");
+  await evenement(champ(), "change", { value: iso(AUJ - 1) });
+  await evenement(champ(), "change", { value: "" });
+  assert.equal(champ().value, iso(AUJ));
+  assert.deepEqual(messages, ["Cette date ne convient pas.", "Cette date ne convient pas."]);
+  await evenement(champ(), "change", { value: iso(AUJ + 3) });
+  assert.match(phrase(), /samedi 23 janv/);
+  await mot("fin");
+  await evenement(champ(), "change", { value: iso(AUJ + 10) });
+  await mot("jours");
+  await evenement(champ(), "change", { value: iso(AUJ + 12) });
+  assert.match(phrase(), /une seule fois/, "la fin ne peut pas venir avant le début");
+});
+
 test("la ligne du bas dit combien, ou pourquoi pas", async () => {
   await ouvrir();
   assert.equal(texte("#a-bilan"), "1 h de plus.");
+  await mot("jours");
+  await toucher("[data-j=4]");
+  assert.equal(texte("#a-bilan"), "2 h de plus en 2 jours.");
   etat.refus = "Pas ce jour-là.";
   await mot("h");
   await evenement("#a-choix input", "input", { value: "2" });
@@ -89,10 +148,6 @@ test("la ligne du bas dit combien, ou pourquoi pas", async () => {
   assert.ok(ui.ajout);
   etat.refus = null;
   const essayer = commandes.essayer_action;
-  const deux = (a) => poser(essayer(a), a.action.cle, { ...a.action.regle, jours: [2, 4] });
-  commandes.essayer_action = deux;
-  await evenement("#a-choix input", "input", { value: "2" });
-  assert.equal(texte("#a-bilan"), "4 h de plus en 2 jours.");
   commandes.essayer_action = () => etat.v;
   await evenement("#a-choix input", "input", { value: "1" });
   assert.equal(texte("#a-bilan"), "Rien à ajouter ces jours-là.");
