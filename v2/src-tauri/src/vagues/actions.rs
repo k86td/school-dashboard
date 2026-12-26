@@ -734,9 +734,7 @@ impl Etat {
                 r.ecarts.sort_unstable();
                 r.ecarts.dedup();
                 let avant = std::mem::replace(&mut p.retention, r);
-                if avant.active {
-                    ne_pas_rattraper(p, &avant, t);
-                }
+                ne_pas_rattraper(p, &avant, t);
             }
             Action::Estimations { estimations, aussi } => {
                 for s in Sorte::TOUTES {
@@ -1192,8 +1190,10 @@ fn ne_pas_rattraper(p: &mut Plan, avant: &Retention, t: i64) {
             let Some(fin) = s.fini else { continue };
             for e in &p.retention.ecarts {
                 if !avant.ecarts.contains(e) && fin.0 + e < t {
-                    let r = p.rappels.entry(cle_de_revision(&i.id, &s.nom, *e));
-                    r.or_default().saute = true;
+                    let k = cle_de_revision(&i.id, &s.nom, *e);
+                    let r = p.rappels.entry(k).or_default();
+                    // Déplacée à un jour qui vient : elle revient ce jour-là.
+                    r.saute |= r.jour.is_none_or(|d| d.0 < t);
                 }
             }
         }

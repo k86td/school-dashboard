@@ -490,7 +490,10 @@ impl Plan {
         for k in vieilles {
             if let (Some(neuve), Some(r)) = (cle(&k), self.rappels.get(&k).cloned()) {
                 self.rappels.remove(&k);
-                self.rappels.entry(neuve).or_insert(r);
+                let deja = self.rappels.entry(neuve).or_default();
+                deja.fait |= r.fait;
+                deja.saute |= r.saute;
+                deja.jour = deja.jour.or(r.jour);
             }
         }
         for f in self.faits.values_mut().flatten() {
@@ -498,6 +501,7 @@ impl Plan {
                 f.rev = Some(neuve);
             }
         }
+        self.retention.ecarts.dedup();
     }
 
     /// Heures notées un jour.

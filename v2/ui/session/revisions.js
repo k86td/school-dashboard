@@ -52,7 +52,6 @@ export function ouvrirRevision(d, r) {
 
 export function ouvrirRetention() {
   const r = structuredClone(garde.retention);
-  while (r.ecarts.length < 3) r.ecarts.push(30);
   const action = () => ({
     type: "retention",
     retention: { ...r, ecarts: r.ecarts.map((n) => Math.max(1, Math.min(90, Math.round(n) || 1))) },

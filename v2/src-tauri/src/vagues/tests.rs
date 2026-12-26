@@ -924,6 +924,7 @@ fn changer_les_jours_garde_les_revisions_faites() {
     let (id, partie, fin) = chapitre_fini(&e);
     let t = t.max(fin);
     let k = cle_de_revision(&id, &partie, 21);
+    assert!(ecarts_a_venir(&e, t, &id, &partie).contains(&21));
     faire(&mut e, t, Action::RevisionFaite { d: t, k });
     // 21 devient le deuxième de la liste, puis le quatrième : toujours fait.
     for ecarts in [vec![2, 21], vec![2, 7, 14, 21, 30]] {
@@ -939,12 +940,47 @@ fn un_intervalle_ajoute_apres_sa_date_ne_revient_pas() {
     let (id, partie, fin) = chapitre_fini(&e);
     let t = fin + 12;
     e.plan.rappels.clear();
-    regler_les_jours(&mut e, t, &[2, 7, 11, 21, 21]);
-    assert_eq!(e.plan.retention.ecarts, [2, 7, 11, 21]);
-    let la = ecarts_a_venir(&e, t, &id, &partie);
-    assert!(!la.contains(&11), "{la:?}");
-    // Celle qu'on a manquée, elle, revient encore.
-    assert!(la.contains(&7), "{la:?}");
+    let depart = e.clone();
+    for coupees in [false, true] {
+        e = depart.clone();
+        if coupees {
+            let retention = Retention {
+                active: false,
+                ..Retention::default()
+            };
+            faire(&mut e, t, Action::Retention { retention });
+        }
+        regler_les_jours(&mut e, t, &[2, 7, 11, 21, 21]);
+        assert_eq!(e.plan.retention.ecarts, [2, 7, 11, 21]);
+        // Celle qu'on a manquée, elle, revient encore.
+        assert_eq!(ecarts_a_venir(&e, t, &id, &partie), [7, 21]);
+    }
+    // Le chapitre rouvert puis fini un autre jour a tous ses rappels.
+    for p in [50.0, 100.0] {
+        for s in &mut e.plan.travail_mut(&id).unwrap().parties {
+            if s.nom == partie {
+                s.p = p;
+            }
+        }
+        super::calcul::dater(&mut e.plan, t);
+    }
+    assert!(ecarts_a_venir(&e, t, &id, &partie).contains(&11));
+}
+
+#[test]
+fn une_revision_deplacee_revient_avec_son_intervalle() {
+    let (mut e, t) = depart();
+    faire(&mut e, t, Action::AideClaude { active: true });
+    let (id, partie, fin) = chapitre_fini(&e);
+    let t = fin + 12;
+    e.plan.rappels.clear();
+    let k = cle_de_revision(&id, &partie, 7);
+    faire(&mut e, t, Action::DeplacerRevision { k, vers: t + 3 });
+    regler_les_jours(&mut e, t, &[21]);
+    regler_les_jours(&mut e, t, &[7, 21]);
+    let c = repartir(&e.plan, t);
+    let la = c.revisions[&(t + 3)].iter();
+    assert!(la.into_iter().any(|r| r.partie == partie && r.ecart == 7));
 }
 
 #[test]
@@ -957,6 +993,10 @@ fn les_vieilles_cles_se_lisent_en_jours() {
     p.rappels.insert("GEL/intra|Voir ch. 1|1".into(), fait);
     p.rappels
         .insert("GEL/intra|Voir ch. 1|21j".into(), Rappel::default());
+    // Deux fois 7 jours : ce qui est fait le reste.
+    p.retention.ecarts = vec![2, 7, 7, 21];
+    p.rappels
+        .insert("GEL/intra|Voir ch. 1|2".into(), Rappel::default());
     let seance = |rev: &str| Fait {
         rev: Some(rev.into()),
         ..Fait::default()
@@ -965,6 +1005,7 @@ fn les_vieilles_cles_se_lisent_en_jours() {
     p.faits.insert(Jour(5), l);
     for _ in 0..2 {
         p.cles_en_jours();
+        assert_eq!(p.retention.ecarts, [2, 7, 21]);
         let cles: Vec<&str> = p.rappels.keys().map(String::as_str).collect();
         assert_eq!(
             cles,
