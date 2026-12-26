@@ -228,6 +228,46 @@ test("écrire, attendre, puis voir ce que Claude a compris", async () => {
   assert.deepEqual(garde, {}, "le texte est oublié une fois gardé");
 });
 
+test("une barre se tire par bonds de 5, au clavier par 1 ; enlever se défait", async () => {
+  await demander("Fini.", { parties: [FINI, { ...CH3, p: 80, note: "Alex" }], temps: [["exam", 1]] });
+  assert.match(texte(), /Voir ch. 3 ?60 → 80 %.*Examen <intra> · Alex · 1 h notées/);
+  const curseur = db.querySelectorAll(".gli")[1].querySelector("input");
+  curseur.jouer("pointerdown");
+  curseur.value = "72";
+  curseur.jouer("input");
+  assert.equal(db.querySelector('[data-e="1"]').textContent, "60 → 70 %");
+  curseur.jouer("pointerup");
+  curseur.value = "60";
+  curseur.jouer("input");
+  assert.equal(db.querySelector('[data-e="1"]').textContent, "60 %, inchangé");
+  curseur.value = "71";
+  curseur.jouer("input");
+  const plein = db.querySelectorAll(".plein")[1].style.width;
+  assert.deepEqual([plein, db.querySelectorAll(".plus")[1].style.width], ["60%", "11%"]);
+  await toucher('[data-o="0"]');
+  assert.equal(document.activeElement.textContent, "Remettre");
+  assert.equal(db.querySelectorAll(".gli").length, 1);
+  await toucher('[data-o="1"]');
+  assert.equal(db.querySelector("#ro").disabled, true, "rien à garder");
+  await toucher('[data-o="1"]');
+  await toucher("#ro");
+  assert.deepEqual(rendu().rendus, [{ id: "exam", parties: { "Voir ch. 3": 71 }, h: 1 }]);
+});
+
+test("une barre lâchée garde le % montré, pour le clavier", async () => {
+  await demander("Fini.", { parties: [{ ...CH3, p: 97 }] });
+  const curseur = db.querySelector(".gli input");
+  curseur.jouer("pointerdown");
+  curseur.jouer("pointerup");
+  assert.equal(+curseur.value, 97, "touchée sans la tirer, elle ne bouge pas");
+  curseur.jouer("pointerdown");
+  curseur.value = "72";
+  curseur.jouer("input");
+  curseur.jouer("pointerup");
+  curseur.jouer("change");
+  assert.equal(+curseur.value, 70);
+});
+
 test("Claude qui échoue ramène au texte, avec la raison", async () => {
   await demander("Bonjour.", "Claude Code n'a pas pu répondre.");
   assert.equal(db.querySelector("#rt").value, "Bonjour.");
@@ -239,6 +279,8 @@ test("Claude qui échoue ramène au texte, avec la raison", async () => {
   reponses = [{}];
   await toucher("#es");
   assert.match(texte(), /n'a reconnu aucune partie/);
+  await toucher("#rr");
+  assert.equal(db.querySelector("#rt").value, "Bof.");
 });
 
 test("fermer pendant l'attente ne rouvre rien et garde le texte", async () => {
@@ -263,7 +305,7 @@ test("vérifier LearnHarness : même bilan, ou rien à changer, ou réessayer", 
   await fini();
   assert.match(texte(), /Rien à vérifier/);
   await toucher("#es");
-  assert.match(texte(), /Ce que tu maîtrises.*avant : 30 %.*PWM ratée/);
+  assert.match(texte(), /Ce que tu maîtrises.*30 → 80 %.*PWM ratée/);
   assert.equal(db.querySelector("#rr"), null);
   await toucher("#ro");
   assert.equal(rendu().note, "Vérifié avec Claude.");

@@ -1106,6 +1106,7 @@ form.al.info {
   color: var(--ink2);
 }
 [data-pas="oui"] #db {
+  gap: 0;
   padding-bottom: 12px;
 }
 [data-pas="oui"] .finir {
@@ -1165,6 +1166,63 @@ form.al.info {
   to {
     transform: translateY(-14px);
   }
+}
+/* Le bilan : une ligne par partie, et sa barre à tirer. */
+.bil {
+  padding: 14px 0 4px;
+}
+.bil .rang:first-child {
+  align-items: baseline;
+  font-size: 18px;
+}
+.bil b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ote .large {
+  opacity: 0.5;
+}
+.gli {
+  position: relative;
+  height: 44px;
+}
+.gli i {
+  position: absolute;
+  top: 19px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--teinte);
+}
+.gli .rail {
+  width: 100%;
+  background: var(--md-surface-container-highest);
+}
+.gli .plus {
+  background: radial-gradient(circle, var(--teinte) 2.6px, transparent 3.1px) 0 50% / 10px 6px repeat-x var(--fond-fiche);
+}
+.vg .gli input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 44px;
+  opacity: 0;
+  cursor: pointer;
+}
+.gli b {
+  position: absolute;
+  top: 12px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border: 3px solid var(--fond-fiche);
+  border-radius: 50%;
+  background: var(--teinte);
+  box-shadow: 0 0 0 2px var(--teinte);
+  pointer-events: none;
+}
+.gli input:focus-visible + b {
+  outline: 3px solid var(--md-secondary);
+  outline-offset: 4px;
 }
 .et {
   display: grid;
