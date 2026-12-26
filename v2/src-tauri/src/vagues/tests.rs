@@ -985,6 +985,196 @@ fn une_revision_deplacee_revient_avec_son_intervalle() {
     assert!(la.into_iter().any(|r| r.partie == partie && r.ecart == 7));
 }
 
+/// Garde des jours propres à un cours ou à un chapitre.
+fn regler_a_part(e: &mut Etat, t: i64, propres: &[(&str, &[i64])]) {
+    let propres = (propres.iter())
+        .map(|(k, l)| (k.to_string(), l.to_vec()))
+        .collect();
+    let retention = Retention {
+        propres,
+        ..Retention::default()
+    };
+    faire(e, t, Action::Retention { retention });
+}
+
+#[test]
+fn un_chapitre_passe_avant_son_cours_et_un_cours_avant_les_autres() {
+    let (mut e, t) = depart();
+    e.plan.rappels.clear();
+    let (id, partie, _) = chapitre_fini(&e);
+    let cle = Retention::cle_du_chapitre(e.plan.travail(&id).unwrap(), &partie);
+    let (jours, cours): (Vec<i64>, &str) = ((1..=60).collect(), "GEL-9999");
+    regler_a_part(&mut e, t, &[(cours, &[200, 5, 5]), (&cle, &jours)]);
+    assert_eq!(e.plan.retention.propres[cours], [5, 90]);
+    let revs: Vec<Rev> = (repartir(&e.plan, t).revisions.into_values().flatten()).collect();
+    let mut vus = [0; 3];
+    for r in &revs {
+        let du_cours = e.plan.travail(&r.id).unwrap().cours.as_deref() == Some(cours);
+        let (n, permis): (_, &[i64]) = match (r.id == id && r.partie == partie, du_cours) {
+            (true, _) => (0, &jours),
+            (_, true) => (1, &[5, 90]),
+            _ => (2, &[2, 7, 21]),
+        };
+        assert!(permis.contains(&r.ecart), "{r:?}");
+        vus[n] += 1;
+    }
+    assert!(vus.iter().all(|n| *n > 0), "{vus:?}");
+    // Sans jour, plus de révision pour ce cours.
+    regler_a_part(&mut e, t, &[(cours, &[])]);
+    let c = repartir(&e.plan, t);
+    let du_cours = |r: &Rev| e.plan.travail(&r.id).unwrap().cours.as_deref() == Some(cours);
+    assert!(!c.revisions.values().flatten().any(du_cours));
+}
+
+/// Renomme (ou enlève : « ») les parties d'un examen.
+fn renommer(e: &mut Etat, t: i64, id: &str, noms: &[(&str, &str)]) {
+    let cours = e.plan.travail(id).unwrap().cours.clone();
+    modifier(e, t, id, noms, cours);
+}
+
+fn changer_de_cours(e: &mut Etat, t: i64, id: &str, cours: &str) {
+    modifier(e, t, id, &[], Some(cours.into()));
+}
+
+fn modifier(e: &mut Etat, t: i64, id: &str, noms: &[(&str, &str)], cours: Option<String>) {
+    let i = e.plan.travail(id).unwrap().clone();
+    let nom = |s: &Partie| match noms.iter().find(|n| n.0 == s.nom) {
+        Some((_, neuf)) => neuf.to_string(),
+        None => s.nom.clone(),
+    };
+    let parties = (i.parties.iter())
+        .filter(|s| !nom(s).is_empty())
+        .map(|s| PartieModifiee {
+            avant: Some(s.nom.clone()),
+            nom: nom(s),
+            h: s.h,
+            lh: s.lh,
+        })
+        .collect();
+    let champs = Action::Champs {
+        id: i.id,
+        titre: i.titre,
+        cours,
+        sorte: i.sorte,
+        d: i.date.0,
+        heure: None,
+        poids: i.poids,
+        parties,
+    };
+    faire(e, t, champs);
+}
+
+#[test]
+fn renommer_un_chapitre_garde_ses_jours_et_ses_rappels() {
+    let (mut e, t) = depart();
+    let (id, un, _) = chapitre_fini(&e);
+    let i = e.plan.travail(&id).unwrap().clone();
+    let deux = &(i
+        .parties
+        .iter()
+        .filter(|s| s.est_un_chapitre())
+        .nth(1)
+        .unwrap()
+        .nom);
+    // Sans numéro, les jours suivent le nom. Le chapitre qui prend le nom d'un
+    // chapitre enlevé ne prend ni ses jours ni ses révisions faites.
+    renommer(
+        &mut e,
+        t,
+        &id,
+        &[(&un, "Voir les ports"), (deux, "Voir les puces")],
+    );
+    let [ports, puces] = ["ports", "puces"].map(|n| format!("{id}|Voir les {n}"));
+    regler_a_part(
+        &mut e,
+        t,
+        &[(&ports, &[3]), (&puces, &[9]), ("GEL-9999", &[4])],
+    );
+    e.plan.rappels.clear();
+    let fait = Rappel {
+        fait: true,
+        ..Rappel::default()
+    };
+    e.plan.rappels.insert(format!("{puces}|9j"), fait);
+    e.plan
+        .rappels
+        .insert(format!("{ports}|3j"), Rappel::default());
+    let noms = [("Voir les ports", "Voir les puces"), ("Voir les puces", "")];
+    renommer(&mut e, t, &id, &noms);
+    let propres: Vec<_> = (e.plan.retention.propres.iter()).collect();
+    assert_eq!(
+        propres,
+        [(&"GEL-9999".to_string(), &vec![4]), (&puces, &vec![3])]
+    );
+    let rappels: Vec<_> = e.plan.rappels.iter().collect();
+    assert_eq!(rappels, [(&format!("{puces}|3j"), &Rappel::default())]);
+    // Avec un numéro, le titre peut changer. Un vieux nom ne ramène rien.
+    renommer(&mut e, t, &id, &[("Voir les puces", "Voir ch. 71 : puces")]);
+    renommer(&mut e, t, &id, &[("Voir ch. 71 : puces", "Voir ch. 71")]);
+    let jours = |e: &Etat, partie: &str| {
+        let i = e.plan.travail(&id).unwrap();
+        e.plan.retention.ecarts_de(i, partie).to_vec()
+    };
+    assert_eq!(jours(&e, "Voir ch. 71"), [3]);
+    renommer(&mut e, t, &id, &[("Voir ch. 71", "Voir les puces")]);
+    regler_a_part(&mut e, t, &[(&puces, &[5])]);
+    renommer(&mut e, t, &id, &[("Voir les puces", "Voir ch. 71")]);
+    assert_eq!(jours(&e, "Voir ch. 71"), [5]);
+    // « Exercices ch. 71 » n'est pas le chapitre 71, et un chapitre qui prend un
+    // numéro déjà là ne change pas ses jours.
+    let i = e.plan.travail_mut(&id).unwrap();
+    for nom in ["Exercices ch. 71 et 73", "Voir ch. 73"] {
+        i.parties.push(Partie::new(nom, 1.0, true));
+    }
+    let cles = [71, 73].map(|n| format!("GEL-9999|{n}"));
+    regler_a_part(&mut e, t, &[(&cles[0], &[5]), (&cles[1], &[6])]);
+    let exercices = ("Exercices ch. 71 et 73", "Exercices ch. 73");
+    renommer(
+        &mut e,
+        t,
+        &id,
+        &[exercices, ("Voir ch. 71", "Voir ch. 73 bis")],
+    );
+    assert_eq!(jours(&e, "Voir ch. 73"), [6]);
+    renommer(
+        &mut e,
+        t,
+        &id,
+        &[("Voir ch. 73", ""), ("Voir ch. 73 bis", "Voir ch. 71")],
+    );
+    assert_eq!(jours(&e, "Voir ch. 71"), [6]);
+    assert_eq!(e.plan.retention.propres.len(), 1);
+    // Un autre cours : les jours du chapitre suivent, ceux du cours changent
+    // sans ramener une révision passée.
+    let fini = Partie {
+        p: 100.0,
+        fini: Some(Jour(t - 30)),
+        ..Partie::new("Voir ch. 72", 1.0, true)
+    };
+    e.plan.travail_mut(&id).unwrap().parties.push(fini);
+    e.plan.travail_mut(&id).unwrap().cours = None;
+    regler_a_part(
+        &mut e,
+        t,
+        &[(&format!("{id}|Voir ch. 71"), &[5]), ("MAT-9998", &[9])],
+    );
+    changer_de_cours(&mut e, t, &id, "MAT-9998");
+    assert_eq!(jours(&e, "Voir ch. 71"), [5]);
+    assert_eq!(jours(&e, "Voir ch. 72"), [9]);
+    assert!(ecarts_a_venir(&e, t, &id, "Voir ch. 72").is_empty());
+}
+
+#[test]
+fn un_reglage_d_avant_se_relit() {
+    // Un réglage d'avant, sans jours propres, se relit ; et rien de plus ne s'écrit.
+    let texte = serde_json::to_string(&Retention::default()).unwrap();
+    assert_eq!(texte, r#"{"active":true,"h":0.25,"ecarts":[2,7,21]}"#);
+    assert_eq!(
+        serde_json::from_str::<Retention>(&texte).unwrap(),
+        Retention::default()
+    );
+}
+
 #[test]
 fn les_vieilles_cles_se_lisent_en_jours() {
     let mut p = Plan::default();
@@ -1145,6 +1335,26 @@ fn les_parties_viennent_du_plan_de_cours() {
         (total("Quiz 1"), total("Intra"), total("TP 1")),
         (3.0, 14.0, 5.0)
     );
+}
+
+#[test]
+fn les_jours_d_un_chapitre_suivent_le_plan_de_cours() {
+    let mut p = Plan::default();
+    let intra = echeance("Intra", Sorte::Examen, "2027-03-05", &["c1", "c2"]);
+    suivre(&mut p, std::slice::from_ref(&intra), None, "2027-01-11");
+    let jours = |p: &Plan, id: &str| {
+        let i = p.travail(&format!("GEL-9999/{id}")).unwrap();
+        p.retention.ecarts_de(i, &i.parties[0].nom).to_vec()
+    };
+    let i = p.travail("GEL-9999/Intra").unwrap();
+    let cle = Retention::cle_du_chapitre(i, "Voir ch. 1");
+    p.retention.propres.insert(cle, vec![3]);
+    assert_eq!(jours(&p, "Intra"), [3]);
+    // Un quiz ajouté avant prend le chapitre 1 : ses jours suivent.
+    let quiz = echeance("Quiz 1", Sorte::Quiz, "2027-01-29", &["c1"]);
+    suivre(&mut p, &[quiz, intra], None, "2027-01-11");
+    assert_eq!(jours(&p, "Quiz 1"), [3]);
+    assert_eq!(jours(&p, "Intra"), [2, 7, 21]);
 }
 
 #[test]

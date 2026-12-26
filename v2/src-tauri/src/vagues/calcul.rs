@@ -595,7 +595,8 @@ struct Fenetre<'a> {
     x: &'a [Vec<f64>],
 }
 
-/// Les révisions courtes : 2, 7 et 21 jours après la fin d'un chapitre,
+/// Les révisions courtes : 2, 7 et 21 jours (ou ceux que Tristan a choisis,
+/// pour un cours ou un chapitre aussi) après la fin d'un chapitre,
 /// jusqu'au dernier examen du cours.
 fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
     let mut poses: BTreeMap<i64, Vec<Rev>> = BTreeMap::new();
@@ -629,7 +630,7 @@ fn revisions(plan: &Plan, f: &Fenetre) -> BTreeMap<i64, Vec<Rev>> {
                 continue;
             };
             let mut manquee: Option<Rev> = None;
-            for &ecart in &plan.retention.ecarts {
+            for &ecart in plan.retention.ecarts_de(i, &s.nom) {
                 let k = cle_de_revision(&i.id, &s.nom, ecart);
                 let change = plan.rappels.get(&k).cloned().unwrap_or_default();
                 let due = change.jour.map_or(fin + ecart, |d| d.0);

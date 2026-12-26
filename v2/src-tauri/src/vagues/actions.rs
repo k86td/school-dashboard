@@ -636,7 +636,15 @@ impl Etat {
                 poids,
                 parties,
             } => {
-                changer_les_champs(p, id, parties)?;
+                let ancien = p.travail(id).ok_or(INCONNU)?.clone();
+                let jours = jours_par_chapitre(p);
+                let noms = changer_les_champs(p, id, parties)?;
+                let mut avant = jours.clone();
+                for (a, n) in &noms {
+                    if let Some(l) = jours.get(&format!("{id}|{a}")) {
+                        avant.insert(format!("{id}|{n}"), l.clone());
+                    }
+                }
                 let i = p.travail_mut(id).ok_or(INCONNU)?;
                 if titre.trim().is_empty() {
                     return Err("Donne un nom à ce travail.".into());
@@ -651,6 +659,8 @@ impl Etat {
                 i.heure = heure.clone().filter(|h| !h.is_empty());
                 i.poids = *poids;
                 i.touche = true;
+                porter_les_jours(p, &ancien, &noms);
+                ne_pas_rattraper(p, &avant, t);
             }
             Action::Ajouter {
                 titre,
@@ -730,11 +740,14 @@ impl Etat {
             Action::Retention { retention } => {
                 let mut r = retention.clone();
                 r.h = quart(heures(r.h, 4.0)?).max(0.25);
-                r.ecarts = r.ecarts.iter().map(|e| (*e).clamp(1, 90)).collect();
-                r.ecarts.sort_unstable();
-                r.ecarts.dedup();
-                let avant = std::mem::replace(&mut p.retention, r);
-                ne_pas_rattraper(p, &avant, t);
+                for l in std::iter::once(&mut r.ecarts).chain(r.propres.values_mut()) {
+                    l.iter_mut().for_each(|e| *e = (*e).clamp(1, 90));
+                    l.sort_unstable();
+                    l.dedup();
+                }
+                let jours = jours_par_chapitre(p);
+                p.retention = r;
+                ne_pas_rattraper(p, &jours, t);
             }
             Action::Estimations { estimations, aussi } => {
                 for s in Sorte::TOUTES {
@@ -1127,8 +1140,12 @@ fn oublier(p: &mut Plan, d: i64, k: &str) {
 }
 
 /// Remplace les parties d'un travail ; un changement de nom suit partout
-/// (séances notées, révisions).
-fn changer_les_champs(p: &mut Plan, id: &str, neuves: &[PartieModifiee]) -> Result<(), String> {
+/// (séances notées, révisions). Rend le nouveau nom de chaque partie gardée.
+fn changer_les_champs(
+    p: &mut Plan,
+    id: &str,
+    neuves: &[PartieModifiee],
+) -> Result<BTreeMap<String, String>, String> {
     if neuves.is_empty() {
         return Err("Garde au moins une partie.".into());
     }
@@ -1145,7 +1162,7 @@ fn changer_les_champs(p: &mut Plan, id: &str, neuves: &[PartieModifiee]) -> Resu
             nom => nom,
         };
         let nom = nom_libre(i, voulu)?;
-        if let Some(a) = ancienne.filter(|a| a.nom != nom) {
+        if let Some(a) = ancienne {
             noms.insert(a.nom.clone(), nom.clone());
         }
         let h = heures(n.h, 200.0)?.max(0.25);
@@ -1156,14 +1173,10 @@ fn changer_les_champs(p: &mut Plan, id: &str, neuves: &[PartieModifiee]) -> Resu
             ..ancienne.cloned().unwrap_or_default()
         });
     }
-    if noms.is_empty() {
-        return Ok(());
-    }
+    // Une partie enlevée ne laisse pas ses rappels à celle qui prend son nom.
     let cle = |k: &str| match lire_cle_de_revision(k) {
-        Some((z, partie, e)) if z == id && noms.contains_key(partie) => {
-            cle_de_revision(id, &noms[partie], e)
-        }
-        _ => k.to_string(),
+        Some((z, partie, e)) if z == id => noms.get(partie).map(|n| cle_de_revision(id, n, e)),
+        _ => Some(k.to_string()),
     };
     for f in p.faits.values_mut().flatten() {
         if f.id == id {
@@ -1173,23 +1186,75 @@ fn changer_les_champs(p: &mut Plan, id: &str, neuves: &[PartieModifiee]) -> Resu
                 }
             }
         }
-        f.rev = f.rev.as_deref().map(cle);
+        if let Some(k) = f.rev.as_deref().and_then(cle) {
+            f.rev = Some(k);
+        }
     }
     p.rappels = std::mem::take(&mut p.rappels)
         .into_iter()
-        .map(|(k, r)| (cle(&k), r))
+        .filter_map(|(k, r)| Some((cle(&k)?, r)))
         .collect();
-    Ok(())
+    Ok(noms)
+}
+
+/// Les jours propres des chapitres suivent leur nom et leur cours. Un chapitre
+/// qui est aussi dans un autre examen y garde les siens.
+fn porter_les_jours(p: &mut Plan, ancien: &Travail, noms: &BTreeMap<String, String>) {
+    let Plan {
+        travaux, retention, ..
+    } = p;
+    let Some(i) = travaux.iter().find(|i| i.id == ancien.id) else {
+        return;
+    };
+    let cle = Retention::cle_du_chapitre;
+    fn chapitres(i: &Travail) -> impl Iterator<Item = &Partie> {
+        (i.parties.iter()).filter(|s| i.examen() && s.est_un_chapitre())
+    }
+    let ailleurs = |k: &str| {
+        let mut autres = travaux.iter().filter(|z| z.id != i.id);
+        autres.any(|z| chapitres(z).any(|s| cle(z, &s.nom) == k))
+    };
+    let propres = &mut retention.propres;
+    let mut portes: Vec<(bool, String, Vec<i64>)> = chapitres(ancien)
+        .filter_map(|s| {
+            let (de, vers) = (cle(ancien, &s.nom), cle(i, noms.get(&s.nom)?));
+            let l = propres.get(&de)?.clone();
+            Some((de != vers, vers, l))
+        })
+        .collect();
+    // Un chapitre qui arrive ne prend pas la place de celui qui est déjà là.
+    portes.sort();
+    let vieilles = chapitres(ancien).map(|s| cle(ancien, &s.nom));
+    let neuves = chapitres(i).map(|s| cle(i, &s.nom));
+    for k in vieilles.chain(neuves).filter(|k| !ailleurs(k)) {
+        propres.remove(&k);
+    }
+    for (_, k, l) in portes {
+        propres.entry(k).or_insert(l);
+    }
+}
+
+/// Les jours de révision de chaque chapitre, par « id|partie ».
+fn jours_par_chapitre(p: &Plan) -> BTreeMap<String, Vec<i64>> {
+    let examens = p.travaux.iter().filter(|i| i.examen());
+    examens
+        .flat_map(|i| i.parties.iter().map(move |s| (i, &s.nom)))
+        .map(|(i, nom)| (format!("{}|{nom}", i.id), p.retention.ecarts_de(i, nom)))
+        .map(|(k, l)| (k, l.to_vec()))
+        .collect()
 }
 
 /// Un intervalle ajouté dont la date est déjà passée ne revient pas comme une
 /// révision manquée : il compte pour les prochains chapitres.
-fn ne_pas_rattraper(p: &mut Plan, avant: &Retention, t: i64) {
+fn ne_pas_rattraper(p: &mut Plan, avant: &BTreeMap<String, Vec<i64>>, t: i64) {
     for i in p.travaux.iter().filter(|i| i.examen()) {
         for s in i.parties.iter().filter(|s| s.est_un_chapitre()) {
             let Some(fin) = s.fini else { continue };
-            for e in &p.retention.ecarts {
-                if !avant.ecarts.contains(e) && fin.0 + e < t {
+            let Some(deja) = avant.get(&format!("{}|{}", i.id, s.nom)) else {
+                continue;
+            };
+            for e in p.retention.ecarts_de(i, &s.nom) {
+                if !deja.contains(e) && fin.0 + e < t {
                     let k = cle_de_revision(&i.id, &s.nom, *e);
                     p.rappels.entry(k).or_default().ajoute = Some(Jour(t));
                 }
