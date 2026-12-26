@@ -1093,32 +1093,44 @@ form.al.info {
 }
 /* Une fiche pas à pas : petite, à la taille de son contenu, la question en titre. */
 #fiche[data-pas="oui"] {
-  max-width: 560px;
+  max-width: 420px;
+  border-radius: 20px 20px 0 0;
   background: var(--fond-fiche);
 }
 [data-pas="oui"] #dh {
   align-items: center;
-  padding-bottom: 0;
+  padding: 6px 6px 0 20px;
 }
 .vg[data-pas="oui"] #dt {
   padding: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink2);
 }
 [data-pas="oui"] #db {
   gap: 0;
-  padding-bottom: 12px;
+  padding-bottom: 8px;
+}
+.vg[data-pas="oui"] button:not(.lien) {
+  min-height: 36px;
+  font-size: 14px;
+}
+[data-pas="oui"] .s {
+  font-size: 13px;
+}
+.vg[data-pas="oui"] #dx {
+  width: 36px;
+  font-size: 20px;
 }
 [data-pas="oui"] .finir {
-  margin-block: 12px 0;
+  margin-block: 4px 0;
   background: var(--fond-fiche);
 }
 [data-pas="oui"] .finir > .txt:first-child {
   margin-left: -10px;
 }
 #dq {
-  margin-bottom: 6px;
-  font-size: 24px;
+  margin-bottom: 2px;
+  font-size: 18px;
   text-wrap: balance;
 }
 #dq:focus,
@@ -1127,9 +1139,9 @@ form.al.info {
 }
 .vg .nu,
 .cite {
-  margin-top: 10px;
-  font-size: 18px;
-  line-height: 1.55;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .vg .nu {
   padding: 0;
@@ -1139,11 +1151,11 @@ form.al.info {
 }
 /* Le champ grandit avec le texte, là où le moteur sait le faire. */
 .vg .nu {
-  min-height: 84px;
+  min-height: 68px;
   field-sizing: content;
 }
 .vg #rq {
-  min-height: 56px;
+  min-height: 46px;
 }
 .cite {
   color: var(--ink2);
@@ -1152,39 +1164,39 @@ form.al.info {
 .points {
   display: flex;
   justify-content: space-between;
-  padding-block: 40px 20px;
+  padding-block: 24px 10px;
 }
 .points i {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--pri);
   animation: houle 1.8s ease-in-out infinite alternate;
 }
 @keyframes houle {
   from {
-    transform: translateY(14px);
+    transform: translateY(8px);
     opacity: 0.3;
   }
   to {
-    transform: translateY(-14px);
+    transform: translateY(-8px);
   }
 }
 /* Les réponses à toucher, séparées par des points. */
 .reps {
-  margin-top: 10px;
+  margin-top: 4px;
 }
-.vg .reps button {
+.vg[data-pas="oui"] .reps button {
   position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   width: calc(100% + 24px);
-  min-height: 56px;
+  min-height: 44px;
   margin-inline: -12px;
   padding: 0 12px;
   border-radius: 12px;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 400;
   text-align: start;
 }
@@ -1206,7 +1218,7 @@ form.al.info {
 .deja {
   display: flex;
   gap: 10px;
-  padding-top: 16px;
+  padding-top: 8px;
 }
 .deja svg {
   flex: none;
@@ -1218,26 +1230,31 @@ form.al.info {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.gros {
-  margin-top: 20px;
-  font-size: 56px;
-  font-weight: 300;
-  line-height: 1.1;
-  text-align: center;
+/* Le % à côté de sa barre. */
+.avec {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
-.gros + .gli {
-  margin: 8px 10px 0;
+.avec .gli {
+  flex: 1;
+}
+.avec output {
+  min-width: 3.4em;
+  font-size: 18px;
+  text-align: end;
+  white-space: nowrap;
 }
 /* Le bilan : une ligne par partie, et sa barre à tirer. */
 .bil {
-  padding: 14px 0 4px;
+  padding: 8px 0 0;
 }
 .bil + .s {
   padding-top: 12px;
 }
 .bil .rang:first-child {
   align-items: baseline;
-  font-size: 18px;
+  font-size: 15px;
 }
 .bil b {
   font-weight: 500;
@@ -1251,11 +1268,11 @@ form.al.info {
 }
 .gli {
   position: relative;
-  height: 44px;
+  height: 36px;
 }
 .gli i {
   position: absolute;
-  top: 19px;
+  top: 15px;
   height: 6px;
   border-radius: 3px;
   background: var(--teinte);
@@ -1271,16 +1288,16 @@ form.al.info {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 44px;
+  height: 36px;
   opacity: 0;
   cursor: pointer;
 }
 .gli b {
   position: absolute;
-  top: 12px;
-  width: 20px;
-  height: 20px;
-  margin-left: -10px;
+  top: 10px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
   border: 3px solid var(--fond-fiche);
   border-radius: 50%;
   background: var(--teinte);
@@ -1466,6 +1483,9 @@ form.al.info {
   #fiche {
     margin: auto;
     border-radius: 28px;
+  }
+  #fiche[data-pas="oui"] {
+    border-radius: 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
