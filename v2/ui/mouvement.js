@@ -21,6 +21,11 @@ const reduit = matchMedia("(prefers-reduced-motion: reduce)");
 const glisser = (el, de, vers, duration, easing, plus) =>
   el.animate([de, vers], { duration, easing, fill: "backwards", ...plus });
 
+// Un contenu qui en remplace un autre : il arrive de côté.
+export function entrer(el, cote) {
+  if (!reduit.matches) glisser(el, { transform: `translateX(${cote}px)`, opacity: 0 }, { transform: "none", opacity: 1 }, TEXTE, ENTREE);
+}
+
 // Une copie sans données, pour que l'app ne la prenne pas pour l'élément.
 function copier(el, profond) {
   const copie = el.cloneNode(profond);
