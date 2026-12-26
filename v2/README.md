@@ -83,7 +83,10 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
      « Estimations standard » règle la durée de départ de chaque sorte de travail.
    - Le % d'un chapitre suit LearnHarness (les notions vues) ; un % mis à la main l'emporte,
      jusqu'à « Suivre LearnHarness ».
-   - Révisions courtes : 15 minutes, 2, 7 et 21 jours après un chapitre fini. Tout se règle.
+   - « Révisions courtes » : 15 minutes, 2, 7 et 21 jours après un chapitre fini. Touche un mot de
+     la phrase pour le changer. Sous la vague, tire un point pour changer les jours d'un cours ou
+     d'un chapitre, touche une ligne pour ajouter un rappel, coche des cours pour les changer
+     ensemble.
    - Avec Google connecté, chaque séance notée est copiée dans SchoolDashboard (`type=etude`).
 9. **L'aide de Claude**, facultative : « Faire le point » traduit un texte libre en % (« Alex a
    fini le boîtier, le firmware est à 70 % »). S'il hésite, Claude pose une question à la fois, et
