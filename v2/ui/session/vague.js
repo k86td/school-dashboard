@@ -20,6 +20,7 @@ import {
   quart,
   semaineChoisie,
   journeeDe,
+  travail,
 } from "./outils.js";
 import { combiner, lisse, noeuds, plus, trace } from "./courbe.js";
 import { ouvrirFiche } from "./fiches.js";
@@ -43,8 +44,28 @@ export let tire = null;
 export const poserTire = (t) => (tire = t);
 // Où tombe un jour (ou une fraction de jour), en pixels.
 export const endroit = (d) => G.X((d - vue.debut) / 7);
+// Le jour sous un pixel.
+export const jourSous = (x) => {
+  const [s, coupe] = [(x - 2) / G.u, vue.w0 * PASSE];
+  return Math.floor(vue.debut + 7 * (s < coupe ? s / PASSE : vue.w0 + s - coupe));
+};
 
-const couches = (v) => ({ couches: v.couches, retard: v.retard, total: v.total });
+// Pendant qu'on règle les révisions courtes, leurs heures forment une couche à
+// part, en haut de la vague.
+function couchesDe(v) {
+  if (!ui.ajout?.revisions) return v.couches;
+  const cours = v.couches.map((c) => [...c]);
+  const revisions = v.total.map(() => 0);
+  v.journees.forEach((j, k) => {
+    const w = Math.floor(k / 7);
+    for (const r of j.rappels) {
+      cours[travail(r.id, v).c][w] -= r.h;
+      revisions[w] += r.h;
+    }
+  });
+  return [...cours, revisions];
+}
+const couches = (v) => ({ couches: couchesDe(v), retard: v.retard, total: v.total });
 const enCouleur = (v) => ({ ...couches(v), cours: v.cours });
 
 function geometrie() {
@@ -53,7 +74,7 @@ function geometrie() {
   const { w0 } = vue;
   const u = (w - 4) / (w0 * PASSE + (nbSemaines() - w0));
   const X = (s) => 2 + u * (s <= w0 ? s * PASSE : w0 * PASSE + s - w0);
-  return { w, h, X, haut: 66, bas: h - 24, Y: (v) => h - 24 - (v / ymax) * (h - 24 - 66) };
+  return { w, h, u, X, haut: 66, bas: h - 24, Y: (v) => h - 24 - (v / ymax) * (h - 24 - 66) };
 }
 
 export function dessiner() {
@@ -71,6 +92,7 @@ export function dessiner() {
   const sl = X(sel + 1) - sx;
   let o = `<defs>
     <pattern id="ha" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="7" fill="var(--ink)"/></pattern>
+    <pattern id="rv" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="var(--bg)"/><circle cx="3" cy="3" r="1.7" fill="var(--pri)"/></pattern>
     <clipPath id="pa"><rect width="${X(t)}" height="${g.h}"/></clipPath>
     <clipPath id="fu"><rect x="${X(t)}" width="${g.w}" height="${g.h}"/></clipPath>
   </defs>`;
@@ -82,7 +104,7 @@ export function dessiner() {
   let dessin = "";
   montre.couches.forEach((c, n) => {
     const haut = plus(pile, courbe(c));
-    dessin += `<path d="${bande(haut, pile)}" fill="${couleur(n)}" stroke="var(--sky)" stroke-width="1.5"${ui.ajout && ui.ajout.cours !== n ? ' opacity=".5"' : ""}/>`;
+    dessin += `<path d="${bande(haut, pile)}" ${n < vue.cours.length ? `fill="${couleur(n)}" stroke="var(--sky)"` : 'fill="url(#rv)" stroke="var(--pri)"'} stroke-width="1.5"${ui.ajout && ui.ajout.cours !== n ? ' opacity=".5"' : ""}/>`;
     pile = haut;
   });
   // Le retard, hachuré, en haut de la vague.

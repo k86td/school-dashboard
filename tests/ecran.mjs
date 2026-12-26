@@ -21,8 +21,8 @@ class Element {
     this.offsetTop = 0;
     this.classes = new Set((attributs.class ?? "").split(" ").filter(Boolean));
     this.classList = {
-      add: (c) => this.classes.add(c),
-      remove: (c) => this.classes.delete(c),
+      add: (...l) => l.forEach((c) => this.classes.add(c)),
+      remove: (...l) => l.forEach((c) => this.classes.delete(c)),
       contains: (c) => this.classes.has(c),
       toggle: (c, oui = !this.classes.has(c)) => this.classes[oui ? "add" : "delete"](c),
     };
@@ -60,7 +60,16 @@ class Element {
   set textContent(t) {
     this.enfants = [String(t)];
   }
+  get className() {
+    return [...this.classes].join(" ");
+  }
+  set className(c) {
+    this.classes = new Set(c.split(" ").filter(Boolean));
+  }
   est(q) {
+    const sans = /:not\(\.([\w-]+)\)/.exec(q)?.[1];
+    if (sans) return !this.classes.has(sans) && this.est(q.replace(/:not\([^)]*\)/, ""));
+    if (q === ":focus-visible") return document.activeElement === this;
     return [...q.matchAll(/([.#]?)([\w-]+)|\[([\w-]+)(?:="?([^"\]]*)"?)?\]/g)].every(([, genre, nom, attribut, valeur]) =>
       attribut
         ? attribut in this.attributs && (valeur === undefined || this.attributs[attribut] === valeur)
@@ -122,7 +131,12 @@ class Element {
   }
   after() {}
   append(...e) {
-    this.enfants.push(...e);
+    for (const x of e) this.insertBefore(x, null);
+  }
+  insertBefore(e, suivant) {
+    this.enfants = this.enfants.filter((x) => x !== e);
+    this.enfants.splice(suivant ? this.enfants.indexOf(suivant) : this.enfants.length, 0, e);
+    e.parentElement = this;
   }
   focus() {
     document.activeElement = this;
