@@ -31,15 +31,49 @@ const partieDe = (c) => travail(c.id)?.parties.find((s) => s.nom === c.partie);
 const nomDe = (c) => (travail(c.id).parties.length > 1 ? c.partie : nom(travail(c.id)));
 
 export function raconter(d) {
-  const e = { texte: localStorage.getItem(CLE) ?? "", dit: "", compris: null, attend: false, erreur: "" };
+  // `pas` : ce que la fiche montre. `avant` : les pas où « Retour » revient.
+  let e = { pas: "ecrire", texte: localStorage.getItem(CLE) ?? "", erreur: "", passe: "" };
+  let avant = [];
   const quand = d === vue.aujourdhui ? "aujourd'hui" : jourLong(d);
-  const lire = async (texte) => {
-    e.dit = texte;
-    await demander(e, "raconter", { texte, d });
+  const aller = (suite) => {
+    avant.push(e);
+    e = { ...e, erreur: "", ...suite };
+    changer(1);
   };
-  ouvrir(() => {
-    if (e.attend) return patienter("Claude lit ton texte…", e.dit);
-    if (!e.compris) {
+  const retour = () => {
+    e = { ...avant.pop(), texte: e.texte, erreur: "" };
+    changer(-1);
+  };
+  const lire = async (dit, montre) => {
+    const ici = fiche;
+    aller({ pas: "lire", dit, montre });
+    try {
+      const { questions, ...compris } = await invoke("raconter", { texte: dit, d });
+      if (fiche !== ici) return;
+      // « Retour » saute l'attente et ramène à ce qu'on a écrit.
+      e = { ...e, compris, reste: questions, passe: "" };
+      suivre();
+    } catch (erreur) {
+      if (fiche !== ici) return;
+      retour();
+      e.erreur = String(erreur);
+      fiche.peindre();
+    }
+  };
+  // La prochaine question, sinon le bilan.
+  const suivre = () => {
+    e = { ...e, pas: e.reste.length ? "question" : "bilan", erreur: "", reponse: "" };
+    changer(1);
+  };
+  const repondre = (reponse, suite) => {
+    const [q, ...reste] = e.reste;
+    avant.push(e);
+    e = { ...e, reste, dit: `${e.dit.trim()}\nTa question : ${q.texte}\nMa réponse : ${reponse}`, ...suite };
+    suivre();
+  };
+
+  const pas = {
+    ecrire() {
       db.innerHTML = `${question(`Qu'est-ce qui a avancé ${quand} ?`)}
         <textarea id="rt" class="nu" aria-labelledby="dq" placeholder="Écris comme tu parles. Ce que tes collègues ont fait compte aussi.">${esc(e.texte)}</textarea>
         ${erreur(e)}${bas("", CONTINUER)}`;
@@ -49,36 +83,62 @@ export function raconter(d) {
         e.texte = champ.value;
         localStorage.setItem(CLE, e.texte);
       });
-      clic("#es", () => (e.texte.trim() ? lire(e.texte) : champ.focus()));
-      return;
-    }
-    const { questions } = e.compris;
-    proposition(e.compris, {
-      titre: e.compris.parties.length ? "Voici ce qui change" : "Rien de clair encore",
-      intro: e.compris.parties.length
-        ? "Tire une barre pour corriger."
-        : questions.length
-          ? "Claude a besoin d'une précision."
-          : "Claude n'a reconnu aucune partie de ton plan. Nomme-la comme dans le plan.",
-      suite: questions.length
-        ? `<section><h3>Claude demande</h3><ul>${questions.map((q) => `<li>${esc(q.texte)}</li>`).join("")}</ul>
-            <label class="f ajout">Ta réponse<textarea id="rq" class="petite"></textarea></label>
-            <button type="button" class="ton ajout" id="rp">Répondre</button></section>`
-        : "",
-      retour: () => {
-        e.compris = null;
-        fiche.peindre();
-      },
-      garder: async () => {
-        if (await rendre(e.compris, d, e.texte.trim())) localStorage.removeItem(CLE);
-      },
+      clic("#es", () => (e.texte.trim() ? lire(e.texte, e.texte) : champ.focus()));
+    },
+    lire: () => patienter("Claude lit ton texte…", e.montre),
+    question() {
+      const [q] = e.reste;
+      enMots(q);
+      clic("#rr", retour);
+      clic("#rp", () => {
+        const reste = q.h ? `${fmt(q.h)} pas comptées.` : "";
+        repondre("je passe cette question", { passe: `${e.passe} ${reste}`.trim() });
+      });
+    },
+    bilan() {
+      const { parties, temps } = e.compris;
+      const vide = !parties.length;
+      // Un temps dit pour un travail dont aucune partie n'est là.
+      const perdus = temps.filter(([id]) => travail(id) && !parties.some((c) => c.id === id));
+      const fin = [e.passe, ...perdus.map(([id, h]) => `${nom(travail(id))} : ${fmt(h)} pas comptées.`)];
+      proposition(e.compris, {
+        titre: !vide ? "Voici ce qui change" : e.passe ? "Rien ne change" : "Claude n'a reconnu aucune partie",
+        intro: !vide ? "Tire une barre pour corriger." : e.passe ? "" : "Nomme-la comme dans ton plan.",
+        fin: fin.join(" ").trim(),
+        retour,
+        garder: async () => {
+          if (await rendre(e.compris, d, e.texte.trim())) localStorage.removeItem(CLE);
+        },
+      });
+    },
+  };
+
+  function enMots(q) {
+    db.innerHTML = `${question(q.texte)}<textarea id="rq" class="nu" rows="2" aria-label="Ta réponse" placeholder="Écris ta réponse"></textarea>
+      ${erreur(e)}${deja()}${bas(RETOUR, PASSER + CONTINUER)}`;
+    const champ = $("#rq");
+    champ.value = e.reponse;
+    champ.focus();
+    champ.addEventListener("input", () => (e.reponse = champ.value));
+    const envoyer = () => {
+      const reponse = champ.value.trim();
+      if (!reponse) return champ.focus();
+      lire(`${e.dit.trim()}\nTa question : ${q.texte}\nMa réponse : ${reponse}`, reponse);
+    };
+    clic("#es", envoyer);
+    champ.addEventListener("keydown", (v) => {
+      if (v.key !== "Enter" || v.shiftKey) return;
+      v.preventDefault();
+      envoyer();
     });
-    clic("#rp", () => {
-      const reponse = $("#rq").value.trim();
-      if (!reponse) return $("#rq").focus();
-      lire(`${e.dit.trim()}\nTa question : ${questions.map((q) => q.texte).join(" ")}\nMa réponse : ${reponse}`);
-    });
-  }, { pas: true });
+  }
+
+  const deja = () => {
+    const l = e.compris.parties.filter((c) => !c.ote).map((c) => `${esc(nomDe(c))} à ${c.p} %`);
+    return l.length ? `<p class="s deja">${CROCHET}<span>${l.join("<br>")}</span></p>` : "";
+  };
+
+  ouvrir(() => pas[e.pas](), { pas: true });
   titrer("Faire le point");
 }
 
@@ -120,7 +180,9 @@ export function verifier() {
 
 // ---- Les morceaux d'un pas -----------------------------------------------------
 
+const CROCHET = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>';
 const RETOUR = '<button type="button" class="txt" id="rr">Retour</button>';
+const PASSER = '<button type="button" class="txt" id="rp">Passer</button>';
 const CONTINUER = '<button type="button" class="fill" id="es">Continuer</button>';
 const question = (texte) => `<h2 id="dq" tabindex="-1">${esc(texte)}</h2>`;
 const bas = (gauche, droite) => `<div class="rang serre finir">${gauche}<span class="sp"></span>${droite}</div>`;
@@ -140,22 +202,8 @@ const patienter = (titre, texte = "") => {
     <div class="points" aria-hidden="true">${points.join("")}</div>${bas("", '<p class="s">Rien ne change sans toi.</p>')}`;
 };
 
-// Pose la question à Claude, puis repeint la fiche si elle est encore là.
-async function demander(e, commande, args) {
-  const ici = fiche;
-  Object.assign(e, { attend: true, erreur: "" });
-  changer(1);
-  try {
-    e.compris = await invoke(commande, args);
-  } catch (erreur) {
-    e.erreur = String(erreur);
-  }
-  e.attend = false;
-  if (fiche === ici) changer(1);
-}
-
 // Les % proposés, une barre chacun.
-function proposition(compris, { titre, intro, suite = "", retour, garder }) {
+function proposition(compris, { titre, intro, fin = "", retour, garder }) {
   // Un travail retiré ou une partie renommée entre-temps.
   compris.parties = compris.parties.filter(partieDe);
   const { parties, temps } = compris;
@@ -175,7 +223,7 @@ function proposition(compris, { titre, intro, suite = "", retour, garder }) {
           ${c.ote ? "" : glissiere(nomDe(c), c.p, partieDe(c).p, couleur(i.c))}</section>`;
       })
       .join("")}
-    ${suite}
+    ${fin ? `<p class="s">${esc(fin)}</p>` : ""}
     ${bas(retour ? RETOUR : "", parties.length ? '<button type="button" class="fill" id="ro">Mettre à jour</button>' : retour ? "" : '<button type="button" class="ton" id="ea">Fermer</button>')}`;
   $$(".gli", db).forEach((g, n) => {
     const c = parties.filter((x) => !x.ote)[n];
@@ -195,7 +243,11 @@ function proposition(compris, { titre, intro, suite = "", retour, garder }) {
   if (parties.length) $("#ro").disabled = parties.every((c) => c.ote);
   clic("#rr", retour);
   clic("#ea", fermer);
-  clic("#ro", garder);
+  clic("#ro", () => {
+    // Une seule fois ; un refus redessine la fiche, avec le bouton.
+    $("#ro").disabled = true;
+    garder();
+  });
 }
 
 async function rendre(compris, d, note) {

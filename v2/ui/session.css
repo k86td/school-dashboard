@@ -1142,6 +1142,9 @@ form.al.info {
   min-height: 84px;
   field-sizing: content;
 }
+.vg #rq {
+  min-height: 56px;
+}
 .cite {
   color: var(--ink2);
 }
@@ -1167,6 +1170,21 @@ form.al.info {
     transform: translateY(-14px);
   }
 }
+.deja {
+  display: flex;
+  gap: 10px;
+  padding-top: 16px;
+}
+.deja svg {
+  flex: none;
+  width: 18px;
+  height: 20px;
+  fill: none;
+  stroke: var(--pri);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* Le bilan : une ligne par partie, et sa barre à tirer. */
 .bil {
   padding: 14px 0 4px;
@@ -1181,6 +1199,9 @@ form.al.info {
 }
 .ote .large {
   opacity: 0.5;
+}
+.ote .rang:first-child .large {
+  text-decoration: line-through;
 }
 .gli {
   position: relative;
