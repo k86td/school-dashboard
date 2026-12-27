@@ -732,7 +732,9 @@ impl Etat {
                 r.h = quart(heures(r.h, 4.0)?).max(0.25);
                 r.ecarts = r.ecarts.iter().map(|e| (*e).clamp(1, 90)).collect();
                 r.ecarts.sort_unstable();
-                p.retention = r;
+                r.ecarts.dedup();
+                let avant = std::mem::replace(&mut p.retention, r);
+                ne_pas_rattraper(p, &avant, t);
             }
             Action::Estimations { estimations, aussi } => {
                 for s in Sorte::TOUTES {
@@ -1158,8 +1160,8 @@ fn changer_les_champs(p: &mut Plan, id: &str, neuves: &[PartieModifiee]) -> Resu
         return Ok(());
     }
     let cle = |k: &str| match lire_cle_de_revision(k) {
-        Some((z, partie, n)) if z == id && noms.contains_key(partie) => {
-            cle_de_revision(id, &noms[partie], n)
+        Some((z, partie, e)) if z == id && noms.contains_key(partie) => {
+            cle_de_revision(id, &noms[partie], e)
         }
         _ => k.to_string(),
     };
@@ -1178,6 +1180,22 @@ fn changer_les_champs(p: &mut Plan, id: &str, neuves: &[PartieModifiee]) -> Resu
         .map(|(k, r)| (cle(&k), r))
         .collect();
     Ok(())
+}
+
+/// Un intervalle ajouté dont la date est déjà passée ne revient pas comme une
+/// révision manquée : il compte pour les prochains chapitres.
+fn ne_pas_rattraper(p: &mut Plan, avant: &Retention, t: i64) {
+    for i in p.travaux.iter().filter(|i| i.examen()) {
+        for s in i.parties.iter().filter(|s| s.est_un_chapitre()) {
+            let Some(fin) = s.fini else { continue };
+            for e in &p.retention.ecarts {
+                if !avant.ecarts.contains(e) && fin.0 + e < t {
+                    let k = cle_de_revision(&i.id, &s.nom, *e);
+                    p.rappels.entry(k).or_default().ajoute = Some(Jour(t));
+                }
+            }
+        }
+    }
 }
 
 /// Un but en % garde son but : ses heures suivent l'avancement.

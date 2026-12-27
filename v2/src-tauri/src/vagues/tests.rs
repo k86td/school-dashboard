@@ -20,7 +20,10 @@ struct Cas {
 }
 
 fn maquette() -> Vec<Cas> {
-    serde_json::from_str(include_str!("../../tests/donnees-vagues/maquette.json")).unwrap()
+    let texte = include_str!("../../tests/donnees-vagues/maquette.json");
+    let mut cas: Vec<Cas> = serde_json::from_str(texte).unwrap();
+    cas.iter_mut().for_each(|c| c.plan.cles_en_jours());
+    cas
 }
 
 /// Le plan de départ de la maquette, le mercredi 24 février 2027.
@@ -67,7 +70,16 @@ fn comme_la_maquette() {
             .iter()
             .map(|(d, l)| (Jour(*d), l.iter().map(|r| r.k.clone()).collect()))
             .collect();
-        assert_eq!(rev, cas.revisions, "{} : révisions", cas.nom);
+        // La maquette dit la place du rappel, l'app le nombre de jours.
+        let en_jours = |k: &String| {
+            let (debut, place) = k.rsplit_once('|').unwrap();
+            let e = cas.plan.retention.ecarts[place.parse::<usize>().unwrap()];
+            format!("{debut}|{e}j")
+        };
+        let attendues: BTreeMap<Jour, Vec<String>> = (cas.revisions.iter())
+            .map(|(d, l)| (*d, l.iter().map(en_jours).collect()))
+            .collect();
+        assert_eq!(rev, attendues, "{} : révisions", cas.nom);
         for w in c.w0..c.semaines {
             for (d, blocs) in c.ranger(w) {
                 let blocs: Vec<(String, f64, bool)> =
@@ -877,6 +889,137 @@ fn revisions_courtes_faites_deplacees_sautees() {
         },
     );
     assert!(toutes(&e).is_empty());
+}
+
+/// Règle les jours des révisions, le reste comme au départ.
+fn regler_les_jours(e: &mut Etat, t: i64, ecarts: &[i64]) {
+    let retention = Retention {
+        ecarts: ecarts.to_vec(),
+        ..Retention::default()
+    };
+    faire(e, t, Action::Retention { retention });
+}
+
+/// Les jours des révisions à venir d'un chapitre.
+fn ecarts_a_venir(e: &Etat, t: i64, id: &str, partie: &str) -> Vec<i64> {
+    let c = repartir(&e.plan, t);
+    (c.revisions.values().flatten())
+        .filter(|r| r.id == id && r.partie == partie)
+        .map(|r| r.ecart)
+        .collect()
+}
+
+/// Le premier chapitre fini du plan : (id de l'examen, partie, jour).
+fn chapitre_fini(e: &Etat) -> (String, String, i64) {
+    (e.plan.travaux.iter().filter(|i| i.examen()))
+        .flat_map(|i| i.parties.iter().map(move |s| (i, s)))
+        .find_map(|(i, s)| Some((i.id.clone(), s.nom.clone(), s.fini?.0)))
+        .unwrap()
+}
+
+#[test]
+fn changer_les_jours_garde_les_revisions_faites() {
+    let (mut e, t) = depart();
+    faire(&mut e, t, Action::AideClaude { active: true }); // date les chapitres
+    let (id, partie, fin) = chapitre_fini(&e);
+    let t = t.max(fin);
+    let k = cle_de_revision(&id, &partie, 21);
+    assert!(ecarts_a_venir(&e, t, &id, &partie).contains(&21));
+    faire(&mut e, t, Action::RevisionFaite { d: t, k });
+    // 21 devient le deuxième de la liste, puis le quatrième : toujours fait.
+    for ecarts in [vec![2, 21], vec![2, 7, 14, 21, 30]] {
+        regler_les_jours(&mut e, t, &ecarts);
+        assert!(!ecarts_a_venir(&e, t, &id, &partie).contains(&21));
+    }
+}
+
+#[test]
+fn un_intervalle_ajoute_apres_sa_date_ne_revient_pas() {
+    let (mut e, t) = depart();
+    faire(&mut e, t, Action::AideClaude { active: true });
+    let (id, partie, fin) = chapitre_fini(&e);
+    let t = fin + 12;
+    e.plan.rappels.clear();
+    let depart = e.clone();
+    for coupees in [false, true] {
+        e = depart.clone();
+        if coupees {
+            let retention = Retention {
+                active: false,
+                ..Retention::default()
+            };
+            faire(&mut e, t, Action::Retention { retention });
+        }
+        regler_les_jours(&mut e, t, &[2, 7, 11, 21, 21]);
+        assert_eq!(e.plan.retention.ecarts, [2, 7, 11, 21]);
+        // Celle qu'on a manquée, elle, revient encore.
+        assert_eq!(ecarts_a_venir(&e, t, &id, &partie), [7, 21]);
+    }
+    // Fini le même jour ou plus tôt, 11 reste passé ; fini plus tard, il compte.
+    // Ce que Tristan a sauté le reste.
+    let k = cle_de_revision(&id, &partie, 21);
+    faire(&mut e, t, Action::SauterRevision { k });
+    e.plan.faits.clear(); // sinon la date vient des séances notées
+    for (fini, attendu) in [(fin, vec![7]), (fin - 1, vec![7]), (t, vec![2, 7, 11])] {
+        let i = e.plan.travail_mut(&id).unwrap();
+        for s in i.parties.iter_mut().filter(|s| s.nom == partie) {
+            s.fini = Some(Jour(fini));
+        }
+        assert_eq!(ecarts_a_venir(&e, t, &id, &partie), attendu);
+    }
+}
+
+#[test]
+fn une_revision_deplacee_revient_avec_son_intervalle() {
+    let (mut e, t) = depart();
+    faire(&mut e, t, Action::AideClaude { active: true });
+    let (id, partie, fin) = chapitre_fini(&e);
+    let t = fin + 12;
+    e.plan.rappels.clear();
+    let k = cle_de_revision(&id, &partie, 7);
+    faire(&mut e, t, Action::DeplacerRevision { k, vers: t + 3 });
+    regler_les_jours(&mut e, t, &[21]);
+    regler_les_jours(&mut e, t, &[7, 21]);
+    let c = repartir(&e.plan, t);
+    let la = c.revisions[&(t + 3)].iter();
+    assert!(la.into_iter().any(|r| r.partie == partie && r.ecart == 7));
+}
+
+#[test]
+fn les_vieilles_cles_se_lisent_en_jours() {
+    let mut p = Plan::default();
+    let fait = Rappel {
+        fait: true,
+        ..Rappel::default()
+    };
+    p.rappels.insert("GEL/intra|Voir ch. 1|1".into(), fait);
+    p.rappels
+        .insert("GEL/intra|Voir ch. 1|21j".into(), Rappel::default());
+    // Deux fois 7 jours : ce qui est fait le reste.
+    p.retention.ecarts = vec![2, 7, 7, 21];
+    p.rappels
+        .insert("GEL/intra|Voir ch. 1|2".into(), Rappel::default());
+    let seance = |rev: &str| Fait {
+        rev: Some(rev.into()),
+        ..Fait::default()
+    };
+    let l = vec![seance("GEL/intra|Voir ch. 1|1"), seance("x|Voir ch. 2|9")];
+    p.faits.insert(Jour(5), l);
+    for _ in 0..2 {
+        p.cles_en_jours();
+        assert_eq!(p.retention.ecarts, [2, 7, 21]);
+        let cles: Vec<&str> = p.rappels.keys().map(String::as_str).collect();
+        assert_eq!(
+            cles,
+            ["GEL/intra|Voir ch. 1|21j", "GEL/intra|Voir ch. 1|7j"]
+        );
+        assert!(p.rappels["GEL/intra|Voir ch. 1|7j"].fait);
+        let revs: Vec<_> = p.faits[&Jour(5)]
+            .iter()
+            .map(|f| f.rev.clone().unwrap())
+            .collect();
+        assert_eq!(revs, ["GEL/intra|Voir ch. 1|7j", "x|Voir ch. 2|0j"]);
+    }
 }
 
 // ---- Le suivi --------------------------------------------------------------
