@@ -85,6 +85,7 @@ beforeEach(() => {
   document.body.dataset.page = "session";
   $("#page-session").hidden = false;
   etat.refus = null;
+  ui.retour = null;
   document.activeElement = null;
   montrer(base);
   demandes.length = messages.length = attente.length = 0;
@@ -116,6 +117,133 @@ test("une révision posée en plus le dit, sauf si elle a été déplacée à la
   jour(v, AUJ + 1).rappels[0].deplacee = true;
   montrer(v, AUJ + 1);
   assert.match(ligne("matière").textContent, /déplacée par toi/);
+});
+
+// ---- Le panneau
+
+const barre = () => $(".retro [type=range]");
+const tirer = (n) => evenement(barre(), "input", { value: String(n) });
+const lacher = () => evenement(barre(), "change");
+const gestes = () => demandes.filter(([c]) => c === "agir").map(([, a]) => a);
+
+test("« C'est fait » compte tout de suite et ouvre le panneau, sans rien demander", async () => {
+  await toucher(bouton(ligne("Interruptions"), "fait"));
+  assert.deepEqual(gestes(), [{ type: "revision_faite", d: AUJ, k: `intra|${CH2}|2j` }]);
+  assert.ok($(".retro").matches(".ouvert"));
+  assert.match(texte(".quest"), /Tire la barre, si tu veux\.$/);
+  assert.equal(barre().value, 75);
+  assert.equal(texte(".suite"), "Prochaine révision du ch. 2 dans 5 jours, lundi 25 janv., comme prévu.");
+  assert.ok(document.activeElement === barre());
+  await toucher(".retro [data-a=fermer]");
+  assert.equal($(".retro"), null);
+  assert.equal(gestes().length, 1);
+  assert.ok(document.activeElement === bouton(ligne("Interruptions"), "dire"));
+});
+
+test("tirer la barre montre la prochaine avant de la garder", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  assert.ok(document.activeElement === barre());
+  const avant = $(".retro");
+  await evenement(barre(), "pointerdown");
+  await tirer(31);
+  assert.equal(texte(".quest output"), "30 %");
+  assert.equal(texte(".suite"), "Prochaine révision du ch. 2 dans 2 jours, vendredi 22 janv., au lieu du 25 janv.");
+  assert.deepEqual(gestes(), []);
+  assert.deepEqual(demandes.at(-1), ["essayer_action", { type: "retour_revision", d: AUJ, k: "s0", retenu: 30, note: "" }]);
+  await evenement(barre(), "pointerup");
+  await lacher();
+  assert.equal(gestes()[0].retenu, 30);
+  assert.deepEqual(messages, ["30 % gardé pour le ch. 2."]);
+  assert.ok($(".retro") === avant, "le même panneau, pour que tout glisse");
+  assert.equal(texte(".quest output"), "30 %");
+});
+
+test("la barre ramenée à 75 % se garde aussi, et un geste interrompu ne garde rien", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  await evenement(barre(), "pointerdown");
+  await tirer(50);
+  await evenement(barre(), "pointercancel");
+  assert.deepEqual([gestes().length, texte(".quest output")], [0, ""]);
+  await evenement(barre(), "pointerdown");
+  await tirer(50);
+  await tirer(75);
+  await evenement(barre(), "pointerup");
+  assert.deepEqual(gestes().map((a) => a.retenu), [75]);
+  // Toucher le bouton sans le bouger dit « comme prévu ».
+  montrer(fait());
+  await evenement(barre(), "pointerdown");
+  await evenement(barre(), "pointerup");
+  assert.deepEqual(gestes().map((a) => a.retenu), [75, 75]);
+  // Au clavier, sans doigt.
+  await tirer(74);
+  await lacher();
+  assert.equal(gestes()[2].retenu, 74);
+});
+
+test("un repère met son %, et une annulation revient à ce qui est gardé", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  await toucher(".reperes [data-p=10]");
+  assert.equal(gestes()[0].retenu, 10);
+  assert.equal(texte(".suite"), "Prochaine révision du ch. 2 demain, jeudi 21 janv., au lieu du 25 janv.");
+  montrer(fait());
+  assert.equal(texte(".quest output"), "");
+  assert.equal(barre().value, 75);
+});
+
+test("une révision changée de jour garde son panneau", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  const v = structuredClone(fait());
+  jour(v, AUJ - 1).faits.push(jour(v, AUJ).faits.pop());
+  montrer(v, AUJ - 1);
+  await toucher(".reperes [data-p=10]");
+  assert.equal(gestes()[0].d, AUJ - 1);
+  await toucher(".retro [data-a=defaire]");
+  assert.equal(gestes()[1].d, AUJ - 1);
+});
+
+test("remettre à faire enlève la séance et ferme le panneau", async () => {
+  montrer(retour(30));
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  await toucher(".retro [data-a=defaire]");
+  assert.deepEqual(gestes(), [{ type: "retirer_seance", d: AUJ, k: "s0" }]);
+  assert.equal($(".retro"), null);
+  assert.ok(bouton(ligne("Interruptions"), "fait"));
+});
+
+test("un refus n'ouvre rien", async () => {
+  etat.refus = "Non.";
+  await toucher(bouton(ligne("Interruptions"), "fait"));
+  assert.equal(ui.retour, null);
+  assert.equal($(".retro"), null);
+  assert.deepEqual(messages, ["Non."]);
+});
+
+test("la phrase dit aussi une révision en plus, choisie, d'aujourd'hui, ou aucune", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  const phrase = (changer) => {
+    const v = structuredClone(fait());
+    changer(v, jour(v, AUJ + 5).rappels);
+    montrer(v);
+    return texte(".suite");
+  };
+  assert.match(phrase((_, [r]) => (r.ajoutee = true)), /en plus de ce qui était prévu\.$/);
+  assert.match(phrase((_, [r]) => (r.deplacee = true)), /le jour que tu as choisi\.$/);
+  assert.equal(phrase((_, l) => l.pop()), "Plus de révision du ch. 2 d'ici l'examen.");
+  assert.match(phrase((v, l) => jour(v, AUJ).rappels.push(l.pop())), /aujourd'hui, comme prévu/);
+  const encore = (v) => jour(v, AUJ + 1).faits.push({ ...jour(v, AUJ).faits[0], k: "s9", rev: "autre" });
+  assert.equal(phrase(encore), "Tu l'as révisé de nouveau depuis.");
+});
+
+test("sans numéro de chapitre, la phrase reste juste", async () => {
+  await toucher(bouton(ligne("matière"), "fait"));
+  assert.equal(texte(".suite"), "Plus de révision d'ici l'examen.");
+  await toucher(".reperes [data-p=50]");
+  assert.equal(messages.at(-1), "50 % gardé.");
 });
 
 test("les lignes du réglage ne montrent pas une révision posée en plus", async () => {

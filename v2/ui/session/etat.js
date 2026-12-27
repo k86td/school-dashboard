@@ -20,6 +20,8 @@ export const ui = {
   planTout: false,
   // « Ajouter des heures » est ouvert : { serie, cours, pile, doux }.
   ajout: null,
+  // La révision faite dont le panneau est ouvert : la clé qu'elle avait.
+  retour: null,
 };
 
 export function recevoir(v) {

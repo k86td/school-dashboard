@@ -24,7 +24,7 @@ import { ajouterDesHeures, modifierLaSerie } from "./ajout.js";
 import { modifierLeBloc } from "./blocs.js";
 import { direLaSerie } from "./regle.js";
 import { ouvrirRevision } from "./revisions.js";
-import { laDerniereFois, resume } from "./retour.js";
+import { faireLaRevision, laDerniereFois, ouvrirLeRetour, resume, tenirLeRetour } from "./retour.js";
 import { noterUneSeance } from "./seances.js";
 import { claudePret, raconter } from "./claude.js";
 
@@ -53,6 +53,7 @@ export function journee() {
   const fait = somme(j.faits.map((f) => f.h));
   const reste = somme([...j.blocs, ...j.rappels].map((b) => b.h));
   const avance = auj && fait ? `<p class="s" data-m="avance" data-roule="${reste}">${fmt(fait)} de fait${reste ? `, ${fmt(reste)} à faire` : ". C'est tout pour aujourd'hui."}</p>` : "";
+  const remettre = tenirLeRetour();
   el.innerHTML = `
     <div class="rang serre">
       <div><h2 data-m="titre">${auj ? "Aujourd'hui" : maj(jourLong(d))}</h2>${avance}${j.reglee ? '<button type="button" class="txt lien" id="ja" data-m="auto">Remettre la journée en auto</button>' : ""}</div>
@@ -89,6 +90,7 @@ export function journee() {
   for (const c of $$("[data-r]", el)) brancherOubliee(c, d, j.manques.find((m) => m.k === c.dataset.r));
   for (const c of $$("[data-b]", el)) brancherBloc(c, d, blocs[+c.dataset.b], auj);
   brancherRevisions(el, d, j);
+  remettre(el);
 }
 
 const titre = (i, droite) =>
@@ -246,7 +248,9 @@ function carteRevisions(j, auj) {
     ${faites
       .map(
         (f) =>
-          `${ligne(f, f.rappel)}<p>${pastille(travail(f.id))} <b>${esc(titreRevision(f.rappel))}</b><br><span class="s">${esc(cours(f))} · ${resume(f)}</span></p>${bouton("enl", "txt", "Enlever")}</div>`,
+          `${ligne(f, f.rappel)}<p>${pastille(travail(f.id))} <b>${esc(titreRevision(f.rappel))}</b><br><span class="s">${esc(cours(f))} · ${f.rev === ui.retour ? "fait" : resume(f)}</span></p>${
+            f.rev === ui.retour ? "<div data-retour></div>" : bouton("dire", "txt", f.retenu == null ? "Dire ce qui est resté" : "Changer")
+          }</div>`,
       )
       .join("")}
     ${j.rappels
@@ -263,8 +267,8 @@ function brancherRevisions(el, d, j) {
     const k = c.dataset.v;
     const clic = (a, f) => c.querySelector(`[data-a=${a}]`)?.addEventListener("click", f);
     const r = j.rappels.find((r) => r.k === k);
-    clic("enl", () => agir({ type: "retirer_seance", d, k }, "Révision remise à faire."));
-    clic("fait", () => agir({ type: "revision_faite", d, k }, `${titreRevision(r.partie)} : fait.`));
+    clic("dire", () => ouvrirLeRetour(j.faits.find((f) => f.k === k).rev));
+    clic("fait", () => faireLaRevision(d, r));
     clic("mod", () => ouvrirRevision(d, r));
   }
 }
