@@ -86,6 +86,7 @@ const body = { append() {}, classList: classes(), dataset: { page: "session" }, 
 Object.assign(globalThis, {
   document: Object.assign(new EventTarget(), { querySelector: element, querySelectorAll: chercher, body }),
   matchMedia: () => ({ matches: false }),
+  getComputedStyle: () => ({ visibility: "visible" }),
   localStorage: { getItem: () => null },
   addEventListener: fenetre.addEventListener.bind(fenetre),
   ResizeObserver: class { observe() {} },

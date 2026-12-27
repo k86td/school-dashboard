@@ -98,6 +98,8 @@ export function bouger(zone, dessiner, { bas = false, cote = 28 } = {}) {
     }
     if (eclat !== vieux.el.dataset.eclat) glisser(el, { opacity: 1 }, { opacity: 0 }, ECLAT, "ease-out", { pseudoElement: "::after" });
   }
+  // Zone cachée (sous « Ajouter des heures ») : personne n'a vu ce qui part.
+  if (getComputedStyle(zone).visibility === "hidden") return;
   const partis = new Set([...avant.values()].map((v) => v.el));
   for (const { el, r } of avant.values()) if (!partis.has(dessus(el))) faireSortir(zone, el, r, cote);
 }

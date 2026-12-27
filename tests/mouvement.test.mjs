@@ -4,6 +4,7 @@ import { beforeEach, test } from "node:test";
 
 const reglage = { matches: false };
 globalThis.matchMedia = () => reglage;
+globalThis.getComputedStyle = (el) => ({ visibility: el.voile ? "hidden" : "visible" });
 const { bouger } = await import("../v2/ui/mouvement.js");
 
 let joues;
@@ -161,4 +162,11 @@ test("un élément gardé pendant qu'il glisse se mesure à sa vraie place", () 
     avis.enCours = [{ cancel: () => (avis.top = 50) }];
   });
   assert.deepEqual(pas(), [["avis", "translate(0px, 90px)"]]);
+});
+
+test("dans une zone cachée, ce qui part ne laisse pas de copie, et le reste glisse", () => {
+  const zone = Object.assign(new El("zone", 0, {}, [m("a", 100), m("b", 200)]), { voile: true });
+  bouger(zone, () => zone.refaire(m("b", 100)));
+  assert.deepEqual(joues.map((j) => j.nom), ["b"]);
+  assert.deepEqual(zone.enfants.map((e) => e.nom), ["b"]);
 });
