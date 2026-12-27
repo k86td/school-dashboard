@@ -16,6 +16,7 @@ import {
   lundi,
   nom,
   quart,
+  sansPoint,
   somme,
   travail,
   trop_tard,
@@ -56,7 +57,6 @@ let mot = null;
 const faisables = (d) =>
   garde.travaux.filter((i) => i.actif && d < trop_tard(i) && i.reste > 0.2).sort((a, b) => a.d - b.d);
 const jourCourt = (d) => dire(d, { weekday: "short", day: "numeric", month: "short" });
-const sansPoint = (s) => s.replace(/\.$/, "");
 
 // ---- Ouvrir, garder, annuler ----------------------------------------------------
 

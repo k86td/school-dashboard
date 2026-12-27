@@ -10,6 +10,8 @@ export const esc = (s) =>
 export const somme = (a) => a.reduce((x, y) => x + y, 0);
 export const quart = (h) => Math.round(h * 4) / 4;
 export const maj = (s) => s[0].toUpperCase() + s.slice(1);
+// Une date abrégée en fin de phrase : « févr. » a déjà son point.
+export const sansPoint = (s) => s.replace(/\.$/, "");
 export const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
 // ---- Jours : des numéros (jours depuis le 1970-01-01), comme côté Rust.

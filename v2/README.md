@@ -76,6 +76,9 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
      autre jour ; vise un temps ou un % ; ajoute des heures en touchant les mots d'une
      phrase (combien, à quoi, quels jours, jusqu'à quand), et vois l'effet sur ta session. « Remettre en auto » rend la main à l'app. « Annuler »
      défait le dernier geste.
+   - Chaque semaine reste sous ton maximum : le surplus va dans les autres, avant la date de chaque
+     travail. Ce que tu règles à la main gagne. Si tout ne rentre pas, l'app dépasse juste assez pour
+     finir à temps, et le dit sous la semaine.
    - Une journée passée se corrige : ce qui était prévu et pas noté y reste en pointillés, et
      « Ajouter ce que j'ai oublié » le note après coup. À minuit, ce qui n'est pas noté devient
      du retard, réparti de nouveau.

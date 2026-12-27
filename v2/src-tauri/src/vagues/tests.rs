@@ -2013,7 +2013,9 @@ fn session_chargee(max: f64) -> (Etat, i64) {
     let plan: Plan = serde_json::from_value(v["plan"].clone()).unwrap();
     let t = plan.jour.unwrap().0;
     let mut e = avec_max(plan, max);
-    faire(&mut e, t, Action::ToutAuto);
+    e.plan.semaines.clear();
+    e.plan.cibles.clear();
+    e.plan.blocs.clear();
     (e, t)
 }
 
@@ -2094,18 +2096,32 @@ fn ce_que_tristan_regle_gagne_sur_le_maximum() {
 fn quand_tout_ne_rentre_pas_l_app_depasse_juste_assez() {
     let (mut e, t) = session_chargee(30.0);
     let c = repartir(&e.plan, t);
-    // Cinq examens en onze jours : 35 h la première semaine, pas 52.
-    let h = &c.total[c.w0..];
-    assert!(h[0] > 33.0 && h[0] < 35.5, "{h:?}");
-    assert!(h[1..].iter().all(|h| *h < 30.6), "{h:?}");
+    let v = super::vue::vue(&e, t);
+    let trop = v.depasse.unwrap();
+    // Les examens du 27 février au 2 mars demandent 35 h, pas 52.
+    assert_eq!((trop.de, trop.a), (c.w0, c.w0));
+    assert_eq!(Jour(trop.date).to_string(), "2027-03-02");
+    assert!(trop.h > 3.0 && trop.h < 5.5, "{}", trop.h);
+    // Ce qui est ajouté à la main n'est pas « pour finir » à temps.
+    let mut plus = e.clone();
+    let h = heures(&e, t, t + 2) + 5.0;
+    faire(&mut plus, t, Action::Journee { d: t + 2, h });
+    let encore = super::vue::vue(&plus, t).depasse.unwrap();
+    assert!(
+        (encore.h - trop.h).abs() < 0.3,
+        "{} et {}",
+        encore.h,
+        trop.h
+    );
+    assert!(c.total[c.w0 + 1..].iter().all(|h| *h < 30.6));
+    assert!(v.manque.is_none() && c.manque.is_empty());
     // La veille de l'examen du mardi : au plus le double d'une journée moyenne.
     assert!(heures(&e, t, t + 7) <= 9.0);
-    assert!(c.manque.is_empty());
     // Une semaine plus basse à la main : l'autre prend le reste.
     faire(&mut e, t, Action::Semaine { d: t + 7, h: 25.0 });
     assert!(proche(semaine(&e, t, t + 7), 25.0));
     assert!(semaine(&e, t, t) > 38.0);
-    assert!(repartir(&e.plan, t).manque.is_empty());
+    assert!(super::vue::vue(&e, t).manque.is_none());
     // Une semaine trop basse à la main ne charge pas celles d'après.
     let mut basse = e.clone();
     faire(&mut basse, t, Action::Semaine { d: t, h: 10.0 });
@@ -2118,7 +2134,11 @@ fn quand_tout_ne_rentre_pas_l_app_depasse_juste_assez() {
     );
     // Et si les deux sont réglées, il manque vraiment des heures.
     faire(&mut e, t, Action::Semaine { d: t, h: 25.0 });
-    assert!(!repartir(&e.plan, t).manque.is_empty());
+    let v = super::vue::vue(&e, t);
+    assert!(v.manque.is_some() && v.depasse.is_none());
+    // Avec assez de place, rien à dire.
+    let (e, t) = session_chargee(40.0);
+    assert_eq!(super::vue::vue(&e, t).depasse, None);
 }
 
 #[test]
@@ -2146,4 +2166,14 @@ fn des_semaines_serrees_depassent_egalement() {
         "{h:?} {reste}"
     );
     assert!((h.iter().sum::<f64>() - reste).abs() < 0.1);
+}
+
+#[test]
+fn la_phrase_s_arrete_aux_semaines_reglees() {
+    let (mut e, t) = session_chargee(20.0);
+    faire(&mut e, t, Action::Semaine { d: t, h: 48.0 });
+    faire(&mut e, t, Action::Semaine { d: t + 21, h: 5.0 });
+    let c = repartir(&e.plan, t);
+    let p = super::vue::vue(&e, t).depasse.unwrap();
+    assert_eq!((p.de, p.a), (c.w0 + 1, c.w0 + 2));
 }

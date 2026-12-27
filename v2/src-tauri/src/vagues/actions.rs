@@ -64,8 +64,6 @@ pub enum Action {
     SemaineAuto {
         d: i64,
     },
-    /// Remettre toutes les semaines, journées et blocs en automatique.
-    ToutAuto,
     /// Tirer une journée.
     Journee {
         d: i64,
@@ -367,14 +365,6 @@ impl Etat {
             }
             Action::SemaineAuto { d } => {
                 p.semaines.remove(&Jour(*d).lundi());
-            }
-            Action::ToutAuto => {
-                p.semaines.clear();
-                p.cibles.clear();
-                for l in p.blocs.values_mut() {
-                    l.retain(|b| b.ferme);
-                }
-                p.blocs.retain(|_, l| !l.is_empty());
             }
             Action::Journee { d, h } => {
                 futur(*d)?;
