@@ -9,7 +9,7 @@ use super::actions::Etat;
 use super::calcul::{
     de_a, debut_du_travail, lire_cle_de_revision, quoi_faire, repartir, Calcul, Rev,
 };
-use super::modele::{Effort, Jour, Mode, Partie, Retention, Travail};
+use super::modele::{Effort, Jour, Mode, Partie, Retention, Serie, Travail};
 use crate::calendar::Sorte;
 
 /// Une semaine au-dessus du maximum : l'app propose d'étaler ce qui dépasse.
@@ -39,6 +39,8 @@ pub struct Vue {
     /// La semaine qui dépasse le plus le maximum : (numéro, heures de trop).
     pub depasse: Option<(usize, f64)>,
     pub retard_total: f64,
+    /// Les règles des heures en plus, par clé (`serie` d'un bloc).
+    pub series: BTreeMap<String, Serie>,
     pub retention: Retention,
     pub estimations: Vec<VueEstimation>,
     pub aide_claude: bool,
@@ -305,6 +307,7 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
             .filter(|i| i.actif(t))
             .map(|i| i.retard)
             .sum(),
+        series: plan.series.clone(),
         retention: plan.retention.clone(),
         estimations: Sorte::TOUTES
             .iter()

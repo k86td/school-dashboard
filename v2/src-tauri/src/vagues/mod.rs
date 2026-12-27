@@ -5,6 +5,7 @@
 //! - [`calcul`] : la répartition en semaines, puis en journées.
 //! - [`suivi`] : les échéances, LearnHarness et les journées qui passent.
 //! - [`actions`] : les gestes de Tristan.
+//! - [`series`] : les heures en plus, un jour ou plusieurs semaines.
 //! - [`vue`] : ce que l'écran reçoit.
 //! - [`aide`] : Claude par-dessus, facultatif. Tout le reste marche sans lui.
 //!
@@ -16,6 +17,7 @@ pub mod actions;
 pub mod aide;
 pub mod calcul;
 pub mod modele;
+pub mod series;
 pub mod suivi;
 pub mod vue;
 
