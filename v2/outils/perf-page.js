@@ -100,6 +100,12 @@
       await tirer("Tirer la vague", q("#poi"));
       await tirer("Tirer une journée", q("#pj"));
     }
+    for (let tour = 0; tour < 3; tour++) {
+      await cliquer("Ajouter des heures : ouvrir", q("#plu"));
+      q("[data-mot=quoi]").click();
+      await cliquer("Ajouter des heures : changer un mot", q("#a-choix [aria-pressed=false]"));
+      await cliquer("Ajouter des heures : annuler", q("#a-annuler"));
+    }
     await pause(7000);
     for (let tour = 0; tour < 3; tour++) await suivre("Défiler Session", (u) => scrollTo(0, 1000 * u));
     await appeler("Rust : calculer un aperçu", "essayer_action", { action: { type: "semaine", d: 20871, h: 30 } });

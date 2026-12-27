@@ -93,8 +93,11 @@ export function dessinerApercu() {
     return;
   }
   entete();
-  vagues(true);
-  semaine();
+  // « Ajouter des heures » : un mot changé fait glisser la vague et les blocs.
+  const doux = ui.ajout?.doux;
+  vagues(!doux);
+  if (doux) glisserLesBlocs(semaine);
+  else semaine();
   alerte();
   resteVu = performance.now();
 }
@@ -103,7 +106,7 @@ async function ouvrir() {
   try {
     const recu = await invoke("session", { aujourdhui: dateDuJour() });
     // Un geste ou une fiche en cours : on ne tire pas le tapis.
-    if (tire || ficheOuverte()) return;
+    if (tire || ficheOuverte() || ui.ajout) return;
     oublierApercu();
     const neuf = JSON.stringify(recu) !== JSON.stringify({ ...lu, vue: garde });
     const { jour } = ui;
@@ -151,6 +154,8 @@ document.addEventListener("plan-change", (e) => {
 // (LearnHarness a pu avancer) : on relit.
 let jourVu = dateDuJour();
 const relire = () => {
+  // Pas sous une fiche ouverte : la minuterie repasse une fois qu'elle est fermée.
+  if (ficheOuverte() || ui.ajout) return;
   if (jourVu !== dateDuJour()) {
     jourVu = dateDuJour();
     ui.jour = null;

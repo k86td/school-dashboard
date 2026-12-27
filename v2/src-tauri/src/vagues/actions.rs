@@ -14,8 +14,9 @@ use super::calcul::{
 };
 use super::modele::{
     cle_neuve, estimation_standard, quart, Avance, Bloc, Cible, Effort, Fait, Jour, Mode, Partie,
-    Plan, Rappel, Retention, Travail,
+    Plan, Rappel, Retention, Serie, Travail,
 };
+use super::series;
 use crate::calendar::Sorte;
 
 /// Heures par jour au plus, à la poignée.
@@ -100,19 +101,14 @@ pub enum Action {
         d: i64,
         k: String,
     },
-    /// Des heures en plus, un jour ou chaque jour, pour un cours ou un travail.
-    EnPlus {
-        d: i64,
-        #[serde(default)]
-        cours: Option<String>,
-        #[serde(default)]
-        id: Option<String>,
-        mode: Mode,
-        v: f64,
-        #[serde(default)]
-        chaque_jour: bool,
+    /// Régler des heures en plus : combien, à quoi, quels jours, jusqu'à
+    /// quand. Une clé déjà connue remplace la règle.
+    Serie {
+        cle: String,
+        regle: Serie,
     },
-    ArreterChaqueJour {
+    /// Enlever une règle et tous ses blocs.
+    ArreterSerie {
         serie: String,
     },
     /// Noter une séance. `bloc` : elle prend la place de ce bloc du jour ;
@@ -275,6 +271,7 @@ impl Etat {
             }
         }
         suivre_les_buts(p, t);
+        series::suivre(p, t);
         for i in &mut p.travaux {
             i.retard = i.retard.min(i.reste()).max(0.0);
         }
@@ -472,68 +469,19 @@ impl Etat {
                     p.blocs.remove(&Jour(*d));
                 }
             }
-            Action::EnPlus {
-                d,
-                cours,
-                id,
-                mode,
-                v,
-                chaque_jour,
-            } => {
-                futur(*d)?;
-                if cours.is_some() == id.is_some() {
+            Action::Serie { cle, regle } => {
+                futur(regle.debut.0)?;
+                if regle.cours.is_some() == regle.id.is_some() {
                     return Err("Choisis un cours ou un travail.".into());
                 }
-                let c = repartir(p, t);
-                let fin = c.lundi(c.semaines) - 1;
-                let v = if *mode == Mode::Heures {
-                    heures(*v, JOURNEE_MAX)?.max(0.25)
-                } else {
-                    *v
-                };
-                let mut pose = Bloc {
-                    k: format!("f{d}|{}", p.blocs.get(&Jour(*d)).map_or(0, Vec::len)),
-                    id: id.clone(),
-                    cours: cours.clone(),
-                    ferme: true,
-                    h: v,
-                    ..Bloc::default()
-                };
-                if *mode == Mode::Pourcent {
-                    if cours.is_some() || *chaque_jour {
-                        return Err("Un % se vise pour un seul travail, un seul jour.".into());
-                    }
-                    pose.h = 0.25;
-                    let mut essai = p.clone();
-                    essai.blocs.entry(Jour(*d)).or_default().push(pose.clone());
-                    let c = repartir(&essai, t);
-                    let src = bloc(&c, *d, &pose.k)?;
-                    (pose.h, pose.vise) = valeur(&c, *d, &src, *mode, v)?;
-                    pose.mode = *mode;
+                if cle.is_empty() || regle.jours.is_empty() {
+                    return Err("Choisis au moins un jour.".into());
                 }
-                if *chaque_jour {
-                    let serie = cle_neuve();
-                    for e in *d..=fin.max(*d) {
-                        let l = p.blocs.entry(Jour(e)).or_default();
-                        l.push(Bloc {
-                            k: format!("f{e}|{}", serie),
-                            serie: Some(serie.clone()),
-                            ..pose.clone()
-                        });
-                    }
-                } else {
-                    // Une clé de plus en plus grande, même après un retrait.
-                    let l = p.blocs.entry(Jour(*d)).or_default();
-                    let mut n = l.len();
-                    while l.iter().any(|b| b.k == format!("f{d}|{n}")) {
-                        n += 1;
-                    }
-                    pose.k = format!("f{d}|{n}");
-                    l.push(pose);
-                }
+                let h = heures(regle.h, JOURNEE_MAX)?.max(0.25);
+                series::regler(p, cle, Serie { h, ..regle.clone() }, t);
                 p.vu = true;
             }
-            Action::ArreterChaqueJour { serie } => {
+            Action::ArreterSerie { serie } => {
                 for l in p.blocs.values_mut() {
                     l.retain(|b| b.serie.as_ref() != Some(serie));
                 }
