@@ -359,3 +359,19 @@ test("les lignes du réglage ne montrent pas une révision posée en plus", asyn
   poser(v, "intra", CH2, 9, AUJ + 7, { ajoutee: true });
   assert.equal(revisionsDe(v, reglage).length, avant);
 });
+
+// ---- Aujourd'hui
+
+test("dans « Aujourd'hui », la révision cochée reste le temps de le dire", async () => {
+  document.body.dataset.page = "aujourdhui";
+  $("#page-aujourdhui").hidden = false;
+  toutDessiner();
+  const l = $$("#page-aujourdhui .lignes > div").find((z) => z.textContent.includes("Interruptions"));
+  await toucher(l.querySelector("[data-fait]"));
+  assert.ok($("#page-aujourdhui .retro").matches(".ouvert"));
+  assert.match(texte("#page-aujourdhui .auj-retour"), /Réviser ch\. 2 : Interruptions ?fait/);
+  await toucher(".reperes [data-p=50]");
+  assert.match(texte("#page-aujourdhui .suite"), /au lieu du 25 janv/);
+  await toucher(".retro [data-a=fermer]");
+  assert.equal($("#page-aujourdhui .auj-retour"), null);
+});
