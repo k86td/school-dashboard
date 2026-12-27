@@ -193,6 +193,70 @@ test("un repère met son %, et une annulation revient à ce qui est gardé", asy
   assert.equal(barre().value, 75);
 });
 
+const ecrire = async (texte) => {
+  await evenement(".retro .note", "input", { value: texte });
+};
+const quitter = async () => {
+  document.activeElement = null;
+  await evenement(".retro .note", "blur");
+};
+
+test("la note se garde en quittant sa case, et revient dans le panneau", async () => {
+  montrer(retour(30));
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  await toucher(".retro [data-a=note]");
+  assert.ok(document.activeElement === $(".retro .note") && $(".retro").matches(".notee"));
+  await ecrire(" Les priorités ");
+  await quitter();
+  // Un bouton touché juste après redessine la page avant que la note parte.
+  toutDessiner();
+  await passer();
+  assert.deepEqual(gestes(), [{ type: "retour_revision", d: AUJ, k: "s0", retenu: 30, note: " Les priorités " }]);
+  assert.match(messages[0], /^Note gardée/);
+  await quitter();
+  await passer();
+  assert.equal(gestes().length, 1, "rien de neuf, rien à garder");
+  await evenement(".retro .note", "keydown", { key: "Enter" });
+  assert.equal(document.activeElement, null);
+});
+
+test("la barre prend le doigt pendant que la note attend", async () => {
+  montrer(retour(30, "Avant"));
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  await ecrire("");
+  await evenement(barre(), "pointerdown");
+  await quitter();
+  await passer();
+  assert.deepEqual(gestes(), [], "rien ne se redessine sous le doigt");
+  await evenement(barre(), "pointerup");
+  assert.equal(gestes()[0].note, "");
+  assert.equal(messages[0], "Note enlevée.");
+  await ecrire("Encore");
+  await tirer(50);
+  await lacher();
+  await quitter();
+  await passer();
+  assert.deepEqual([gestes().length, gestes()[1].note, gestes()[1].retenu], [2, "Encore", 50], "un seul geste pour les deux");
+});
+
+test("fermer garde la note, et un refus la laisse dans sa case", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  await ecrire("Les priorités");
+  etat.refus = "Non.";
+  await quitter();
+  await passer();
+  assert.equal($(".retro .note").value, "Les priorités");
+  await toucher(".retro [data-a=fermer]");
+  assert.ok($(".retro"), "refusée, rien ne se ferme");
+  etat.refus = null;
+  await toucher(".retro [data-a=fermer]");
+  await calme();
+  assert.equal($(".retro"), null);
+  assert.equal(gestes().at(-1).note, "Les priorités");
+  assert.match(ligne("Interruptions").textContent, /prochaine le/);
+});
+
 test("une révision changée de jour garde son panneau", async () => {
   montrer(fait());
   await toucher(bouton(ligne("Interruptions"), "dire"));
