@@ -4,6 +4,8 @@
 // Un chapitre réglé passe avant son cours, un cours réglé avant le réglage
 // simple. Chaque rappel garde un numéro (`k`), pour que son point glisse au
 // lieu de sauter quand son nombre de jours (`n`) change.
+export const JOURS_MAX = 90;
+export const RAPPELS_MAX = 8;
 let numero = 0;
 export const rappel = (n) => ({ k: `r${numero++}`, n });
 
@@ -15,12 +17,17 @@ const parCle = (o, f) => Object.fromEntries(Object.entries(o).map(([cle, l]) => 
 export const deRust = (r) => ({ ...r, ecarts: numeroter(r.ecarts), propres: parCle(r.propres ?? {}, numeroter) });
 export const versRust = (r) => ({ ...r, ecarts: enJours(r.ecarts), propres: parCle(r.propres, enJours) });
 
+// Le dernier examen d'un cours : ses révisions s'arrêtent là.
+export const dernierExamen = (vue, c) =>
+  Math.max(...vue.travaux.filter((i) => i.c === c && i.examen && !i.retire && !i.absent).map((i) => i.d));
+
 // Les chapitres d'examen de chaque cours, dans l'ordre où ils se finissent.
-// Un chapitre peut revenir dans deux examens : c'est le même.
+// Un chapitre peut revenir dans deux examens : c'est le même. Après le dernier
+// examen du cours, plus rien à réviser.
 export function chapitresDe(vue) {
   const vus = new Map();
   for (const i of vue.travaux) {
-    if (i.retire || i.absent) continue;
+    if (i.retire || i.absent || dernierExamen(vue, i.c) < vue.aujourdhui) continue;
     for (const { chapitre, nom } of i.parties) {
       if (!chapitre || chapitre.jour == null || vus.has(chapitre.cle)) continue;
       vus.set(chapitre.cle, { ...chapitre, nom, c: i.c, cours: vue.cours[i.c].sigle });
@@ -71,7 +78,7 @@ export function nettoyer(r, cours, chapitres) {
 
 // Le prochain rappel à proposer : le double du dernier, sinon au milieu du
 // plus grand trou.
-export function prochain(l, max = 60) {
+export function prochain(l, max = JOURS_MAX) {
   const n = [0, ...l.map((e) => e.n)].sort((a, b) => a - b);
   const dernier = n.at(-1);
   if (!dernier) return Math.min(2, max);
