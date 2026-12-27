@@ -54,10 +54,10 @@ export function modifierLeBloc(d0, source) {
       e.d = d;
       peindre();
     });
-    for (const q of $$("[data-m]", db)) {
+    for (const q of $$("[data-mode]", db)) {
       q.addEventListener("click", () => {
-        if (q.dataset.m === e.mode || !b) return;
-        e.mode = q.dataset.m;
+        if (q.dataset.mode === e.mode || !b) return;
+        e.mode = q.dataset.mode;
         e.v = e.mode === "p" ? b.a : b.h;
         peindre();
       });
