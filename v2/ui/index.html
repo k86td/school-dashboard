@@ -6,6 +6,7 @@
     <title>Dashboard d'étude</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="session.css" />
+    <link rel="stylesheet" href="ajout.css" />
     <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
     <script src="theme.js"></script>
   </head>
@@ -177,6 +178,16 @@
       </button>
       <p></p>
     </div>
+    <!-- « Ajouter des heures » : une phrase dont on touche les mots (voir session/ajout.js). -->
+    <section id="ajout" class="vg" role="dialog" aria-label="Ajouter des heures" tabindex="-1" data-ajout hidden>
+      <p id="a-phrase">Ajouter <span><button type="button" data-mot="h"></button></span> à <span><button type="button" data-mot="quoi"></button><span id="a-virgule"></span></span> <span><button type="button" data-mot="jours"></button>,</span> <span><button type="button" data-mot="fin"></button>.</span></p>
+      <div id="a-choix" hidden></div>
+      <p id="a-bilan" role="status"></p>
+      <div id="a-boutons">
+        <button type="button" class="txt" id="a-annuler">Annuler</button>
+        <button type="button" class="fill" id="a-garder">Garder</button>
+      </div>
+    </section>
     <dialog id="fiche" class="vg" aria-labelledby="dt" tabindex="-1">
       <div id="dh">
         <h2 id="dt"></h2>
