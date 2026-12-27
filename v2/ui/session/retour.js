@@ -13,6 +13,8 @@ const REPERES = [
   ["Presque tout", 95],
 ];
 const PLI = 300;
+// La note attend un peu : le bouton touché juste après reste sous le doigt.
+const NOTE = 200;
 
 const calme = matchMedia("(prefers-reduced-motion: reduce)");
 const duCh = (partie) => (petitNom(partie) === "rév." ? "" : ` du ${petitNom(partie)}`);
@@ -67,7 +69,7 @@ export function laDerniereFois(r) {
 // ---- Le panneau ouvert -------------------------------------------------------
 
 // Un seul à la fois, et le même élément quand la page se redessine : la barre
-// glisse de son ancienne place à la nouvelle.
+// glisse de son ancienne place à la nouvelle, et la note garde son texte.
 let panneau = null;
 
 function neuf(f) {
@@ -79,14 +81,15 @@ function neuf(f) {
       ${glissiere("Ce qui t'est resté", f.retenu ?? COMME_PREVU, 100, "var(--c)")}
       <div class="reperes">${REPERES.map(([nom, p]) => `<button type="button" data-p="${p}">${nom}</button>`).join("")}</div>
       <p class="suite" role="status"></p>
-      <div class="bas"><button type="button" class="txt" data-a="defaire">Remettre à faire</button><span class="sp"></span><button type="button" class="txt" data-a="fermer">Fermer</button></div>
+      <div class="bas"><button type="button" class="txt" data-a="note">+ note</button><input type="text" class="note" maxlength="140" placeholder="Ce qui bloque encore, pour la prochaine fois" aria-label="Note pour la prochaine révision" value="${esc(f.note)}"><button type="button" class="txt" data-a="defaire">Remettre à faire</button><span class="sp"></span><button type="button" class="txt" data-a="fermer">Fermer</button></div>
     </div>`;
   const un = (q) => el.querySelector(q);
-  const [barre, curseur] = [un(".gli"), un("[type=range]")];
+  const [barre, curseur, note] = [un(".gli"), un("[type=range]"), un(".note")];
   const laSeance = () => trouver(f.rev, garde);
   // Elle a pu changer de jour depuis.
-  const action = (retenu) => ({ type: "retour_revision", d: laSeance().d, k: laSeance().k, retenu, note: laSeance().note });
+  const action = (retenu) => ({ type: "retour_revision", d: laSeance().d, k: laSeance().k, retenu, note: note.value });
   let p = f.retenu;
+  let aGarder = false; // la note a changé
 
   function montrer(v) {
     const x = trouver(f.rev, v);
@@ -105,15 +108,27 @@ function neuf(f) {
     poserFantome();
     apercu(action(p), (v) => v && montrer(v));
   });
+  const garder = async (retenu, message) => {
+    // Refusée, la note reste dans sa case.
+    const oui = await agir(action(retenu), message);
+    if (oui) aGarder = note.value.trim() !== laSeance()?.note;
+    return oui;
+  };
   const garderLe = async (n) => {
     tiree = false;
-    await agir(action(n), `${n} % gardé${petitNom(f.partie) === "rév." ? "" : ` pour le ${petitNom(f.partie)}`}.`);
+    await garder(n, `${n} % gardé${petitNom(f.partie) === "rév." ? "" : ` pour le ${petitNom(f.partie)}`}.`);
     leverFantome();
+  };
+  const garderLaNote = () => {
+    const x = laSeance();
+    if (!aGarder || !x || x.note === note.value.trim() || el.classList.contains("tire")) return true;
+    return garder(p, note.value.trim() ? "Note gardée. Tu la reverras à la prochaine révision." : "Note enlevée.");
   };
   curseur.addEventListener("pointerdown", () => el.classList.add("tire"));
   curseur.addEventListener("pointerup", () => {
     el.classList.remove("tire");
     if (tiree || p == null) garderLe(p ?? COMME_PREVU);
+    else garderLaNote();
   });
   curseur.addEventListener("pointercancel", () => {
     el.classList.remove("tire");
@@ -124,12 +139,21 @@ function neuf(f) {
   curseur.addEventListener("change", () => tiree && garderLe(p));
   for (const b of $$("[data-p]", el)) b.addEventListener("click", () => garderLe(+b.dataset.p));
   const clic = (a, geste) => un(`[data-a=${a}]`).addEventListener("click", geste);
+  clic("note", () => {
+    el.classList.add("notee");
+    note.focus();
+  });
+  // Pas « change » : la case perd son texte de départ quand la page se redessine.
+  note.addEventListener("input", () => (aGarder = true));
+  note.addEventListener("blur", () => setTimeout(() => document.activeElement !== note && garderLaNote(), NOTE));
+  note.addEventListener("keydown", (q) => q.key === "Enter" && note.blur());
   clic("defaire", () => {
     const { d, k } = laSeance();
     ui.retour = null;
     agir({ type: "retirer_seance", d, k }, "Révision remise à faire.");
   });
-  clic("fermer", fermer);
+  // Refusée, la note reste, et le panneau aussi.
+  clic("fermer", async () => (await garderLaNote()) && fermer());
 
   // Ce qui est gardé, après un geste ou une annulation.
   const suivre = () => {
@@ -137,6 +161,8 @@ function neuf(f) {
     p = x.retenu;
     curseur.value = p ?? COMME_PREVU;
     poser(p ?? COMME_PREVU);
+    if (!aGarder) note.value = x.note;
+    el.classList.toggle("notee", !!note.value || document.activeElement === note);
     montrer(garde);
   };
   return { rev: f.rev, el, suivre };
