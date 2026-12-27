@@ -231,6 +231,52 @@ test("un geste interrompu remet le point", async () => {
   assert.equal(bulle(), null);
 });
 
+test("toucher un point permet de l'enlever, toucher la ligne en ajoute un", async () => {
+  await ouvrir();
+  await cliquer("GEL-9999", AUJ + 6);
+  assert.equal(bulle(), "+7 j, réviser ch. 1 le 26 janv.Vaut pour tous les chapitres de GELEnlever");
+  assert.equal(ui.jour, AUJ + 6, "la semaine montre ce jour-là");
+  await souris("GEL-9999", "pointermove", AUJ + 1);
+  assert.match(bulle(), /^\+7 j/, "la bulle ouverte reste");
+  await cliquer("GEL-9999", AUJ + 6);
+  assert.equal(bulle(), null, "un deuxième toucher la ferme");
+  await cliquer("GEL-9999", AUJ + 6);
+  await echap();
+  assert.equal(bulle(), null);
+  await cliquer("GEL-9999", AUJ + 6);
+  await toucher("#r-bulle button");
+  assert.deepEqual(essaye().propres, { "GEL-9999": [2] });
+  await souris("GEL-9999", "pointermove", AUJ + 11);
+  assert.match(bulle(), /^Touche pour ajouter \+10 jPour tous les chapitres de GEL/);
+  await cliquer("GEL-9999", AUJ + 11);
+  assert.deepEqual(essaye().propres, { "GEL-9999": [2, 10] });
+  assert.match(bulle(), /^\+10 j.*Enlever/);
+  await souris("GEL-9999", "pointerdown", AUJ + 13);
+  await souris("GEL-9999", "pointermove", AUJ + 14);
+  await souris("GEL-9999", "pointerup", AUJ + 14);
+  assert.deepEqual(essaye().propres, { "GEL-9999": [2, 10] }, "tirer la ligne n'ajoute rien");
+  await toucher("#r-annuler");
+  assert.equal(bulle(), null);
+});
+
+test("des cours cochés changent ensemble ; tous pareils, le réglage simple change", async () => {
+  await ouvrir();
+  const cocher = (cle) => toucher(ligne(cle).querySelector(".coche"));
+  await cocher("GEL-9999");
+  assert.match(texte("#r-bilan"), /Coche un autre cours/);
+  await cocher("MAT-9991");
+  assert.match(texte("#r-bilan"), /GEL et MAT changent ensemble\./);
+  await cliquer("GEL-9999", AUJ + 6);
+  assert.match(bulle(), /Vaut pour GEL et MAT/);
+  await toucher("#r-bulle button");
+  const { ecarts, propres } = essaye();
+  assert.deepEqual([ecarts, propres], [[2], {}]);
+  assert.match(phrase(), /, 2 jours après/);
+  await cocher("GEL-9999");
+  await cocher("MAT-9991");
+  assert.match(texte("#r-bilan"), /^3 révisions, 45 min d'ici les finals \(−3, −45 min\)\. La semaine du/);
+});
+
 test("le bilan avertit quand une semaine dépasse le maximum", async () => {
   etat.v.max = base.max = 12.8;
   await ouvrir();
@@ -331,6 +377,14 @@ test("un cours garde ses lignes jusqu'à son dernier examen", async () => {
   assert.deepEqual($$(".lg").map((z) => z.dataset.l), ["GEL-9999", "MAT-9991"]);
   base.travaux.pop();
   quiz.d = d;
+});
+
+test("un cours coché qui a déjà huit rappels n'en reçoit pas un neuvième", async () => {
+  await avec({ propres: { "MAT-9991": [1, 2, 3, 4, 5, 6, 7, 8] } });
+  for (const cle of ["GEL-9999", "MAT-9991"]) await toucher(ligne(cle).querySelector(".coche"));
+  await cliquer("GEL-9999", AUJ + 11);
+  assert.equal(essaye().propres["MAT-9991"].length, 8);
+  assert.ok(essaye().propres["GEL-9999"].length === 3);
 });
 
 test("le nom d'un cours s'arrête avant aujourd'hui ; celui d'un chapitre évite son losange", async () => {

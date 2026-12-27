@@ -2,6 +2,7 @@
 // par cours sous la vague. Tout ce qu'on touche se voit tout de suite.
 import { annulerBande, fermerBande, finirBande, ouvrirBande, placerBande } from "./bande.js";
 import { apercu, garde, ui, vue } from "./etat.js";
+import { abandonner, brancherPiste, bulleOuverte, cacher } from "./gestes.js";
 import { etager, lignes, surDeuxEtages } from "./lignes.js";
 import { bilan, phrase } from "./mots.js";
 import { $, $$, fmt, pluriel } from "./outils.js";
@@ -80,6 +81,7 @@ function replacer() {
 
 function fermer(quitter) {
   if (!reglage.r) return;
+  abandonner();
   attente?.(false);
   reglage.r = null;
   quitter();
@@ -107,7 +109,8 @@ $("#r-couper").addEventListener("click", async () => {
 });
 addEventListener("keydown", (v) => {
   if (v.key !== "Escape" || !reglage.r || !ui.ajout) return;
-  if (reglage.mot) finir();
+  if (bulleOuverte()) abandonner();
+  else if (reglage.mot) finir();
   else annuler();
 });
 
@@ -119,6 +122,7 @@ function editer(voulu) {
   const k = voulu === "h" || ecarts.some((e) => e.k === voulu) ? voulu : null;
   reglage.r = { ...reglage.r, ecarts };
   reglage.mot = k;
+  cacher();
   choix.hidden = !k;
   if (k === "h") {
     choix.innerHTML = [0.25, 0.5, 0.75, 1]
@@ -174,9 +178,14 @@ $("#r-phrase").addEventListener("click", (v) => {
 
 // ---- Les lignes ----------------------------------------------------------------------
 
-// Une ligne neuve reçoit ses gestes : cocher, ouvrir, remettre.
+// Une ligne neuve reçoit ses gestes : cocher, ouvrir, remettre, et ses points.
 function brancher(z, l) {
-  const clic = (q, f) => z.querySelector(q)?.addEventListener("click", f);
+  brancherPiste(z.querySelector(".piste"));
+  const clic = (q, f) =>
+    z.querySelector(q)?.addEventListener("click", () => {
+      cacher();
+      f();
+    });
   clic(".coche", () => {
     if (!reglage.choisis.delete(l.cle)) reglage.choisis.add(l.cle);
     peindre();
