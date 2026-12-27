@@ -99,3 +99,110 @@
   quotes: "«\a0" "\a0»";
   color: var(--ink);
 }
+/* Le fil du chapitre : `--x` place chaque marque, en %. */
+.fil {
+  position: relative;
+  height: 58px;
+  margin-top: 8px;
+}
+.fil::before {
+  content: "";
+  position: absolute;
+  inset: 27px 0 auto;
+  height: 2px;
+  background: radial-gradient(circle, var(--ink2) 1px, transparent 1.3px) 0 0 / 6px 2px repeat-x;
+  opacity: 0.6;
+}
+.fil > * {
+  position: absolute;
+  top: 28px;
+  left: var(--x);
+  transform: translate(-50%, -50%);
+}
+.fil u {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--c);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.fil .point,
+.fil s {
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid var(--c);
+  border-radius: 50%;
+  background: var(--fond-fiche);
+}
+.fil s {
+  border: 1.5px dashed var(--c);
+  background: none;
+}
+.fil .fini,
+.fil .proche {
+  background: var(--c);
+}
+.fil .proche {
+  z-index: 1;
+  width: 17px;
+  height: 17px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent);
+}
+.fil .parti {
+  opacity: 0;
+  scale: 0.2;
+}
+.fil :is(em, span) {
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-style: normal;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.fil em {
+  top: 9px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.fil span {
+  top: 48px;
+}
+/* La date de la prochaine ne couvre pas les mots des deux bouts. */
+.fil .quand {
+  left: clamp(136px, var(--x), 100% - 118px);
+}
+.fil .tete {
+  transform: translate(0, -50%);
+}
+.fil .bout {
+  transform: translate(-100%, -50%);
+}
+.fil .auj {
+  width: 2.5px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--pri);
+}
+.fil .fin {
+  height: 26px;
+  border-left: 2px dotted var(--ink);
+}
+.fil :is(.point, .quand) {
+  transition: left 0.3s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s, scale 0.2s;
+}
+.retro.tire .fil :is(.point, .quand) {
+  transition-duration: 0.1s;
+}
+@media (max-width: 699px) {
+  .fil .tete {
+    display: none;
+  }
+  .fil .quand {
+    left: clamp(28px, var(--x), 100% - 118px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fil :is(.point, .quand) {
+    transition: none;
+  }
+}
