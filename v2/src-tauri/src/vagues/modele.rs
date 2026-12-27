@@ -366,6 +366,30 @@ pub struct Retention {
     pub h: f64,
     /// Jours après la fin du chapitre.
     pub ecarts: Vec<i64>,
+    /// Les jours propres à un cours (son sigle) ou à un chapitre
+    /// (`cle_du_chapitre`), à la place de ceux d'en haut.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub propres: BTreeMap<String, Vec<i64>>,
+}
+
+impl Retention {
+    /// « sigle|numéro » : le même chapitre dans tous les examens du cours, même
+    /// quand le plan de cours change son titre. Sinon, « id|partie ».
+    pub fn cle_du_chapitre(i: &Travail, partie: &str) -> String {
+        match (&i.cours, super::suivi::chapitre_du_nom(partie)) {
+            (Some(cours), Some((n, _))) => format!("{cours}|{n}"),
+            _ => format!("{}|{partie}", i.id),
+        }
+    }
+
+    /// Les jours d'un chapitre : les siens, sinon ceux de son cours, sinon
+    /// ceux de tous les cours.
+    pub fn ecarts_de(&self, i: &Travail, partie: &str) -> &[i64] {
+        let chapitre = Self::cle_du_chapitre(i, partie);
+        (self.propres.get(&chapitre))
+            .or_else(|| self.propres.get(i.cours.as_deref().unwrap_or("")))
+            .unwrap_or(&self.ecarts)
+    }
 }
 
 impl Default for Retention {
@@ -374,6 +398,7 @@ impl Default for Retention {
             active: true,
             h: 0.25,
             ecarts: vec![2, 7, 21],
+            propres: BTreeMap::new(),
         }
     }
 }

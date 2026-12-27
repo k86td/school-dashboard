@@ -397,7 +397,7 @@ fn suivre_learnharness(
 }
 
 /// « Voir ch. 3 : Minuteries » → (3, « Minuteries »).
-fn chapitre_du_nom(nom: &str) -> Option<(u32, &str)> {
+pub(super) fn chapitre_du_nom(nom: &str) -> Option<(u32, &str)> {
     let bas = nom.to_lowercase();
     let i = bas
         .find("ch. ")
