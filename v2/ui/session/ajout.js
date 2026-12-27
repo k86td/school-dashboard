@@ -4,21 +4,32 @@ import { agir, apercu, garde, oublierApercu, poserFantome, ui, vue } from "./eta
 import {
   $,
   $$,
+  couleur,
   dire,
   esc,
   fmt,
+  iso,
   journeeDe,
   nom,
   somme,
   travail,
   trop_tard,
+  versJour,
 } from "./outils.js";
 import {
   ajuster,
+  cibles,
+  court,
+  dernierJour,
   direLaFin,
   direLesJours,
   jourDe,
+  jusqua,
+  limite,
   nomDe,
+  nomDuJour,
+  numeroDuCours,
+  pourUnCours,
   versRust,
 } from "./regle.js";
 
@@ -149,6 +160,13 @@ function choisir(m) {
   vers?.focus({ focusVisible: false, preventScroll: true });
 }
 
+const puce = (v, choisie, texte, plus = "", c = null) =>
+  `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${choisie}">${
+    c == null ? "" : `<i class="dot" style="background:${couleur(c)}"></i>`
+  }<span>${esc(texte)}</span>${plus ? `<span class="s">${plus}</span>` : ""}</button>`;
+const champDate = (texte, d, min) =>
+  `<label class="a-date">${texte}<input type="date" value="${d == null ? "" : iso(d)}" min="${iso(min)}" max="${iso(limite(r))}"></label>`;
+
 const CHOIX = {
   h() {
     zone.innerHTML = `<button type="button" class="ico" data-p="-0.25" aria-label="15 minutes de moins">−</button>
@@ -164,10 +182,89 @@ const CHOIX = {
     g.addEventListener("input", () => mettre(+g.value));
     for (const b of $$("[data-p]", zone)) b.addEventListener("click", () => mettre(r.h + +b.dataset.p));
   },
+  quoi() {
+    // Un cours montre ses travaux ; un travail ferme la liste.
+    const choisi = numeroDuCours(r);
+    const cours = vue.cours.map((c, n) => [c, n]).filter(([c]) => c.actif);
+    const travaux = faisables(r.d0).filter((i) => i.c === choisi);
+    zone.innerHTML = `<p class="s">Un cours, l'app choisit la suite</p>
+      ${cours.map(([c, n]) => puce(`c:${c.sigle}`, r.quoi === `c:${c.sigle}`, c.court, "", n)).join("")}
+      <p class="s">Ou un travail précis de ce cours</p>
+      ${travaux.map((i) => puce(`i:${i.id}`, r.quoi === `i:${i.id}`, i.titre, dire(i.d), i.c)).join("")}`;
+    toucher((v) => {
+      r.quoi = v;
+      return pourUnCours(r);
+    });
+  },
+  jours() {
+    const une = r.fin === "une";
+    const jours = Array.from({ length: 7 }, (_, k) => r.d0 + k);
+    zone.innerHTML = `<div class="a-sem" role="group" aria-label="Jours">${jours
+      .map((d) => {
+        const j = jourDe(d);
+        const numero = une ? ` <b>${dire(d, { day: "numeric" })}</b>` : "";
+        return `<button type="button" class="chip" data-j="${j}" aria-pressed="${r.jours.includes(j)}" aria-label="${nomDuJour(j)}${une ? ` ${dire(d)}` : ""}"${d > limite(r) ? " disabled" : ""}>${court(j)}${numero}</button>`;
+      })
+      .join("")}</div>${champDate("À partir du", r.d0, vue.aujourdhui)}`;
+    for (const b of $$("[data-j]", zone)) {
+      b.addEventListener("click", () => {
+        const j = +b.dataset.j;
+        const sans = r.jours.filter((x) => x !== j);
+        if (!sans.length) return;
+        r.jours = sans.length < r.jours.length ? sans : [...r.jours, j];
+        b.setAttribute("aria-pressed", r.jours.includes(j));
+        montrer();
+      });
+    }
+    brancherDate(vue.aujourdhui, (d) => {
+      if (r.jours.length === 1) r.jours = [jourDe(d)];
+      if (typeof r.fin === "number" && r.fin < d) r.fin = "une";
+      r.d0 = ui.jour = d;
+      peindreLeChoix();
+      montrer();
+      zone.querySelector("input").focus();
+    });
+  },
+  fin() {
+    const possibles = cibles(r).filter((i) => (i.examen || !pourUnCours(r)) && dernierJour(i) >= r.d0);
+    zone.innerHTML =
+      puce("une", r.fin === "une", direLaFin({ ...r, fin: "une" })) +
+      possibles.map((i) => puce(i.id, r.fin === i.id, jusqua(i), dire(i.d))).join("") +
+      champDate("jusqu'au", typeof r.fin === "number" ? r.fin : null, r.d0);
+    toucher((v) => {
+      r.fin = v;
+    });
+    brancherDate(r.d0, (d) => {
+      r.fin = d;
+      montrer();
+      choisir(null);
+    });
+  },
 };
 
 function peindreLeChoix() {
   zone.hidden = !mot;
-  if (mot) CHOIX[mot]?.();
+  if (mot) CHOIX[mot]();
   else zone.innerHTML = "";
+}
+
+// `mettre` rend vrai si la liste reste ouverte.
+function toucher(mettre) {
+  for (const b of $$("[data-v]", zone)) {
+    b.addEventListener("click", () => {
+      const reste = mettre(b.dataset.v);
+      montrer();
+      choisir(reste ? mot : null);
+    });
+  }
+}
+
+function brancherDate(min, mettre) {
+  const champ = zone.querySelector("input[type=date]");
+  champ.addEventListener("change", () => {
+    const d = champ.value && versJour(champ.value);
+    if (d >= min && d <= limite(r)) return mettre(d);
+    champ.value = champ.defaultValue;
+    avertir("Cette date ne convient pas.");
+  });
 }

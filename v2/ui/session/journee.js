@@ -19,7 +19,8 @@ import {
   travail,
 } from "./outils.js";
 import { bougerLaJournee } from "./semaine.js";
-import { ajouterDesHeures, modifierLeBloc } from "./blocs.js";
+import { ajouterDesHeures } from "./ajout.js";
+import { modifierLeBloc } from "./blocs.js";
 import { direLaSerie } from "./regle.js";
 import { ouvrirRevision } from "./revisions.js";
 import { noterUneSeance } from "./seances.js";
