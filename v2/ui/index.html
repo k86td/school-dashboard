@@ -45,7 +45,7 @@
             </button>
             <div id="bul" hidden></div>
           </div>
-          <div id="a-jours" data-ajout hidden>
+          <div id="a-jours" data-bande="ajout" hidden>
             <p class="s">jours ajoutés</p>
             <input type="range" id="a-fin" min="0" step="1" aria-label="Dernier jour" />
           </div>
@@ -183,11 +183,11 @@
       <p></p>
     </div>
     <!-- « Ajouter des heures » : une phrase dont on touche les mots (voir session/ajout.js). -->
-    <section id="ajout" class="vg" role="dialog" aria-label="Ajouter des heures" tabindex="-1" data-ajout hidden>
-      <p id="a-phrase">Ajouter <span><button type="button" data-mot="h"></button></span> à <span><button type="button" data-mot="quoi"></button><span id="a-virgule"></span></span> <span><button type="button" data-mot="jours"></button>,</span> <span><button type="button" data-mot="fin"></button>.</span></p>
-      <div id="a-choix" hidden></div>
-      <p id="a-bilan" role="status"></p>
-      <div id="a-boutons">
+    <section id="ajout" class="vg bande" role="dialog" aria-label="Ajouter des heures" tabindex="-1" data-bande="ajout" hidden>
+      <p id="a-phrase" class="bande-phrase">Ajouter <span><button type="button" data-mot="h"></button></span> à <span><button type="button" data-mot="quoi"></button><span id="a-virgule"></span></span> <span><button type="button" data-mot="jours"></button>,</span> <span><button type="button" data-mot="fin"></button>.</span></p>
+      <div id="a-choix" class="bande-choix" hidden></div>
+      <p id="a-bilan" class="bande-bilan" role="status"></p>
+      <div id="a-boutons" class="bande-boutons">
         <button type="button" class="txt rouge" id="a-oter">Tout enlever</button>
         <button type="button" class="txt" id="a-annuler">Annuler</button>
         <button type="button" class="fill" id="a-garder">Garder</button>

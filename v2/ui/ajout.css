@@ -1,6 +1,6 @@
-/* « Ajouter des heures » : une bande basse, sans voile. La vague et la semaine
+/* « Ajouter des heures » et « Révisions courtes » : une bande basse, sans voile. La vague et la semaine
    restent visibles au-dessus. */
-#ajout {
+.bande {
   position: fixed;
   z-index: 7;
   inset: auto 8px 8px;
@@ -17,11 +17,11 @@
   box-shadow: 0 0 0 1px var(--line), 0 6px 28px rgb(0 0 0 / 32%);
   animation: a-monte 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
-#ajout[hidden],
-#a-choix[hidden] {
+.bande[hidden],
+.bande-choix[hidden] {
   display: none;
 }
-#ajout:focus {
+.bande:focus {
   outline: 0;
 }
 @keyframes a-monte {
@@ -30,15 +30,15 @@
     opacity: 0;
   }
 }
-#a-phrase {
+.bande-phrase {
   font-size: 19px;
   line-height: 38px;
 }
-#a-phrase > span {
+.bande-phrase > span {
   white-space: nowrap;
 }
 /* Un mot à toucher : souligné de points. */
-.vg #a-phrase button {
+.vg .bande-phrase button {
   display: inline-block;
   max-width: calc(100% - 10px);
   min-height: 0;
@@ -52,23 +52,23 @@
   color: var(--pri);
   background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 1px 100% / 6px 4px repeat-x;
 }
-.vg #a-phrase button:hover {
+.vg .bande-phrase button:hover {
   background-color: color-mix(in srgb, var(--pri) 9%, transparent);
 }
-.vg #a-phrase [aria-expanded="true"] {
+.vg .bande-phrase [aria-expanded="true"] {
   color: var(--onpc);
   background-color: var(--pc);
 }
-#a-boutons {
+.bande-boutons {
   grid-area: 1 / 2;
   display: flex;
   align-items: center;
   gap: 2px;
 }
-.vg #a-boutons button {
+.vg .bande-boutons button {
   font-size: 14px;
 }
-#a-choix {
+.bande-choix {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
@@ -79,10 +79,10 @@
 #a-choix > p {
   flex: 1 0 100%;
 }
-#a-choix input[type="range"] {
+.vg .bande-choix input[type="range"] {
   flex: 0 1 420px;
 }
-#a-choix .chip {
+.vg .bande-choix .chip {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -90,13 +90,13 @@
   padding: 0 10px;
   font-weight: 400;
 }
-#a-choix .chip:hover {
+.vg .bande-choix .chip:hover {
   border-color: var(--pri);
 }
 #a-choix .chip .s {
   font-size: 13px;
 }
-#a-choix [aria-pressed="true"] {
+.vg .bande-choix [aria-pressed="true"] {
   font-weight: 500;
 }
 #a-choix [aria-pressed="true"] .s {
@@ -126,22 +126,22 @@
   border-radius: 10px;
 }
 @media (pointer: fine) {
-  .vg #ajout :is(#a-boutons, #a-choix) button,
-  .vg #ajout .a-date input,
-  #ajout :is(#a-boutons, #a-choix) button,
-  #ajout .a-date input {
+  .vg .bande :is(.bande-boutons, .bande-choix) button,
+  .vg .bande .a-date input,
+  .bande :is(.bande-boutons, .bande-choix) button,
+  .bande .a-date input {
     min-height: 36px;
     font-size: 14px;
   }
 }
-#a-bilan {
+.bande-bilan {
   grid-column: 1 / -1;
   min-height: 20px;
   font-size: 14px;
   line-height: 20px;
   color: var(--ink2);
 }
-#a-bilan b {
+.bande-bilan b {
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
@@ -234,24 +234,24 @@
 }
 
 @media (max-width: 699px) {
-  #ajout {
+  .bande {
     inset: auto 0 0;
     align-items: center;
     border-radius: 20px 20px 0 0;
   }
-  #a-phrase {
+  .bande-phrase {
     grid-column: 1 / -1;
     font-size: 18px;
     line-height: 36px;
   }
-  #a-boutons {
+  .bande-boutons {
     grid-area: auto;
   }
-  #a-bilan {
+  .bande-bilan {
     grid-column: 1;
     line-height: 18px;
   }
-  #a-bilan .detail,
+  .bande-bilan .detail,
   #a-jours > p,
   .regle #leg,
   .regle .sem .rang .s {
