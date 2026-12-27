@@ -1,7 +1,8 @@
-// « Révisions courtes » : une phrase à régler dans la bande du bas. Tout ce
-// qu'on touche se voit tout de suite.
+// « Révisions courtes » : une phrase à régler dans la bande du bas, et une ligne
+// par cours sous la vague. Tout ce qu'on touche se voit tout de suite.
 import { annulerBande, fermerBande, finirBande, ouvrirBande, placerBande } from "./bande.js";
 import { apercu, garde, ui, vue } from "./etat.js";
+import { etager, lignes } from "./lignes.js";
 import { bilan, phrase } from "./mots.js";
 import { $, $$, fmt, pluriel } from "./outils.js";
 import { deRust, JOURS_MAX, prochain, ranger, rappel, versRust } from "./reglage.js";
@@ -9,8 +10,9 @@ import { deRust, JOURS_MAX, prochain, ranger, rappel, versRust } from "./reglage
 const choix = $("#r-choix");
 const DOUX = { focusVisible: false, preventScroll: true };
 
-// `r` : le réglage qu'on essaie ; `mot` : ce qu'on règle dans la phrase.
-const reglage = { r: null, mot: null };
+// `r` : le réglage qu'on essaie ; `choisis` : les cours cochés ; `ouvert` : le
+// cours dont on voit les chapitres ; `mot` : ce qu'on règle dans la phrase.
+export const reglage = { r: null, choisis: new Set(), ouvert: null, mot: null };
 
 const action = (r) => ({ type: "retention", retention: versRust(r) });
 
@@ -18,7 +20,7 @@ const action = (r) => ({ type: "retention", retention: versRust(r) });
 // (vrai), ou qu'un autre essai le remplace (faux). `doux` : la vague et les
 // blocs glissent, sauf pendant qu'on tire.
 let attente = null;
-function essayer(r = reglage.r, doux = true) {
+export function essayer(r = reglage.r, doux = true) {
   if (!ui.ajout) return; // « Garder » est en route, ou la bande est fermée.
   reglage.r = r;
   ui.ajout.doux = doux;
@@ -27,27 +29,35 @@ function essayer(r = reglage.r, doux = true) {
     attente = fini;
     apercu(action(r), (v, erreur) => {
       if (erreur) avertir(erreur);
-      if (reglage.r) peindre();
+      if (reglage.r) peindre(r);
       fini(!erreur);
     });
   });
 }
 
 let dite = "";
-function peindre() {
+function peindre(r = reglage.r) {
+  // Le rappel qu'on réglait vient d'être enlevé sur sa ligne.
+  if (reglage.mot && reglage.mot !== "h" && !reglage.r.ecarts.some((e) => e.k === reglage.mot)) {
+    reglage.mot = null;
+    choix.hidden = true;
+  }
   // Une phrase pareille reste en place, avec le mot où est le clavier.
   const neuve = phrase(reglage.r, reglage.mot);
   if (neuve !== dite) $("#r-phrase").innerHTML = dite = neuve;
   $("#r-couper").textContent = reglage.r.active ? "Couper" : "Planifier";
   $("#r-couper").classList.toggle("rouge", reglage.r.active);
-  $("#r-bilan").innerHTML = bilan(garde, vue);
+  for (const el of $$("[data-lignes]")) el.hidden = !r.active;
+  if (r.active) lignes(vue, { ...reglage, r }, () => {});
+  $("#r-bilan").innerHTML = bilan(garde, vue, [...reglage.choisis]);
 }
 
 // ---- Ouvrir, garder, annuler ----------------------------------------------------
 
 export function ouvrirRetention() {
   const r = deRust(garde.retention);
-  Object.assign(reglage, { r, mot: null });
+  Object.assign(reglage, { r, mot: null, ouvert: null });
+  reglage.choisis.clear();
   choix.hidden = true;
   // La couche des révisions, après celles des cours, est celle qui ressort.
   ouvrirBande("retention", { revisions: true, cours: garde.cours.length }, replacer);
@@ -57,6 +67,7 @@ export function ouvrirRetention() {
 }
 
 function replacer() {
+  etager();
   placerBande();
   essayer();
 }
@@ -83,9 +94,10 @@ $("#r-garder").addEventListener("click", async () => {
   if (fini) fermer(fermerBande);
   else $("#r-garder").focus(DOUX);
 });
-$("#r-couper").addEventListener("click", () => {
+$("#r-couper").addEventListener("click", async () => {
+  reglage.choisis.clear();
   editer(null);
-  essayer({ ...reglage.r, active: !reglage.r.active });
+  if (await essayer({ ...reglage.r, active: !reglage.r.active })) replacer(); // Les lignes viennent d'arriver, ou de partir.
 });
 addEventListener("keydown", (v) => {
   if (v.key !== "Escape" || !reglage.r || !ui.ajout) return;

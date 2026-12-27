@@ -69,6 +69,7 @@ await import("../v2/ui/session/index.js");
 const { ui } = await import("../v2/ui/session/etat.js");
 const { tire } = await import("../v2/ui/session/vague.js").then((m) => ({ tire: () => m.tire }));
 const { reglage, ouvrirRetention } = await import("../v2/ui/session/retention.js");
+const { milieu } = await import("../v2/ui/session/lignes.js");
 
 const ligne = (cle) => $$(".lg").find((z) => z.dataset.l === cle);
 const piste = (cle) => ligne(cle).querySelector(".piste");
@@ -114,6 +115,17 @@ const avec = async (r) => {
   await ouvrir();
 };
 
+test("la bande dit le réglage, et montre une ligne par cours", async () => {
+  await ouvrir();
+  assert.equal(phrase(), "Une révision de 15 min, 2 et 7 jours après avoir fini un chapitre. + rappel");
+  assert.equal(texte("#r-bilan"), "6 révisions, 1 h 30 d'ici les finals. Un chapitre est fini à 100 %, dans LearnHarness ou à la main.");
+  assert.deepEqual($$(".lg").map((z) => z.dataset.l), ["GEL-9999", "MAT-9991"]);
+  assert.deepEqual(jours("GEL-9999"), [[2, 1], [2, 3], [7, 6], [7, 8]]);
+  assert.ok(point("GEL-9999", 2).className === "" && pointsDe("GEL-9999")[1].className === "creux", "creux : suit le plan");
+  assert.match($("#mer-svg").querySelectorAll("path").map((p) => p.attributs.fill).join(), /url\(#rv\)/);
+  assert.match(texte("#sem"), /Dont 45 min de révisions/);
+});
+
 test("la durée, un jour de plus ou de moins, un rappel ajouté ou enlevé", async () => {
   await ouvrir();
   await motDe(0);
@@ -156,6 +168,27 @@ test("aucun jour, un seul jour, et huit rappels au plus", async () => {
   assert.ok(!$("#r-plus"));
 });
 
+test("couper, planifier, et annuler remet tout comme avant", async () => {
+  await ouvrir();
+  await toucher("#r-couper");
+  assert.equal(phrase(), "Aucune révision courte n'est prévue.");
+  assert.equal($("#lignes").hidden, true);
+  assert.equal(texte("#r-couper"), "Planifier");
+  await toucher("#r-couper");
+  assert.equal($("#lignes").hidden, false);
+  await toucher("#r-couper");
+  await toucher("#r-garder");
+  assert.deepEqual(messages, ["Révisions courtes coupées."]);
+  assert.match(phrase(), /Aucune/);
+  await ouvrir();
+  ui.jour = AUJ + 1;
+  demandes.length = 0;
+  await echap();
+  assert.equal(ui.jour, AUJ);
+  assert.equal(garde(), undefined);
+  await echap();
+});
+
 test("refusé, la bande reste ouverte et dit pourquoi", async () => {
   await ouvrir();
   etat.refus = "Non.";
@@ -185,9 +218,66 @@ test("un rappel de 61 à 90 jours reste où il est", async () => {
   assert.deepEqual(essaye().ecarts, [2, 90]);
 });
 
+test("« Garder » ne part qu'une fois, et rien ne change pendant qu'il part", async () => {
+  await ouvrir();
+  const parti = toucher("#r-garder");
+  assert.equal($("#retention").inert, true);
+  assert.equal($("#r-lignes").inert, true);
+  toucher("#r-garder");
+  echap();
+  await cliquer("GEL-9999", AUJ + 11);
+  await parti;
+  await calme();
+  assert.equal(demandes.filter(([c]) => c === "agir").length, 1);
+  assert.equal($("#retention").inert, false);
+});
+
 test("le mot réglé garde le clavier", async () => {
   await ouvrir();
   await motDe(0);
   await dans("#r-choix", "[data-h=0.5]");
   assert.ok(document.activeElement === $("#r-phrase [data-m=h]"));
+});
+
+test("les cours cochés s'oublient d'une fois à l'autre", async () => {
+  await ouvrir();
+  await toucher(ligne("GEL-9999").querySelector(".coche"));
+  await toucher("#r-annuler");
+  assert.equal(reglage.r, null);
+  await ouvrir();
+  assert.equal(ligne("GEL-9999").querySelector(".coche").attributs["aria-pressed"], "false");
+});
+
+test("un cours dont l'examen est passé n'a pas de ligne", async () => {
+  const mat = base.travaux.find((i) => i.id === "quiz");
+  const { d } = mat;
+  mat.d = AUJ - 1;
+  await avec({});
+  assert.deepEqual($$(".lg").map((z) => z.dataset.l), ["GEL-9999"]);
+  mat.d = d;
+});
+
+test("en début de session, les noms passent au-dessus des lignes", async () => {
+  await ouvrir();
+  assert.ok($("#lignes").classes.has("etage"));
+  assert.ok(!ligne("GEL-9999|1"), "sans la place, les chapitres restent fermés");
+});
+
+test("ouvrir coupé puis planifier refait la place des lignes", async () => {
+  await avec({ active: false });
+  demandes.length = 0;
+  await toucher("#r-couper");
+  assert.equal(demandes.length, 2, "un essai, puis un autre une fois la place prise");
+});
+
+test("un cours garde ses lignes jusqu'à son dernier examen", async () => {
+  const final = { ...base.travaux.find((i) => i.id === "quiz"), id: "final", parties: [] };
+  const quiz = base.travaux.find((i) => i.id === "quiz");
+  const { d } = quiz;
+  base.travaux.push(final);
+  quiz.d = AUJ - 1;
+  await avec({});
+  assert.deepEqual($$(".lg").map((z) => z.dataset.l), ["GEL-9999", "MAT-9991"]);
+  base.travaux.pop();
+  quiz.d = d;
 });

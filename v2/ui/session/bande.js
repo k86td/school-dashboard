@@ -56,11 +56,14 @@ export function placerBande() {
   const bande = $(`#${ouverte.nom}`);
   const etroit = innerWidth < 700;
   const libre = innerHeight - bande.offsetHeight + bande.querySelector(".bande-choix").offsetHeight - (etroit ? 56 : 58);
-  ui.ajout.pile = libre < 430 ? 80 : libre < 540 ? 110 : libre < 640 ? 140 : 180;
+  // Les lignes des révisions courtes prennent leur place à la semaine, pas à la vague.
+  const lignes = $("#r-lignes").offsetHeight;
+  const semaine = libre - lignes;
+  ui.ajout.pile = semaine < 430 ? 80 : semaine < 540 ? 110 : semaine < 640 ? 140 : 180;
   const bas = $("#sj").getBoundingClientRect().bottom - $(".sem").getBoundingClientRect().top;
   // 26 : le haut de la pile, 18 : la ligne « +1 h » des jours.
   const autre = $(".mer").offsetHeight - $("#mer").offsetHeight + bas - $(".pile").offsetHeight + ui.ajout.pile + 26 + 18;
-  document.body.style.setProperty("--mer", `${Math.max(150, Math.min(360, libre - autre))}px`);
+  document.body.style.setProperty("--mer", `${Math.max(lignes ? 210 : 150, Math.min(360, libre - autre))}px`);
   scrollTo(0, $(".mer").offsetTop);
 }
 addEventListener("resize", () => {
