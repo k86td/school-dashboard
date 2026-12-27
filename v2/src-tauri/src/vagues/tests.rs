@@ -355,7 +355,7 @@ fn deplacer_enlever_et_heures_en_plus() {
     );
     assert!(e.plan.blocs.len() > 30);
     let serie = e.plan.blocs[&Jour(t)][0].serie.clone().unwrap();
-    faire(&mut e, t, Action::ArreterChaqueJour { serie });
+    faire(&mut e, t, Action::ArreterSerie { serie });
     assert!(e.plan.blocs.is_empty());
 }
 
@@ -431,7 +431,7 @@ fn des_heures_en_plus_certains_jours_jusqu_a_une_date() {
     });
     assert_eq!(poses(&e), attendu);
 
-    faire(&mut e, t, Action::ArreterChaqueJour { serie: "s".into() });
+    faire(&mut e, t, Action::ArreterSerie { serie: "s".into() });
     assert!(e.plan.series.is_empty() && e.plan.blocs.is_empty());
 }
 

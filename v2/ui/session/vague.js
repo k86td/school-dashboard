@@ -41,6 +41,8 @@ let reglage = "";
 let ymax = 26;
 export let tire = null;
 export const poserTire = (t) => (tire = t);
+// Où tombe un jour (ou une fraction de jour), en pixels.
+export const endroit = (d) => G.X((d - vue.debut) / 7);
 
 const couches = (v) => ({ couches: v.couches, retard: v.retard, total: v.total });
 const enCouleur = (v) => ({ ...couches(v), cours: v.cours });

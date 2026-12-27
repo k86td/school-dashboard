@@ -8,6 +8,7 @@ import {
   couleur,
   dire,
   esc,
+  finDuPlan,
   fmt,
   iso,
   journeeDe,
@@ -21,10 +22,12 @@ import {
 } from "./outils.js";
 import {
   ajuster,
+  bout,
   cibles,
   court,
   dates,
   dernierJour,
+  deRust,
   direLaFin,
   direLesJours,
   jourDe,
@@ -37,9 +40,12 @@ import {
   pourUnCours,
   versRust,
 } from "./regle.js";
+import { endroit } from "./vague.js";
 
 const bande = $("#ajout");
 const zone = $("#a-choix");
+const rangee = $("#a-jours");
+const fin = $("#a-fin");
 const cle = () => `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // La règle qu'on écrit, et le mot ouvert.
@@ -64,6 +70,8 @@ export function ajouterDesHeures(d) {
   ouvrir({ cle: cle(), neuve: true, h: 1, quoi: `c:${i.cours ?? ""}`, d0: d, jours: [jourDe(d)], fin: "une" });
 }
 
+export const modifierLaSerie = (k) => ouvrir({ cle: k, ...deRust(garde.series[k]) });
+
 function ouvrir(regle) {
   r = regle;
   mot = null;
@@ -73,6 +81,7 @@ function ouvrir(regle) {
   ui.ajout = { serie: r.cle, cours: numeroDuCours(r) };
   $("#snk").hidden = true;
   $("#a-garder").disabled = true;
+  $("#a-oter").hidden = !!r.neuve;
   for (const el of $$("[data-ajout]")) el.hidden = false;
   figer(true);
   poserFantome();
@@ -123,6 +132,9 @@ const annuler = () => {
 };
 $("#a-annuler").addEventListener("click", annuler);
 $("#a-garder").addEventListener("click", garder);
+$("#a-oter").addEventListener("click", () =>
+  finir({ type: "arreter_serie", serie: r.cle }, `${nomDe(r)} : toutes les heures en plus sont enlevées.`),
+);
 addEventListener("keydown", (v) => {
   if (v.key !== "Escape" || !r) return;
   if (mot) choisir(null);
@@ -167,6 +179,7 @@ function montrer(doux = false) {
     const poses = v ? lesPoses(v) : [];
     $("#a-garder").disabled = !poses.length;
     bilan(poses, erreur);
+    lesJours(poses);
   });
 }
 
@@ -196,6 +209,36 @@ function bilan(poses, erreur) {
   }
   dit(a, r.neuve ? "Ces heures remplacent celles déjà prévues la même semaine." : "");
 }
+
+// Un point par jour ajouté, sous la vague et à la même échelle ; la fin se tire.
+function lesJours(poses) {
+  const x = endroit;
+  rangee.style.setProperty("--c", couleur(ui.ajout.cours));
+  rangee.style.setProperty("--x0", `${x(vue.aujourdhui)}px`);
+  rangee.querySelector("p").hidden = x(vue.aujourdhui) < 100;
+  for (const p of $$("i", rangee)) p.remove();
+  const pas = x(vue.aujourdhui + 1) - x(vue.aujourdhui);
+  const serre = pas < 9 && poses.some((p, k) => k && p.d - poses[k - 1].d < 2);
+  rangee.classList.toggle("serre", serre);
+  rangee.insertAdjacentHTML("beforeend", poses.map((p) => `<i style="left:${x(p.d + 0.5).toFixed(1)}px"></i>`).join(""));
+  fin.hidden = r.fin === "une";
+  if (fin.hidden) return;
+  const a = vue.aujourdhui;
+  const z = finDuPlan() + 1;
+  fin.max = z - a;
+  fin.value = bout(r) + 1 - a;
+  fin.style.left = `${x(a) - 14}px`;
+  fin.style.width = `${x(z) - x(a) + 28}px`;
+  fin.setAttribute("aria-valuetext", jourCourt(bout(r)));
+}
+
+// La fin se colle à une échéance du même travail ou du même cours.
+fin.addEventListener("input", () => {
+  const d = Math.max(r.d0, Math.min(limite(r), vue.aujourdhui + +fin.value - 1));
+  r.fin = cibles(r).find((i) => (i.examen || !pourUnCours(r)) && dernierJour(i) === d)?.id ?? d;
+  if (mot === "fin") peindreLeChoix();
+  montrer();
+});
 
 // ---- Changer un mot ------------------------------------------------------------------
 
