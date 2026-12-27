@@ -1,0 +1,5 @@
+/* Après une révision : ce qui en est resté. */
+.fois q {
+  quotes: "«\a0" "\a0»";
+  color: var(--ink);
+}

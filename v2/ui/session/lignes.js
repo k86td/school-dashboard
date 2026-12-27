@@ -37,6 +37,8 @@ export function revisionsDe(vue, r) {
   const cles = new Map(vue.travaux.flatMap((i) => i.parties.map((s) => [`${i.id}|${s.nom}`, s.chapitre?.cle])));
   return vue.journees.flatMap((j) =>
     j.rappels.flatMap((q) => {
+      // Posée en plus après un retour : aucun réglage ne la donne.
+      if (q.ajoutee) return [];
       const ch = parCle.get(cles.get(`${q.id}|${q.partie}`));
       if (!ch) return [];
       const k = duChapitre(r, ch).find((e) => e.n === q.ecart)?.k ?? q.ecart;

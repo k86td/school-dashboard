@@ -141,6 +141,10 @@ class Element {
   focus() {
     document.activeElement = this;
   }
+  blur() {
+    document.activeElement = null;
+    jouer(this, "blur");
+  }
   animate() {
     return {};
   }
