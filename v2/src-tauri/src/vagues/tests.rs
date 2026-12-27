@@ -2089,3 +2089,59 @@ fn ce_que_tristan_regle_gagne_sur_le_maximum() {
         }
     }
 }
+
+#[test]
+fn quand_tout_ne_rentre_pas_l_app_depasse_juste_assez() {
+    let (mut e, t) = session_chargee(30.0);
+    let c = repartir(&e.plan, t);
+    // Cinq examens en onze jours : 33 h pendant deux semaines, pas 52.
+    let h = &c.total[c.w0..];
+    assert!(h[..2].iter().all(|h| *h > 32.0 && *h < 33.5), "{h:?}");
+    assert!(h[2..].iter().all(|h| *h < 30.6), "{h:?}");
+    assert!(c.manque.is_empty());
+    // Une semaine plus basse à la main : l'autre prend le reste.
+    faire(&mut e, t, Action::Semaine { d: t + 7, h: 25.0 });
+    assert!(proche(semaine(&e, t, t + 7), 25.0));
+    assert!(semaine(&e, t, t) > 38.0);
+    assert!(repartir(&e.plan, t).manque.is_empty());
+    // Une semaine trop basse à la main ne charge pas celles d'après.
+    let mut basse = e.clone();
+    faire(&mut basse, t, Action::Semaine { d: t, h: 10.0 });
+    faire(&mut basse, t, Action::SemaineAuto { d: t + 7 });
+    let c = repartir(&basse.plan, t);
+    assert!(
+        c.total[c.w0 + 2..].iter().all(|h| *h < 31.0),
+        "{:?}",
+        c.total
+    );
+    // Et si les deux sont réglées, il manque vraiment des heures.
+    faire(&mut e, t, Action::Semaine { d: t, h: 25.0 });
+    assert!(!repartir(&e.plan, t).manque.is_empty());
+}
+
+#[test]
+fn des_semaines_serrees_depassent_egalement() {
+    let (mut e, t) = session_chargee(30.0);
+    // Un seul travail, bien trop gros pour ses quatre semaines.
+    e.plan
+        .travaux
+        .retain(|i| i.id == "GEL-9999/projet-d-equipe-rapport-d-etape");
+    e.plan.travaux[0]
+        .parties
+        .iter_mut()
+        .for_each(|s| s.h = 100.0);
+    e.plan.faits.clear();
+    e.plan.manques.clear();
+    let i = &e.plan.travaux[0];
+    let (d, reste) = (i.date.0, i.reste());
+    e.plan.max = 20.0;
+    let c = repartir(&e.plan, t);
+    let p = c.depassements[0];
+    assert_eq!((p.de, p.a, p.fin), (c.w0, c.semaine_de(d), d + 1));
+    let h = &c.total[p.de..=p.a];
+    assert!(
+        h.iter().all(|x| *x > 20.6 && (x - h[0]).abs() < 0.5),
+        "{h:?} {reste}"
+    );
+    assert!((h.iter().sum::<f64>() - reste).abs() < 0.1);
+}

@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 
 use super::modele::{quart, Bloc, Jour, Mode, Partie, Plan, Travail};
-use super::plafond::Limite;
+use super::plafond::{Depassement, Limite, Semaines};
 use super::retours;
 
 /// Semaines montrées au plus, à partir de la première.
@@ -97,6 +97,8 @@ pub struct Calcul {
     pub revisions: BTreeMap<i64, Vec<Rev>>,
     /// Vers quand un chapitre pas fini le sera : (id de l'examen, partie).
     pub fins: BTreeMap<(String, String), i64>,
+    /// Les semaines où l'app dépasse le maximum, pour finir à temps.
+    pub depassements: Vec<Depassement>,
     /// Ce qui ne rentre plus avant son échéance.
     pub manque: Vec<(String, f64)>,
 }
@@ -509,26 +511,29 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
     // limites déjà connues, si on sait que ça déborde.
     let resoudre = |voulues: &[(usize, f64)], rv: &[f64], jours: Option<Vec<Limite>>| {
         let prises: Vec<f64> = faites.iter().zip(rv).map(|(f, r)| f + r).collect();
-        let libres = (w0..nb).filter(|w| !voulues.iter().any(|v| v.0 == *w));
+        let mut reglees = vec![None; nb];
+        voulues.iter().for_each(|&(w, h)| reglees[w] = Some(h));
         if jours.is_none() {
             let x = ajuster(voulues, &[]);
             let trop = |w: usize| colonne(&x, w) + prises[w] > plan.max + 0.01;
-            if !libres.clone().any(trop) {
-                return (x, false);
+            if !(w0..nb).any(|w| reglees[w].is_none() && trop(w)) {
+                return (x, None);
             }
         }
-        // Ce qui reste sous le maximum. Une semaine entamée en a moins : une
-        // journée prend au plus le double de la moyenne, ou ce qu'elle avait.
-        let place = |w: usize| {
-            let jours = (debut + 7 * (w as i64 + 1) - t) as f64;
-            let part = plan.max * (2.0 * jours / 7.0).min(1.0);
-            let h = (plan.max - prises[w]).min(part.max(colonne(&base, w)));
-            let (qui, h) = ((0..l.len()).collect(), h.max(0.0));
-            Limite { w, qui, h }
+        let semaines = Semaines {
+            t,
+            debut,
+            w0,
+            max: plan.max,
+            prises,
+            voulues: reglees,
+            fins: &dates,
+            heures: &q,
+            base: &base,
         };
-        let mut limites: Vec<Limite> = libres.map(place).collect();
+        let (plus, mut limites) = semaines.limites();
         limites.extend(jours.into_iter().flatten());
-        (ajuster(voulues, &limites), true)
+        (ajuster(voulues, &limites), Some(plus))
     };
     let calculer = |rv: &[f64]| {
         let tirees: Vec<(usize, f64)> = plan
@@ -540,7 +545,7 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
                 (w, (h + dj[w] - faites[w] - rv[w]).max(0.0))
             })
             .collect();
-        let (mut x, plein) = resoudre(&tirees, rv, None);
+        let (mut x, mut plus) = resoudre(&tirees, rv, None);
         let mut toutes = tirees.clone();
         for (w, ecart) in dj.iter().enumerate().skip(w0) {
             if !tirees.iter().any(|v| v.0 == w) && ecart.abs() > 0.01 {
@@ -549,7 +554,7 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
         }
         if toutes.len() > tirees.len() {
             // Des heures ajoutées un jour vont à ce qui peut encore s'y faire.
-            let jours = plein.then(|| {
+            let jours = plus.is_some().then(|| {
                 let mut ajoutees = zero();
                 let mut limites = Vec::new();
                 let plus_longs = plan.cibles.range(Jour(t)..).filter(|(_, c)| c.h > c.b);
@@ -563,17 +568,19 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
                 }
                 limites
             });
-            x = resoudre(&toutes, rv, jours).0;
+            let (autre, encore) = resoudre(&toutes, rv, jours);
+            x = autre;
+            plus = plus.filter(|p| !p.is_empty()).or(encore);
         }
         for (k, r) in x.iter_mut().enumerate() {
             for (w, v) in r.iter_mut().enumerate() {
                 *v = (*v + dl[k][w]).max(main[k][w]).max(0.0);
             }
         }
-        x
+        (x, plus.unwrap_or_default())
     };
 
-    let mut x = calculer(&zero());
+    let (mut x, mut depassements) = calculer(&zero());
     let fenetre = Fenetre {
         t,
         debut,
@@ -594,7 +601,7 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
         }
     }
     if rappels.iter().any(|&h| h > 0.0) {
-        x = calculer(&rappels);
+        (x, depassements) = calculer(&rappels);
     }
 
     let manque = l
@@ -644,6 +651,7 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
         rappels,
         revisions,
         fins,
+        depassements,
         manque,
     }
 }
