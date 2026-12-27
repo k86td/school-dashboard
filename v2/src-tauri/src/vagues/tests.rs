@@ -487,6 +487,36 @@ fn changer_la_regle_garde_les_jours_regles_a_part() {
     // D'autres heures : elles valent pour tous les jours.
     regler(&mut e, t, regle(0.5));
     assert_eq!(poses(&e), [t, t + 7, t + 12, t + 14].map(|d| (d, 0.5)));
+    // Un jour déplacé quitte la série, avec sa propre règle.
+    let (d, vers) = (t + 7, t + 6);
+    faire(
+        &mut e,
+        t,
+        Action::Deplacer {
+            d,
+            k: k(d),
+            vers,
+            mode: Mode::Heures,
+            v: None,
+        },
+    );
+    assert_eq!(e.plan.series.len(), 2);
+    let seule = e.plan.series.values().find(|s| s.fin == Fin::Une).unwrap();
+    assert_eq!((seule.debut, seule.h), (Jour(vers), 0.5));
+    // Son curseur change sa règle.
+    let b = e.plan.blocs[&Jour(vers)].iter().find(|b| b.ferme).unwrap();
+    let k = b.k.clone();
+    faire(
+        &mut e,
+        t,
+        Action::Bloc {
+            d: vers,
+            k,
+            mode: Mode::Heures,
+            v: 1.25,
+        },
+    );
+    assert!(e.plan.series.values().any(|s| s.h == 1.25));
 }
 
 /// « Jusqu'à la remise » suit la remise quand sa date bouge.
@@ -523,6 +553,37 @@ fn la_fin_suit_l_echeance() {
 }
 
 /// Un plan gardé avant les règles : ses heures en plus en reçoivent une.
+#[test]
+fn les_heures_en_plus_d_avant_recoivent_leur_regle() {
+    let (mut e, t) = depart();
+    let bloc = |d: i64, serie: Option<&str>| Bloc {
+        k: format!("f{d}|0"),
+        cours: Some("MAT-9998".into()),
+        ferme: true,
+        h: 1.0,
+        serie: serie.map(String::from),
+        ..Bloc::default()
+    };
+    e.plan.blocs.insert(Jour(t + 1), vec![bloc(t + 1, None)]);
+    for d in [t + 3, t + 4, t + 6] {
+        e.plan.blocs.insert(Jour(d), vec![bloc(d, Some("s"))]);
+    }
+    // Le dernier jour, réglé en %.
+    e.plan.blocs.get_mut(&Jour(t + 6)).unwrap()[0].mode = Mode::Pourcent;
+    let blocs = e.plan.blocs.len();
+    super::series::suivre(&mut e.plan, t);
+    assert_eq!(e.plan.blocs.len(), blocs);
+    let s = &e.plan.series["s"];
+    assert_eq!((s.debut, &s.fin), (Jour(t + 3), &Fin::Jour(Jour(t + 6))));
+    assert_eq!(s.jours.len(), 7);
+    let seule = e.plan.series.values().find(|s| s.fin == Fin::Une).unwrap();
+    assert_eq!((seule.debut, seule.jours.len()), (Jour(t + 1), 1));
+    // Une fois adoptées, rien ne bouge plus.
+    let garde = e.plan.clone();
+    super::series::suivre(&mut e.plan, t);
+    assert_eq!(e.plan, garde);
+}
+
 #[test]
 fn plus_et_moins_reglent_les_heures_du_jour() {
     let blocs = |e: &Etat, t: i64| -> BTreeMap<String, f64> {
