@@ -139,12 +139,12 @@ body:not([data-page="aujourdhui"], [data-page="session"]) #page-vide {
   border-top: 1px solid var(--line);
 }
 /* Ce qui vient de changer s'éclaire un instant (voir mouvement.js). */
-.auj-un,
+.card[data-eclat],
 .lignes > [data-eclat] {
   position: relative;
   isolation: isolate;
 }
-.auj-un::after,
+.card[data-eclat]::after,
 .lignes > [data-eclat]::after {
   content: "";
   position: absolute;
