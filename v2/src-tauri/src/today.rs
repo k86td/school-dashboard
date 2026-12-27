@@ -372,8 +372,8 @@ pub(crate) mod tests {
     ) -> Ecran {
         let mut etat = Etat {
             plan: Default::default(),
-            max: priorities::heures_par_semaine(reglages),
         };
+        etat.plan.max = priorities::heures_par_semaine(reglages);
         let sources = Sources {
             reglages: reglages.clone(),
             echeances,
@@ -475,8 +475,8 @@ pub(crate) mod tests {
     fn hors_ligne_les_echeances_de_l_agenda_restent() {
         let mut etat = Etat {
             plan: Default::default(),
-            max: 14.0,
         };
+        etat.plan.max = 14.0;
         let sources = |echeances| Sources {
             reglages: reglages(),
             echeances,

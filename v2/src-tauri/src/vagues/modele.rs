@@ -433,6 +433,9 @@ pub struct Propose {
 pub struct Plan {
     /// Dernier jour vu par l'app.
     pub jour: Option<Jour>,
+    /// Heures par semaine au plus. Gardées dans les réglages, pas ici.
+    #[serde(skip)]
+    pub max: f64,
     pub travaux: Vec<Travail>,
     /// Les cours, dans l'ordre où ils sont apparus : leur couleur ne change pas.
     pub cours: Vec<String>,
@@ -461,6 +464,7 @@ impl Default for Plan {
     fn default() -> Self {
         Plan {
             jour: None,
+            max: f64::INFINITY,
             travaux: Vec::new(),
             cours: Vec::new(),
             semaines: BTreeMap::new(),
