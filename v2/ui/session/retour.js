@@ -3,6 +3,7 @@
 import { agir, apercu, garde, leverFantome, oublierApercu, poserFantome, ui, vue } from "./etat.js";
 import { dessinerLeGeste, toutDessiner } from "./index.js";
 import { $, $$, couleur, dire, esc, petitNom, titreRevision, travail } from "./outils.js";
+import { fil } from "./fil.js";
 import { brancherGlissiere, glissiere } from "./glissiere.js";
 
 // À ce %, la prochaine révision reste où elle était.
@@ -80,6 +81,7 @@ function neuf(f) {
       <p class="quest"><span></span><output></output></p>
       ${glissiere("Ce qui t'est resté", f.retenu ?? COMME_PREVU, 100, "var(--c)")}
       <div class="reperes">${REPERES.map(([nom, p]) => `<button type="button" data-p="${p}">${nom}</button>`).join("")}</div>
+      <div class="fil" aria-hidden="true"></div>
       <p class="suite" role="status"></p>
       <div class="bas"><button type="button" class="txt" data-a="note">+ note</button><input type="text" class="note" maxlength="140" placeholder="Ce qui bloque encore, pour la prochaine fois" aria-label="Note pour la prochaine révision" value="${esc(f.note)}"><button type="button" class="txt" data-a="defaire">Remettre à faire</button><span class="sp"></span><button type="button" class="txt" data-a="fermer">Fermer</button></div>
     </div>`;
@@ -96,7 +98,9 @@ function neuf(f) {
     un("output").textContent = p == null ? "" : `${p} %`;
     un(".quest span").textContent = p == null ? "Qu'est-ce qui t'est resté ? Tire la barre, si tu veux." : "Ce qui t'est resté";
     barre.classList.toggle("libre", p == null);
-    if (x) un(".suite").innerHTML = suite(x, v);
+    if (!x) return;
+    un(".suite").innerHTML = suite(x, v);
+    fil(un(".fil"), x, duChapitre(x, v), v);
   }
   // Tirée et ramenée à son départ, la barre ne dit pas « change » : on garde au
   // lâcher, et « change » ne sert plus qu'au clavier.

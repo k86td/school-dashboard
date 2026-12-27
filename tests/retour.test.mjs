@@ -310,6 +310,47 @@ test("sans numéro de chapitre, la phrase reste juste", async () => {
   assert.equal(messages.at(-1), "50 % gardé.");
 });
 
+// ---- Le fil du chapitre
+
+const marque = (q) => $$(".fil").at(-1).children.find((z) => z.dataset.q === q);
+const place = (q) => parseFloat(marque(q).style["--x"]);
+
+test("le fil place les révisions entre la fin du chapitre et l'examen", async () => {
+  montrer(retour(30));
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  assert.equal(place("debut"), 0);
+  assert.equal(place("fin"), 100);
+  assert.equal(marque("debut-mot").textContent, "fini le 18 janv.");
+  assert.equal(marque("ps0").textContent, "30 %");
+  const suivante = `intra|${CH2}|7j`;
+  assert.ok(place("fs0") < place(suivante) && place(suivante) < place("sans"));
+  assert.ok(marque(suivante).matches(".proche"));
+  // Plus proche ou plus loin : le même point glisse, et l'ancien jour reste.
+  const point = marque(suivante);
+  const [avant, sans] = [place(suivante), place("sans")];
+  await toucher(".reperes [data-p=95]");
+  assert.ok(marque(suivante) === point);
+  assert.ok(place(suivante) > sans && sans > avant);
+  assert.equal(marque("prochaine-mot").textContent, "26 janv.");
+});
+
+test("une révision qui part s'efface du fil, et sans date il n'y a pas de fil", async () => {
+  montrer(fait());
+  await toucher(bouton(ligne("Interruptions"), "dire"));
+  const v = structuredClone(fait());
+  jour(v, AUJ + 5).rappels = [];
+  montrer(v);
+  await passer();
+  assert.equal(marque(`intra|${CH2}|7j`), undefined);
+  assert.equal(marque("prochaine-mot"), undefined);
+  v.travaux.find((i) => i.id === "intra").parties[0].chapitre.prevu = true;
+  montrer(structuredClone(v));
+  assert.equal(marque("debut-mot").textContent, "fini vers le 18 janv.");
+  v.travaux.find((i) => i.id === "intra").parties[0].chapitre = null;
+  montrer(structuredClone(v));
+  assert.ok($(".fil").hidden);
+});
+
 test("les lignes du réglage ne montrent pas une révision posée en plus", async () => {
   const { revisionsDe } = await import("../v2/ui/session/lignes.js");
   const v = structuredClone(base);
