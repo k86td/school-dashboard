@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="session.css" />
     <link rel="stylesheet" href="ajout.css" />
+    <link rel="stylesheet" href="lignes.css" />
     <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
     <script src="theme.js"></script>
   </head>
@@ -191,6 +192,17 @@
         <button type="button" class="txt rouge" id="a-oter">Tout enlever</button>
         <button type="button" class="txt" id="a-annuler">Annuler</button>
         <button type="button" class="fill" id="a-garder">Garder</button>
+      </div>
+    </section>
+    <!-- « Révisions courtes » (voir session/retention.js). -->
+    <section id="retention" class="vg bande" role="dialog" aria-label="Révisions courtes" tabindex="-1" data-bande="retention" hidden>
+      <p id="r-phrase" class="bande-phrase"></p>
+      <div id="r-choix" class="bande-choix" hidden></div>
+      <p id="r-bilan" class="bande-bilan" role="status"></p>
+      <div class="bande-boutons">
+        <button type="button" class="txt rouge" id="r-couper">Couper</button>
+        <button type="button" class="txt" id="r-annuler">Annuler</button>
+        <button type="button" class="fill" id="r-garder">Garder</button>
       </div>
     </section>
     <dialog id="fiche" class="vg" aria-labelledby="dt" tabindex="-1">

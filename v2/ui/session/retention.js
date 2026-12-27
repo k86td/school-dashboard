@@ -1,0 +1,155 @@
+// « Révisions courtes » : une phrase à régler dans la bande du bas. Tout ce
+// qu'on touche se voit tout de suite.
+import { annulerBande, fermerBande, finirBande, ouvrirBande, placerBande } from "./bande.js";
+import { apercu, garde, ui, vue } from "./etat.js";
+import { bilan, phrase } from "./mots.js";
+import { $, $$, fmt, pluriel } from "./outils.js";
+import { deRust, JOURS_MAX, prochain, ranger, rappel, versRust } from "./reglage.js";
+
+const choix = $("#r-choix");
+const DOUX = { focusVisible: false, preventScroll: true };
+
+// `r` : le réglage qu'on essaie ; `mot` : ce qu'on règle dans la phrase.
+const reglage = { r: null, mot: null };
+
+const action = (r) => ({ type: "retention", retention: versRust(r) });
+
+// Montre l'effet d'un réglage ; la promesse finit quand l'écran est à jour
+// (vrai), ou qu'un autre essai le remplace (faux). `doux` : la vague et les
+// blocs glissent, sauf pendant qu'on tire.
+let attente = null;
+function essayer(r = reglage.r, doux = true) {
+  if (!ui.ajout) return; // « Garder » est en route, ou la bande est fermée.
+  reglage.r = r;
+  ui.ajout.doux = doux;
+  attente?.(false);
+  return new Promise((fini) => {
+    attente = fini;
+    apercu(action(r), (v, erreur) => {
+      if (erreur) avertir(erreur);
+      if (reglage.r) peindre();
+      fini(!erreur);
+    });
+  });
+}
+
+let dite = "";
+function peindre() {
+  // Une phrase pareille reste en place, avec le mot où est le clavier.
+  const neuve = phrase(reglage.r, reglage.mot);
+  if (neuve !== dite) $("#r-phrase").innerHTML = dite = neuve;
+  $("#r-couper").textContent = reglage.r.active ? "Couper" : "Planifier";
+  $("#r-couper").classList.toggle("rouge", reglage.r.active);
+  $("#r-bilan").innerHTML = bilan(garde, vue);
+}
+
+// ---- Ouvrir, garder, annuler ----------------------------------------------------
+
+export function ouvrirRetention() {
+  const r = deRust(garde.retention);
+  Object.assign(reglage, { r, mot: null });
+  choix.hidden = true;
+  // La couche des révisions, après celles des cours, est celle qui ressort.
+  ouvrirBande("retention", { revisions: true, cours: garde.cours.length }, replacer);
+  peindre();
+  replacer();
+  $("#retention").focus({ preventScroll: true });
+}
+
+function replacer() {
+  placerBande();
+  essayer();
+}
+
+function fermer(quitter) {
+  if (!reglage.r) return;
+  attente?.(false);
+  reglage.r = null;
+  quitter();
+  $("#rt0")?.focus({ preventScroll: true });
+}
+
+const annuler = () => fermer(annulerBande);
+$("#r-annuler").addEventListener("click", annuler);
+// Pendant que ça part, plus rien ne se touche.
+const figer = (oui) => $$("[data-bande=retention]").forEach((el) => (el.inert = oui));
+$("#r-garder").addEventListener("click", async () => {
+  if (!ui.ajout) return;
+  const { r } = reglage;
+  figer(true);
+  attente?.(false);
+  const fini = await finirBande(action(r), r.active ? "Révisions courtes gardées." : "Révisions courtes coupées.");
+  figer(false);
+  if (fini) fermer(fermerBande);
+  else $("#r-garder").focus(DOUX);
+});
+$("#r-couper").addEventListener("click", () => {
+  editer(null);
+  essayer({ ...reglage.r, active: !reglage.r.active });
+});
+addEventListener("keydown", (v) => {
+  if (v.key !== "Escape" || !reglage.r || !ui.ajout) return;
+  if (reglage.mot) finir();
+  else annuler();
+});
+
+// ---- Changer un mot ----------------------------------------------------------------
+
+function editer(voulu) {
+  // La phrase se remet en ordre ; deux fois le même jour n'en font qu'un.
+  const ecarts = ranger(reglage.r.ecarts);
+  const k = voulu === "h" || ecarts.some((e) => e.k === voulu) ? voulu : null;
+  reglage.r = { ...reglage.r, ecarts };
+  reglage.mot = k;
+  choix.hidden = !k;
+  if (k === "h") {
+    choix.innerHTML = [0.25, 0.5, 0.75, 1]
+      .map((h) => `<button type="button" class="chip" data-h="${h}" aria-pressed="${reglage.r.h === h}">${fmt(h)}</button>`)
+      .join("");
+  } else if (k) {
+    choix.innerHTML = `<button type="button" class="ico" data-p="-1" aria-label="Un jour de moins">−</button>
+      <input type="range" min="1" max="${JOURS_MAX}" aria-label="Jours après avoir fini le chapitre">
+      <button type="button" class="ico" data-p="1" aria-label="Un jour de plus">+</button>
+      <button type="button" class="txt rouge" data-oter>Enlever ce rappel</button>`;
+    choix.querySelector("input").value = reglage.r.ecarts.find((e) => e.k === k).n;
+  }
+  peindre();
+  if (k) (choix.querySelector("[aria-pressed=true]") ?? choix.querySelector("input, button")).focus(DOUX);
+}
+
+// Referme le choix : la phrase se remet en ordre.
+function finir(r = reglage.r) {
+  const k = reglage.mot;
+  reglage.r = r;
+  editer(null);
+  essayer();
+  ($(`#r-phrase [data-m="${k}"]`) ?? $("#r-garder")).focus(DOUX);
+}
+
+function mettre(n, doux) {
+  const k = reglage.mot;
+  const jours = Math.max(1, Math.min(JOURS_MAX, n));
+  const g = choix.querySelector("input");
+  g.value = jours;
+  g.setAttribute("aria-valuetext", pluriel(jours, "jour", "jours"));
+  const ecarts = reglage.r.ecarts.map((e) => (e.k === k ? { k, n: jours } : e));
+  essayer({ ...reglage.r, ecarts }, doux);
+}
+
+choix.addEventListener("input", (v) => mettre(+v.target.value, false));
+choix.addEventListener("click", (v) => {
+  const b = v.target.closest("button");
+  const { r, mot } = reglage;
+  if (b?.dataset.h) finir({ ...r, h: +b.dataset.h });
+  else if (b?.dataset.p) mettre(r.ecarts.find((e) => e.k === mot).n + +b.dataset.p, true);
+  else if (b) finir({ ...r, ecarts: r.ecarts.filter((e) => e.k !== mot) });
+});
+$("#r-phrase").addEventListener("click", (v) => {
+  const b = v.target.closest("button");
+  if (!b) return;
+  if (b.dataset.m) return b.dataset.m === reglage.mot ? finir() : editer(b.dataset.m);
+  const e = rappel(prochain(reglage.r.ecarts));
+  reglage.r = { ...reglage.r, ecarts: [...reglage.r.ecarts, e] };
+  editer(e.k);
+  essayer();
+});

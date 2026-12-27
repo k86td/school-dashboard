@@ -1,0 +1,12 @@
+/* « + rappel », au bout de la phrase. */
+.vg .bande-phrase #r-plus {
+  min-height: 28px;
+  margin-left: 4px;
+  padding: 0 9px;
+  border: 1.5px dashed var(--pri);
+  border-radius: 9px;
+  background: none;
+  font-size: 14px;
+  line-height: 1;
+  vertical-align: 2px;
+}
