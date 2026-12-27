@@ -43,9 +43,9 @@ test("en temps, le même jour", async () => {
 });
 
 test("en %, un autre jour", async () => {
-  await toucher("#db [data-m=h]");
+  await toucher("#db [data-mode=h]");
   assert.equal(derniere("essayer_action").mode, "h", "déjà en temps : rien ne change");
-  await toucher("#db [data-m=p]");
+  await toucher("#db [data-mode=p]");
   assert.match(texte("#db .ef"), /Viser 20 %/);
   await toucher(`#db [data-j=${JOUR + 1}]`);
   assert.deepEqual(derniere("essayer_action"), { type: "deplacer", d: JOUR, k: "dev|4", vers: JOUR + 1, mode: "p", v: 20 });
