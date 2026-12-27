@@ -336,6 +336,9 @@ pub struct Fait {
     pub apres: bool,
     /// Clé de la révision courte, si c'en est une.
     pub rev: Option<String>,
+    /// Ce qui était resté du chapitre à cette révision, en %.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retenu: Option<f64>,
     /// Sa copie dans SchoolDashboard.
     pub evenement: Option<String>,
 }

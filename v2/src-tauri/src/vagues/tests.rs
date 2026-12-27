@@ -909,6 +909,14 @@ fn ecarts_a_venir(e: &Etat, t: i64, id: &str, partie: &str) -> Vec<i64> {
         .collect()
 }
 
+/// Comme si aucune révision n'avait encore été faite, sautée ou déplacée.
+fn sans_revision_faite(e: &mut Etat) {
+    e.plan.rappels.clear();
+    for l in e.plan.faits.values_mut() {
+        l.retain(|f| f.rev.is_none());
+    }
+}
+
 /// Le premier chapitre fini du plan : (id de l'examen, partie, jour).
 fn chapitre_fini(e: &Etat) -> (String, String, i64) {
     (e.plan.travaux.iter().filter(|i| i.examen()))
@@ -939,7 +947,7 @@ fn un_intervalle_ajoute_apres_sa_date_ne_revient_pas() {
     faire(&mut e, t, Action::AideClaude { active: true });
     let (id, partie, fin) = chapitre_fini(&e);
     let t = fin + 12;
-    e.plan.rappels.clear();
+    sans_revision_faite(&mut e);
     let depart = e.clone();
     for coupees in [false, true] {
         e = depart.clone();
@@ -1718,4 +1726,251 @@ fn genre_et_sorte_vont_ensemble() {
         let total: f64 = p.iter().map(|s| s.h).sum();
         assert_eq!(total, estimation_standard(s));
     }
+}
+
+// ---- Le retour après une révision ----------------------------------------------
+
+/// Un chapitre fini, rien de révisé, et sa première révision (2 jours) faite
+/// à temps : (état, ce jour-là, id, partie, clé de la séance).
+fn une_revision_faite() -> (Etat, i64, String, String, String) {
+    let (mut e, t) = depart();
+    faire(&mut e, t, Action::AideClaude { active: true });
+    let (id, partie, fin) = chapitre_fini(&e);
+    sans_revision_faite(&mut e);
+    let t = fin + 2;
+    let k = cle_de_revision(&id, &partie, 2);
+    faire(&mut e, t, Action::RevisionFaite { d: t, k: k.clone() });
+    let f = e.plan.faits[&Jour(t)].last().unwrap();
+    assert_eq!(f.rev.as_ref(), Some(&k));
+    let k = f.k.clone();
+    (e, t, id, partie, k)
+}
+
+fn retour(e: &mut Etat, d: i64, k: &str, retenu: impl Into<Option<f64>>) {
+    let action = Action::RetourRevision {
+        d,
+        k: k.into(),
+        retenu: retenu.into(),
+        note: " Les priorités ".into(),
+    };
+    faire(e, d, action);
+}
+
+/// Les révisions à venir d'un chapitre : dans combien de jours, et le jour où
+/// la prochaine serait sans le retour.
+fn a_venir(e: &Etat, t: i64, id: &str, partie: &str) -> Vec<(i64, Option<i64>)> {
+    let c = repartir(&e.plan, t);
+    (c.revisions.iter())
+        .flat_map(|(d, l)| l.iter().map(move |r| (*d, r)))
+        .filter(|(_, r)| r.id == id && r.partie == partie)
+        .map(|(d, r)| (d - t, r.sans_retour.map(|s| s - t)))
+        .collect()
+}
+
+#[test]
+fn ce_qui_est_reste_bouge_seulement_la_prochaine_revision() {
+    let (mut e, t, id, partie, k) = une_revision_faite();
+    // Prévues 5 et 19 jours plus tard.
+    let cas = [
+        (None, 5, None),
+        (Some(0.0), 1, Some(5)),
+        (Some(30.0), 3, Some(5)),
+        (Some(75.0), 5, None),
+        (Some(100.0), 8, Some(5)),
+        (Some(250.0), 8, Some(5)),
+    ];
+    for (retenu, prochaine, sans) in cas {
+        retour(&mut e, t, &k, retenu);
+        let attendu = [(prochaine, sans), (19, None)];
+        assert_eq!(a_venir(&e, t, &id, &partie), attendu, "{retenu:?}");
+    }
+    let f = e.plan.faits[&Jour(t)].last().unwrap();
+    assert_eq!((f.retenu, f.note.as_str()), (Some(100.0), "Les priorités"));
+    // La vue le dit : à la séance, et à la prochaine.
+    let v = super::vue::vue(&e, t);
+    let jour = |d: i64| &v.journees[(d - v.debut) as usize];
+    let fait = jour(t).faits.iter().find(|f| f.k == k).unwrap();
+    assert_eq!(fait.retenu, Some(100.0));
+    assert_eq!(fait.rev, Some(cle_de_revision(&id, &partie, 2)));
+    let mut prochaines = jour(t + 8).rappels.iter();
+    assert!(prochaines.any(|r| r.sans_retour == Some(t + 5) && !r.ajoutee));
+    // Remise à faire : le retour s'en va avec elle.
+    faire(&mut e, t, Action::RetirerSeance { d: t, k: k.clone() });
+    assert_eq!(
+        a_venir(&e, t, &id, &partie),
+        [(0, None), (5, None), (19, None)]
+    );
+    let parti = Action::RetourRevision {
+        d: t,
+        k,
+        retenu: None,
+        note: String::new(),
+    };
+    assert!(e.appliquer(&parti, t).is_err());
+}
+
+#[test]
+fn une_revision_qui_en_rejoint_une_autre_lui_laisse_la_place() {
+    let (mut e, t, id, partie, k) = une_revision_faite();
+    regler_les_jours(&mut e, t, &[2, 7, 9]);
+    retour(&mut e, t, &k, 100.0);
+    assert_eq!(a_venir(&e, t, &id, &partie), [(7, Some(5))]);
+    // Faite, elle vaut aussi pour celle qui lui a laissé la place.
+    let k = cle_de_revision(&id, &partie, 9);
+    faire(&mut e, t + 7, Action::RevisionFaite { d: t + 7, k });
+    assert_eq!(a_venir(&e, t + 7, &id, &partie), []);
+}
+
+#[test]
+fn un_jour_choisi_ou_saute_ne_bouge_pas_avec_le_retour() {
+    let (e, t, id, partie, k) = une_revision_faite();
+    let prochaine = cle_de_revision(&id, &partie, 7);
+    let mut choisie = e.clone();
+    let vers = t + 6;
+    faire(
+        &mut choisie,
+        t,
+        Action::DeplacerRevision {
+            k: prochaine.clone(),
+            vers,
+        },
+    );
+    retour(&mut choisie, t, &k, 10.0);
+    assert_eq!(a_venir(&choisie, t, &id, &partie), [(6, None), (19, None)]);
+    let mut sautee = e.clone();
+    faire(&mut sautee, t, Action::SauterRevision { k: prochaine });
+    retour(&mut sautee, t, &k, 10.0);
+    assert_eq!(a_venir(&sautee, t, &id, &partie), [(19, None)]);
+}
+
+#[test]
+fn la_derniere_revision_mal_passee_en_ajoute_une() {
+    let (mut e, t, id, partie, k) = une_revision_faite();
+    regler_les_jours(&mut e, t, &[2]);
+    for (retenu, attendu) in [(None, vec![]), (Some(75.0), vec![]), (Some(50.0), vec![15])] {
+        retour(&mut e, t, &k, retenu);
+        let jours: Vec<i64> = a_venir(&e, t, &id, &partie).iter().map(|r| r.0).collect();
+        assert_eq!(jours, attendu, "{retenu:?}");
+    }
+    let r = repartir(&e.plan, t).revisions[&(t + 15)].clone();
+    let r = r.into_iter().find(|r| r.ajoutee).unwrap();
+    assert_eq!(r.ecart, 17);
+    // Elle se fait comme les autres, avec son propre retour.
+    let t2 = t + 15;
+    faire(&mut e, t2, Action::RevisionFaite { d: t2, k: r.k });
+    assert_eq!(a_venir(&e, t2, &id, &partie), []);
+    let k = e.plan.faits[&Jour(t2)].last().unwrap().k.clone();
+    retour(&mut e, t2, &k, 0.0);
+    assert_eq!(a_venir(&e, t2, &id, &partie), [(4, None)]);
+    // Jamais après l'examen du cours.
+    e.plan
+        .travaux
+        .iter_mut()
+        .filter(|i| i.examen())
+        .for_each(|i| i.date = Jour(t2 + 3));
+    assert_eq!(a_venir(&e, t2, &id, &partie), []);
+}
+
+#[test]
+fn une_revision_faite_vaut_pour_celles_manquees_avant() {
+    let (mut e, _, id, partie, _) = une_revision_faite();
+    sans_revision_faite(&mut e);
+    let fin = chapitre_fini(&e).2;
+    let t = fin + 8;
+    assert_eq!(
+        a_venir(&e, t, &id, &partie).len(),
+        2,
+        "une seule manquée revient"
+    );
+    let k = cle_de_revision(&id, &partie, 7);
+    faire(&mut e, t, Action::RevisionFaite { d: t, k });
+    assert_eq!(a_venir(&e, t, &id, &partie), [(13, None)]);
+}
+
+#[test]
+fn un_chapitre_repris_oublie_le_retour_d_avant() {
+    let (mut e, t, id, partie, k) = une_revision_faite();
+    retour(&mut e, t, &k, 0.0);
+    assert_eq!(a_venir(&e, t, &id, &partie)[0], (1, Some(5)));
+    let (id, partie) = (id.clone(), partie.clone());
+    let p = 50.0;
+    faire(
+        &mut e,
+        t,
+        Action::Pourcent {
+            id: id.clone(),
+            partie: partie.clone(),
+            p,
+        },
+    );
+    let fin = repartir(&e.plan, t).fins[&(id.clone(), partie.clone())];
+    for (jours, sans) in a_venir(&e, t, &id, &partie) {
+        assert!(t + jours > fin && sans.is_none(), "{jours} {fin}");
+    }
+}
+
+#[test]
+fn ce_qui_change_une_revision_en_plus_suit_celle_d_avant() {
+    let (mut e, t, id, partie, k) = une_revision_faite();
+    regler_les_jours(&mut e, t, &[2]);
+    retour(&mut e, t, &k, 10.0);
+    let en_plus = cle_de_revision(&id, &partie, t);
+    faire(&mut e, t, Action::SauterRevision { k: en_plus });
+    assert_eq!(a_venir(&e, t, &id, &partie), []);
+    // La séance change de jour : toujours sautée.
+    faire(
+        &mut e,
+        t,
+        Action::DeplacerSeance {
+            d: t,
+            k: k.clone(),
+            vers: t - 1,
+        },
+    );
+    assert_eq!(a_venir(&e, t, &id, &partie), []);
+    // Faite, elle aussi garde son lien : remise à faire, elle revient.
+    let mut faite = e.clone();
+    faire(
+        &mut faite,
+        t,
+        Action::DeplacerSeance {
+            d: t - 1,
+            k: k.clone(),
+            vers: t,
+        },
+    );
+    let en_plus = cle_de_revision(&id, &partie, t);
+    faite.plan.rappels.remove(&en_plus);
+    let t6 = t + 6;
+    faire(&mut faite, t6, Action::RevisionFaite { d: t6, k: en_plus });
+    faire(
+        &mut faite,
+        t6,
+        Action::DeplacerSeance {
+            d: t,
+            k: k.clone(),
+            vers: t - 1,
+        },
+    );
+    assert_eq!(a_venir(&faite, t6, &id, &partie), []);
+    let k6 = faite.plan.faits[&Jour(t6)].last().unwrap().k.clone();
+    faire(&mut faite, t6, Action::RetirerSeance { d: t6, k: k6 });
+    assert_eq!(a_venir(&faite, t6, &id, &partie).len(), 1);
+    // Remise à faire, puis refaite : le nouveau retour en pose une autre.
+    faire(&mut e, t, Action::RetirerSeance { d: t - 1, k });
+    let (d, k) = (t - 1, cle_de_revision(&id, &partie, 2));
+    faire(&mut e, t, Action::RevisionFaite { d, k });
+    let k = e.plan.faits[&Jour(d)].last().unwrap().k.clone();
+    let note = String::new();
+    faire(
+        &mut e,
+        t,
+        Action::RetourRevision {
+            d,
+            k,
+            retenu: Some(10.0),
+            note,
+        },
+    );
+    assert_eq!(a_venir(&e, t, &id, &partie).len(), 1);
 }
