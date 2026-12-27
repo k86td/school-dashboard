@@ -27,4 +27,5 @@ export function brancherGlissiere(zone, dire) {
     dire(p);
   });
   poser(+curseur.value);
+  return poser;
 }

@@ -1,4 +1,100 @@
-/* Après une révision : ce qui en est resté. */
+/* Après une révision : ce qui en est resté. Le panneau se déplie sous son nom. */
+.rvl [data-retour] {
+  flex: 1 1 100%;
+}
+.retro {
+  display: grid;
+  grid-template-rows: 0fr;
+  max-width: 720px;
+  --fond-fiche: var(--card);
+  scroll-margin-bottom: 84px;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.retro.ouvert {
+  grid-template-rows: 1fr;
+}
+.retro .dedans {
+  overflow: hidden;
+  visibility: hidden;
+  padding: 0 10px;
+  transition: visibility 0s 0.3s;
+}
+/* Visible dès le début : le clavier va tout de suite à la barre. */
+.retro.ouvert .dedans {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.quest {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 32px;
+}
+.quest output {
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.retro .gli input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 36px;
+  opacity: 0;
+  cursor: pointer;
+}
+.retro .gli :is(.plein, b) {
+  transition: width 0.3s cubic-bezier(0.2, 0, 0, 1), left 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.retro.tire .gli :is(.plein, b) {
+  transition: none;
+}
+/* Rien de dit encore : la barre attend, à moitié pleine. */
+.gli.libre .plein {
+  opacity: 0.25;
+}
+.gli.libre b {
+  background: var(--fond-fiche);
+}
+.reperes {
+  display: flex;
+  justify-content: space-between;
+  margin: -6px -8px 0;
+}
+.reperes button {
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.suite {
+  min-height: 48px;
+  padding-top: 4px;
+}
+.retro .bas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 6px -10px 0;
+}
+.retro .note {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0 10px;
+}
+.retro:not(.notee) .note,
+.retro.notee [data-a="note"] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .retro,
+  .retro .dedans,
+  .retro .gli :is(.plein, b) {
+    transition: none;
+  }
+}
 .fois q {
   quotes: "«\a0" "\a0»";
   color: var(--ink);
