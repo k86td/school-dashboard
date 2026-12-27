@@ -24,6 +24,7 @@ import { ajouterDesHeures, modifierLaSerie } from "./ajout.js";
 import { modifierLeBloc } from "./blocs.js";
 import { direLaSerie } from "./regle.js";
 import { ouvrirRevision } from "./revisions.js";
+import { laDerniereFois, resume } from "./retour.js";
 import { noterUneSeance } from "./seances.js";
 import { claudePret, raconter } from "./claude.js";
 
@@ -229,7 +230,9 @@ function brancherBloc(c, d, b, auj) {
 export const quandRevision = (r) => {
   if (r.prevue) return `${r.ecart} jours après la fin prévue du chapitre`;
   if (r.due < vue.aujourdhui) return `prévue ${vue.aujourdhui - r.due === 1 ? "hier" : `le ${dire(r.due)}`}`;
-  return r.deplacee ? "déplacée par toi" : `${r.ecart} jours après la fin du chapitre`;
+  if (r.deplacee) return "déplacée par toi";
+  if (r.ajoutee || r.sans_retour != null) return `${r.ajoutee ? "ajoutée" : "déplacée"} après ton retour`;
+  return `${r.ecart} jours après la fin du chapitre`;
 };
 
 function carteRevisions(j, auj) {
@@ -243,13 +246,13 @@ function carteRevisions(j, auj) {
     ${faites
       .map(
         (f) =>
-          `${ligne(f, f.rappel)}<p>${pastille(travail(f.id))} <b>${esc(titreRevision(f.rappel))}</b><br><span class="s">${esc(cours(f))} · fait</span></p>${bouton("enl", "txt", "Enlever")}</div>`,
+          `${ligne(f, f.rappel)}<p>${pastille(travail(f.id))} <b>${esc(titreRevision(f.rappel))}</b><br><span class="s">${esc(cours(f))} · ${resume(f)}</span></p>${bouton("enl", "txt", "Enlever")}</div>`,
       )
       .join("")}
     ${j.rappels
       .map(
         (r) =>
-          `${ligne(r, r.partie)}<p>${pastille(travail(r.id))} <b>${esc(titreRevision(r.partie))}</b><br><span class="s">${esc(cours(r))} · ${quandRevision(r)}</span></p>${auj && !r.prevue ? bouton("fait", "ton", "C'est fait") : ""}${bouton("mod", "txt", "Modifier")}</div>`,
+          `${ligne(r, r.partie)}<p>${pastille(travail(r.id))} <b>${esc(titreRevision(r.partie))}</b><br><span class="s">${esc(cours(r))} · ${quandRevision(r)}</span>${laDerniereFois(r)}</p>${auj && !r.prevue ? bouton("fait", "ton", "C'est fait") : ""}${bouton("mod", "txt", "Modifier")}</div>`,
       )
       .join("")}
   </div>`;
