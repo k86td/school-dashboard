@@ -16,6 +16,7 @@ function element(q = "nouveau") {
     getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: q === "#mer" ? bas : 0, width: 100, height: 100 }),
     querySelector: (x) => element(`${q} ${x}`),
     querySelectorAll: () => [],
+    getClientRects: () => [],
     append: (...x) => journal.push(...x.map(() => "ajout")),
   };
   const fait = new Proxy(el, {
