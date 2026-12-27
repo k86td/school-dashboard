@@ -358,6 +358,20 @@ test("tout se fait au clavier", async () => {
   assert.deepEqual(essaye().propres["GEL-9999"], [1, 7]);
 });
 
+test("les révisions d'un jour ouvrent le réglage, dans Session", async () => {
+  const pages = [];
+  globalThis.montrerPage = (p) => pages.push(p);
+  const { ouvrirRevision } = await import("../v2/ui/session/revisions.js");
+  const j = etat.v.journees.find((x) => x.rappels.length);
+  ouvrirRevision(j.d, j.rappels[0]);
+  await toucher("#rg");
+  await calme();
+  assert.deepEqual(pages, ["session"]);
+  assert.equal($("#retention").hidden, false);
+});
+
+// ---- Les défauts trouvés à la relecture -------------------------------------------
+
 test("un rappel de 61 à 90 jours reste où il est", async () => {
   await avec({ ecarts: [2, 75] });
   await motDe(2);
