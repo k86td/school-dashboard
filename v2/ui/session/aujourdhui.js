@@ -3,6 +3,7 @@
 import { agir, ui, vue } from "./etat.js";
 import { $, $$, esc, fmt, jourLong, journeeDe, maj, nom, pastille, pluriel, quand, somme, titreRevision, travail, trop_tard } from "./outils.js";
 import { avancement } from "./journee.js";
+import { faireLaRevision, tenirLeRetour } from "./retour.js";
 import { noterUneSeance } from "./seances.js";
 
 const { invoke } = window.__TAURI__.core;
@@ -100,7 +101,7 @@ function aFaire(t) {
       h: r.h,
       titre: titreRevision(r.partie),
       quoi: `Révision courte, ${vue.cours[travail(r.id).c].court}`,
-      fait: () => agir({ type: "revision_faite", d: t, k: r.k }, `${titreRevision(r.partie)} : fait.`),
+      fait: () => faireLaRevision(t, r),
     })),
   ];
 }
@@ -142,11 +143,19 @@ export function aujourdhui() {
       ? `C'est tout pour aujourd'hui, ${fmt(fait)} de fait.`
       : "Rien de prévu aujourd'hui.";
   const el = $("#page-aujourdhui");
+  // Celle qu'on vient de cocher reste, le temps de dire ce qui t'est resté.
+  const faite = journeeDe(t).faits.find((f) => f.rev && f.rev === ui.retour);
+  const remettre = tenirLeRetour();
   const cle = (x) => `data-m="${esc(x.cle)}" data-eclat="${x.h}"`;
   el.innerHTML = `
     <div class="auj-tete"><h2>${maj(jourLong(t))}</h2><div class="auj-h"><p data-m="heures" data-roule="${reste}">${etat}</p>
         <button type="button" class="ico" data-a="moins" aria-label="30 minutes de moins aujourd'hui" title="30 min de moins"${attend ? "" : " disabled"}>−</button><button type="button" class="ico" data-a="plus" aria-label="30 minutes de plus aujourd'hui" title="30 min de plus">+</button></div>
       ${hier.length ? `<button type="button" class="txt lien" data-a="hier">Hier, il reste ${fmt(somme(hier.map((m) => m.h)))} à noter</button>` : ""}</div>
+    ${
+      faite
+        ? `<section class="card auj-retour" ${cle({ cle: faite.rev, h: faite.h })}><p class="nom">${pastille(travail(faite.id))}<span>${esc(titreRevision(faite.rappel))}</span><span class="sp"></span><span class="s">fait</span></p><div data-retour></div></section>`
+        : ""
+    }
     ${
       un
         ? `<section class="card auj-un" ${cle(un)}>
@@ -176,4 +185,5 @@ export function aujourdhui() {
   clic("moins", () => changerLaJournee(-0.5));
   clic("hier", () => allerA(t - 1));
   clic("session", () => allerA(t));
+  remettre(el);
 }

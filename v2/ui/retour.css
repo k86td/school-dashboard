@@ -1,4 +1,10 @@
 /* Après une révision : ce qui en est resté. Le panneau se déplie sous son nom. */
+.auj-retour {
+  margin-bottom: 12px;
+}
+.auj-retour .nom > :last-child {
+  flex: none;
+}
 .rvl [data-retour] {
   flex: 1 1 100%;
 }
