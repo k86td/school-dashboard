@@ -157,6 +157,15 @@ pub enum Action {
         d: i64,
         k: String,
     },
+    /// Ce qui est resté du chapitre à une révision faite, et une note.
+    RetourRevision {
+        d: i64,
+        k: String,
+        #[serde(default)]
+        retenu: Option<f64>,
+        #[serde(default)]
+        note: String,
+    },
     DeplacerRevision {
         k: String,
         vers: i64,
@@ -542,6 +551,8 @@ impl Etat {
                 let f = retirer(p, *d, k).ok_or("Cette séance n'est plus là.")?;
                 if let Some(r) = f.rev {
                     p.rappels.remove(&r);
+                    // Et ce qui avait été changé à celle posée en plus après elle.
+                    p.rappels.remove(&posee_en_plus(&r, *d));
                 }
             }
             Action::DeplacerSeance { d, k, vers } => {
@@ -554,6 +565,18 @@ impl Etat {
                 let mut f = l.map(|l| l.remove(n)).unwrap_or_default();
                 p.faits.retain(|_, l| !l.is_empty());
                 f.evenement = None;
+                if let Some(r) = &f.rev {
+                    let (de, a) = (posee_en_plus(r, *d), posee_en_plus(r, *vers));
+                    if let Some(change) = p.rappels.remove(&de) {
+                        p.rappels.insert(a.clone(), change);
+                    }
+                    let revs = p
+                        .faits
+                        .values_mut()
+                        .flatten()
+                        .filter_map(|f| f.rev.as_mut());
+                    revs.filter(|r| **r == de).for_each(|r| r.clone_from(&a));
+                }
                 p.faits.entry(Jour(*vers)).or_default().push(f);
             }
             Action::OublierManque { d, k } => oublier(p, *d, k),
@@ -576,6 +599,13 @@ impl Etat {
                     ..Fait::default()
                 };
                 p.faits.entry(Jour(*d)).or_default().push(f);
+            }
+            Action::RetourRevision { d, k, retenu, note } => {
+                let mut l = p.faits.get_mut(&Jour(*d)).into_iter().flatten();
+                let f = (l.find(|f| f.k == *k && f.rev.is_some()))
+                    .ok_or("Cette révision n'est plus là.")?;
+                f.retenu = retenu.map(|r| r.clamp(0.0, 100.0).round());
+                f.note = note.trim().to_string();
             }
             Action::DeplacerRevision { k, vers } => {
                 futur(*vers)?;
@@ -1094,9 +1124,16 @@ fn noter(
         note: note.trim().to_string(),
         apres,
         rev: None,
+        retenu: None,
         evenement: None,
     });
     Ok(())
+}
+
+/// La clé de la révision posée en plus après celle-ci, faite le jour `d`.
+fn posee_en_plus(rev: &str, d: i64) -> String {
+    let (id, partie, _) = lire_cle_de_revision(rev).unwrap_or_default();
+    cle_de_revision(id, partie, d)
 }
 
 /// Enlève une séance et ce qu'elle avait fait avancer.

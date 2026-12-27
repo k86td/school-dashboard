@@ -14,6 +14,7 @@
 use std::collections::BTreeMap;
 
 use super::modele::{quart, Bloc, Jour, Mode, Partie, Plan, Travail};
+use super::retours;
 
 /// Semaines montrées au plus, à partir de la première.
 const SEMAINES_MAX: usize = 40;
@@ -35,8 +36,13 @@ pub struct Rev {
     pub prevue: bool,
     /// Déplacée à la main.
     pub deplacee: bool,
+    pub sautee: bool,
     /// Le jour où elle devait se faire.
     pub due: i64,
+    /// Le jour où la prochaine révision serait, sans le dernier retour.
+    pub sans_retour: Option<i64>,
+    /// Posée en plus, parce que peu était resté à la dernière.
+    pub ajoutee: bool,
 }
 
 /// Un bloc d'une journée : réglé à la main (`moi`) ou proposé.
@@ -304,6 +310,8 @@ pub fn dater(plan: &mut Plan, t: i64) {
     }
 }
 
+/// « id|partie|7j ». Une révision posée en plus prend, à la place des jours, le
+/// jour de celle qu'elle suit : bien plus grand que tout nombre de jours permis.
 pub fn cle_de_revision(id: &str, partie: &str, ecart: i64) -> String {
     format!("{id}|{partie}|{ecart}j")
 }
@@ -624,6 +632,7 @@ fn revisions(
             .max()
             .unwrap_or(-1)
     };
+    let faites = retours::dernieres(plan);
     let mut en_retard: Vec<(i64, Rev)> = Vec::new();
     for i in &examens {
         let dernier = dernier_du_cours(i);
@@ -632,30 +641,46 @@ fn revisions(
             let Some(fin) = s.fini.map(|d| d.0).or_else(prevu) else {
                 continue;
             };
-            let mut manquee: Option<Rev> = None;
-            for &ecart in plan.retention.ecarts_de(i, &s.nom) {
-                let k = cle_de_revision(&i.id, &s.nom, ecart);
+            // `n` : ce que dit la clé ; `jour` : sa date, si rien ne la change.
+            let poser = |n: i64, jour: i64| {
+                let k = cle_de_revision(&i.id, &s.nom, n);
                 let change = plan.rappels.get(&k).cloned().unwrap_or_default();
-                let due = change.jour.map_or(fin + ecart, |d| d.0);
+                let due = change.jour.map_or(jour, |d| d.0);
                 let trop_tard = change.ajoute.is_some_and(|d| due < d.0);
-                if change.fait || change.saute || trop_tard || due > dernier {
-                    continue;
-                }
-                let r = Rev {
+                (!change.fait && !trop_tard && due <= dernier).then(|| Rev {
                     k,
                     id: i.id.clone(),
                     partie: s.nom.clone(),
-                    ecart,
+                    ecart: jour - fin,
                     h: plan.retention.h,
                     prevue: s.fini.is_none(),
                     deplacee: change.jour.is_some(),
+                    sautee: change.saute,
                     due,
-                };
-                if due < t {
+                    sans_retour: None,
+                    ajoutee: false,
+                })
+            };
+            let ecarts = plan.retention.ecarts_de(i, &s.nom).iter();
+            let mut siennes: Vec<Rev> = ecarts.filter_map(|&e| poser(e, fin + e)).collect();
+            // D'avant la fin du chapitre (il a été repris depuis) : rien à en tirer.
+            let faite = faites.get(&(i.id.as_str(), s.nom.as_str()));
+            if let Some(&faite) = faite.filter(|f| s.fini.is_some_and(|fini| fini.0 <= f.jour)) {
+                siennes = retours::suivre(siennes, faite, |jour| {
+                    let r = poser(faite.jour, jour)?;
+                    Some(Rev { ajoutee: true, ..r })
+                });
+            }
+            let mut manquee: Option<Rev> = None;
+            for r in siennes {
+                if r.sautee || r.due > dernier {
+                    continue;
+                }
+                if r.due < t {
                     // Plusieurs manquées pour un chapitre : une seule revient.
                     manquee = Some(r);
                 } else {
-                    poses.entry(due).or_default().push(r);
+                    poses.entry(r.due).or_default().push(r);
                 }
             }
             if let Some(r) = manquee {

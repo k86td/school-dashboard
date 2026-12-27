@@ -141,6 +141,9 @@ pub struct VueFait {
     pub apres: bool,
     /// Partie révisée, si c'est une révision courte.
     pub rappel: Option<String>,
+    /// La clé qu'avait cette révision avant d'être faite.
+    pub rev: Option<String>,
+    pub retenu: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -181,6 +184,8 @@ pub struct VueRappel {
     pub prevue: bool,
     pub deplacee: bool,
     pub due: i64,
+    pub sans_retour: Option<i64>,
+    pub ajoutee: bool,
 }
 
 impl From<&Rev> for VueRappel {
@@ -194,6 +199,8 @@ impl From<&Rev> for VueRappel {
             prevue: r.prevue,
             deplacee: r.deplacee,
             due: r.due,
+            sans_retour: r.sans_retour,
+            ajoutee: r.ajoutee,
         }
     }
 }
@@ -385,6 +392,8 @@ pub fn journees(c: &Calcul) -> Vec<VueJournee> {
                         .as_deref()
                         .and_then(lire_cle_de_revision)
                         .map(|r| r.1.to_string()),
+                    rev: f.rev.clone(),
+                    retenu: f.retenu,
                 })
                 .collect();
             toutes.push(VueJournee {
