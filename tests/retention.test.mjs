@@ -220,6 +220,32 @@ test("refusé, la bande reste ouverte et dit pourquoi", async () => {
   etat.refus = null;
 });
 
+test("tirer un point change ses jours, pour tous les chapitres du cours", async () => {
+  await ouvrir();
+  await souris("GEL-9999", "pointermove", AUJ + 6);
+  assert.equal(bulle(), "+7 j, réviser ch. 1 le 26 janv.Tire pour changer tous les chapitres de GEL");
+  assert.equal($$(".lie").length, 2);
+  await souris("GEL-9999", "pointerdown", AUJ + 6);
+  await souris("GEL-9999", "pointermove", AUJ + 6);
+  assert.deepEqual(jours("GEL-9999").map((j) => j[0]), [2, 2, 7, 7], "un tremblement ne tire pas");
+  const o = point("GEL-9999", 7);
+  await souris("GEL-9999", "pointermove", AUJ + 8);
+  assert.equal(bulle(), "+9 j, réviser ch. 1 le 28 janv.Change tous les chapitres de GEL");
+  assert.deepEqual(jours("GEL-9999"), [[2, 1], [2, 3], [9, 8], [9, 10]]);
+  assert.ok(point("GEL-9999", 9) === o, "le même point glisse");
+  assert.deepEqual(jours("MAT-9991"), [[2, 4], [7, 9]]);
+  // Jamais après le dernier examen, ni avant le lendemain du chapitre.
+  await souris("GEL-9999", "pointermove", AUJ + 200);
+  assert.equal(essaye().propres["GEL-9999"].at(-1), 15);
+  await souris("GEL-9999", "pointermove", AUJ + 8);
+  await souris("GEL-9999", "pointerup", AUJ + 8);
+  assert.deepEqual(essaye().propres, { "GEL-9999": [2, 9] });
+  assert.match(ligne("GEL-9999").textContent, /\+2, \+9 j/);
+  assert.equal(bulle(), null);
+  await toucher(ligne("GEL-9999").querySelector(".retour"));
+  assert.deepEqual(essaye().propres, {});
+});
+
 test("un geste interrompu remet le point", async () => {
   await ouvrir();
   await souris("GEL-9999", "pointerdown", AUJ + 6);
@@ -259,6 +285,26 @@ test("toucher un point permet de l'enlever, toucher la ligne en ajoute un", asyn
   assert.equal(bulle(), null);
 });
 
+test("la bulle dit le jour 0, et se tait où rien ne s'ajoute", async () => {
+  await ouvrir();
+  await toucher(ligne("GEL-9999").querySelector(".nm"));
+  await souris("GEL-9999|1", "pointermove", AUJ - 1);
+  assert.equal(bulle(), "Jour 0 : ch. 1 fini le 19 janv.Il a atteint 100 % ce jour-là");
+  await souris("GEL-9999|2", "pointermove", AUJ + 1);
+  assert.match(bulle(), /ch\. 2 fini vers le 21 janv\.Selon ton plan/);
+  await souris("GEL-9999", "pointermove", AUJ + 20);
+  assert.equal(bulle(), null, "après l'examen");
+  await souris("GEL-9999|2", "pointermove", AUJ + 5, { pointerType: "touch" });
+  assert.equal(bulle(), null);
+  await souris("GEL-9999|2", "pointermove", AUJ + 5);
+  assert.match(bulle(), /Pour seulement ch\. 2/);
+  await evenement(piste("GEL-9999|2"), "pointerleave");
+  assert.equal(bulle(), null);
+  await cliquer("GEL-9999|2", AUJ + 5);
+  assert.deepEqual(essaye().propres, { "GEL-9999|2": [2, 4, 7] });
+  assert.equal(ligne("GEL-9999").querySelector(".retour").hidden, false, "le cours peut tout remettre");
+});
+
 test("des cours cochés changent ensemble ; tous pareils, le réglage simple change", async () => {
   await ouvrir();
   const cocher = (cle) => toucher(ligne(cle).querySelector(".coche"));
@@ -286,6 +332,32 @@ test("le bilan avertit quand une semaine dépasse le maximum", async () => {
   base.max = 20;
 });
 
+test("tout se fait au clavier", async () => {
+  await ouvrir();
+  const p = piste("GEL-9999");
+  assert.equal(pointsDe("GEL-9999")[0].tabIndex, 0);
+  pointsDe("GEL-9999")[0].focus();
+  await evenement(p, "focusin", { target: document.activeElement });
+  assert.match(bulle(), /^\+2 j, réviser ch\. 1/);
+  await auClavier("GEL-9999", "ArrowRight");
+  assert.match(bulle(), /^\+2 j, réviser ch\. 2/);
+  await auClavier("GEL-9999", "ArrowRight", { shiftKey: true });
+  assert.deepEqual(essaye().propres["GEL-9999"], [3, 7]);
+  assert.match(bulle(), /^\+3 j, réviser ch\. 2/);
+  await auClavier("GEL-9999", "Delete");
+  assert.deepEqual(essaye().propres["GEL-9999"], [7]);
+  await auClavier("GEL-9999", "+");
+  // 14 tomberait après l'examen pour ce chapitre : le milieu du trou.
+  assert.deepEqual(essaye().propres["GEL-9999"], [4, 7]);
+  await auClavier("GEL-9999", "a");
+  await evenement(p, "keydown", { key: "ArrowLeft", target: p });
+  await auClavier("GEL-9999", "ArrowLeft");
+  await auClavier("GEL-9999", "ArrowLeft");
+  // Pas avant aujourd'hui, ni avant le jour 0.
+  for (let n = 0; n < 9; n++) await auClavier("GEL-9999", "ArrowLeft", { shiftKey: true });
+  assert.deepEqual(essaye().propres["GEL-9999"], [1, 7]);
+});
+
 test("un rappel de 61 à 90 jours reste où il est", async () => {
   await avec({ ecarts: [2, 75] });
   await motDe(2);
@@ -293,6 +365,47 @@ test("un rappel de 61 à 90 jours reste où il est", async () => {
   assert.deepEqual(essaye().ecarts, [2, 76]);
   await evenement("#r-choix", "input", { target: { value: "99" } });
   assert.deepEqual(essaye().ecarts, [2, 90]);
+});
+
+test("au clavier, un rappel saute par-dessus un autre, et rien n'est réglé pour rien", async () => {
+  await ouvrir();
+  await cliquer("GEL-9999", AUJ + 1);
+  point("GEL-9999", 2).focus();
+  const maj = (key) => auClavier("GEL-9999", key, { shiftKey: true });
+  await maj("ArrowRight");
+  assert.deepEqual(essaye().propres["GEL-9999"], [3, 7]);
+  await maj("ArrowLeft");
+  assert.deepEqual(essaye().propres, {}, "revenu au réglage simple");
+  for (let n = 0; n < 5; n++) await maj("ArrowRight");
+  assert.deepEqual(essaye().propres["GEL-9999"], [7, 8]);
+});
+
+test("tous les cours cochés, le clavier change la phrase", async () => {
+  await ouvrir();
+  for (const cle of ["GEL-9999", "MAT-9991"]) await toucher(ligne(cle).querySelector(".coche"));
+  point("GEL-9999", 2).focus();
+  await auClavier("GEL-9999", "ArrowRight", { shiftKey: true });
+  assert.match(phrase(), /3 et 7 jours/);
+  assert.deepEqual(essaye().propres, {});
+});
+
+test("Échap pendant qu'on tire remet le point, et un geste tardif ne casse rien", async () => {
+  await ouvrir();
+  await souris("GEL-9999", "pointerdown", AUJ + 6);
+  await souris("GEL-9999", "pointermove", AUJ + 9);
+  assert.ok(tire(), "la semaine attend pendant qu'on tire");
+  await echap();
+  assert.deepEqual(essaye().propres, {});
+  assert.ok(!tire());
+  await souris("GEL-9999", "pointerup", AUJ + 9);
+  assert.deepEqual(essaye().propres, {});
+  await souris("GEL-9999", "pointerdown", AUJ + 6);
+  await souris("GEL-9999", "pointermove", AUJ + 9);
+  await toucher("#r-annuler");
+  assert.ok(!tire());
+  await souris("GEL-9999", "pointermove", AUJ + 10);
+  await souris("GEL-9999", "pointerup", AUJ + 10);
+  assert.ok(!reglage.r && !ui.ajout);
 });
 
 test("« Garder » ne part qu'une fois, et rien ne change pendant qu'il part", async () => {
@@ -316,6 +429,29 @@ test("le mot réglé garde le clavier", async () => {
   assert.ok(document.activeElement === $("#r-phrase [data-m=h]"));
 });
 
+test("la bulle suit le clavier d'une ligne à l'autre, et se ferme en partant", async () => {
+  await ouvrir();
+  for (const cle of ["GEL-9999", "MAT-9991"]) {
+    point(cle, 2).focus();
+    await evenement(piste(cle), "focusin", { target: document.activeElement });
+  }
+  assert.match(bulle(), /tous les chapitres de MAT/);
+  await evenement(piste("MAT-9991"), "focusout", { relatedTarget: $("#r-bulle button") });
+  assert.match(bulle(), /MAT/, "on peut aller toucher Enlever");
+  await evenement(piste("MAT-9991"), "focusout", { relatedTarget: $("#r-garder") });
+  assert.equal(bulle(), null);
+});
+
+test("le dernier point enlevé, le clavier reste sur la ligne", async () => {
+  await avec({ ecarts: [2] });
+  for (let n = 0; n < 2; n++) {
+    pointsDe("MAT-9991")[0]?.focus();
+    await auClavier("MAT-9991", "Delete");
+  }
+  assert.deepEqual(essaye().propres, { "MAT-9991": [] });
+  assert.ok(document.activeElement === piste("MAT-9991"));
+});
+
 test("une bulle ouverte se ferme avant qu'une ligne ajoute ; huit rappels au plus", async () => {
   await ouvrir();
   await cliquer("GEL-9999", AUJ + 6);
@@ -325,6 +461,17 @@ test("une bulle ouverte se ferme avant qu'une ligne ajoute ; huit rappels au plu
   await toucher("#r-annuler");
   await avec({ ecarts: [1, 2, 3, 4, 5, 6, 7, 8] });
   await cliquer("GEL-9999", AUJ + 11);
+  assert.deepEqual(essaye().propres, {});
+});
+
+test("jamais avant le lendemain du chapitre ; au relâchement, revenu au même, rien n'est réglé", async () => {
+  await ouvrir();
+  await toucher(ligne("GEL-9999").querySelector(".nm"));
+  await souris("GEL-9999|2", "pointerdown", AUJ + 3);
+  await souris("GEL-9999|2", "pointermove", AUJ - 5);
+  assert.deepEqual(essaye().propres, { "GEL-9999|2": [1, 7] });
+  await souris("GEL-9999|2", "pointermove", AUJ + 3);
+  await souris("GEL-9999|2", "pointerup", AUJ + 3);
   assert.deepEqual(essaye().propres, {});
 });
 
@@ -379,12 +526,60 @@ test("un cours garde ses lignes jusqu'à son dernier examen", async () => {
   quiz.d = d;
 });
 
+test("une touche tenue attend Rust, et le clavier reste sur le point", async () => {
+  await ouvrir();
+  point("GEL-9999", 2).focus();
+  let repondre;
+  etat.lent = new Promise((ok) => (repondre = ok));
+  for (let n = 0; n < 4; n++) auClavier("GEL-9999", "ArrowRight", { shiftKey: true });
+  repondre();
+  etat.lent = null;
+  await calme();
+  await calme();
+  assert.deepEqual(essaye().propres["GEL-9999"], [3, 7]);
+  assert.equal(document.activeElement.q?.n, 3);
+  await auClavier("GEL-9999", "ArrowRight", { shiftKey: true });
+  assert.deepEqual(essaye().propres["GEL-9999"], [4, 7]);
+});
+
+test("une révision déplacée d'un jour recule quand même au clavier", async () => {
+  await ouvrir();
+  const o = point("GEL-9999", 7);
+  o.q = { ...o.q, d: o.q.d + 1 }; // placée au jour 8 par « Déplacer »
+  o.focus();
+  await auClavier("GEL-9999", "ArrowLeft", { shiftKey: true });
+  assert.deepEqual(essaye().propres["GEL-9999"], [2, 6]);
+});
+
+test("le rappel qu'on règle, enlevé sur sa ligne, referme son choix", async () => {
+  await ouvrir();
+  for (const cle of ["GEL-9999", "MAT-9991"]) await toucher(ligne(cle).querySelector(".coche"));
+  await motDe(2);
+  assert.equal($("#r-choix").hidden, false);
+  await cliquer("GEL-9999", AUJ + 6);
+  await toucher("#r-bulle button");
+  assert.match(phrase(), /, 2 jours après/);
+  assert.equal($("#r-choix").hidden, true);
+  assert.ok(document.activeElement === piste("GEL-9999"), "le clavier reste sur la ligne");
+  await auClavier("GEL-9999", "ArrowRight");
+  assert.equal(document.activeElement.q?.n, 2);
+});
+
 test("un cours coché qui a déjà huit rappels n'en reçoit pas un neuvième", async () => {
   await avec({ propres: { "MAT-9991": [1, 2, 3, 4, 5, 6, 7, 8] } });
   for (const cle of ["GEL-9999", "MAT-9991"]) await toucher(ligne(cle).querySelector(".coche"));
   await cliquer("GEL-9999", AUJ + 11);
   assert.equal(essaye().propres["MAT-9991"].length, 8);
   assert.ok(essaye().propres["GEL-9999"].length === 3);
+});
+
+test("Échap pendant qu'on tire revient à la journée qu'on regardait", async () => {
+  await ouvrir();
+  await souris("GEL-9999", "pointerdown", AUJ + 6);
+  await souris("GEL-9999", "pointermove", AUJ + 9);
+  assert.equal(ui.jour, AUJ + 9);
+  await echap();
+  assert.equal(ui.jour, AUJ);
 });
 
 test("le nom d'un cours s'arrête avant aujourd'hui ; celui d'un chapitre évite son losange", async () => {
@@ -399,4 +594,30 @@ test("le nom d'un cours s'arrête avant aujourd'hui ; celui d'un chapitre évite
   assert.ok(e + m <= milieu(AUJ - 1) - 9, "à gauche du losange, déjà passé");
   assert.equal(place("GEL-9999|2")[0], 28);
   $("#mer-svg").clientWidth = 1000;
+});
+
+test("un geste pas fini quand la bande se ferme, ou quand « Garder » est refusé, ne laisse rien derrière", async () => {
+  await ouvrir();
+  const lent = async (geste, ensuite) => {
+    let repondre;
+    etat.lent = new Promise((ok) => (repondre = ok));
+    geste();
+    ensuite();
+    repondre();
+    etat.lent = null;
+    await calme();
+    await calme();
+  };
+  pointsDe("GEL-9999")[0].focus();
+  await lent(() => auClavier("GEL-9999", "Delete"), () => echap());
+  assert.equal(ui.jour, AUJ, "la journée d'avant");
+  assert.equal(bulle(), null);
+  await ouvrir();
+  point("GEL-9999", 2).focus();
+  etat.refus = "Non.";
+  await lent(() => auClavier("GEL-9999", "ArrowRight", { shiftKey: true }), () => toucher("#r-garder"));
+  etat.refus = null;
+  point("GEL-9999", 2).focus();
+  await auClavier("GEL-9999", "ArrowRight", { shiftKey: true });
+  assert.equal(essaye().propres["GEL-9999"]?.[1], 7, "le clavier marche encore");
 });
