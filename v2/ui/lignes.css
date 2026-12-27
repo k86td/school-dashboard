@@ -1,3 +1,188 @@
+/* Les révisions courtes sous la vague, à la même échelle : on règle en
+   touchant les points. Ouvertes avec la bande du bas (voir session/lignes.js). */
+#r-lignes {
+  --douce: cubic-bezier(0.2, 0, 0, 1);
+}
+.lg {
+  position: relative;
+  height: 28px;
+}
+.piste {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.piste:hover {
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+}
+/* Jusqu'au dernier examen du cours, puis le trait de l'examen. */
+.piste::before,
+.piste::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.6;
+}
+.piste::before {
+  left: var(--a);
+  width: calc(var(--f) - var(--a));
+  top: 11px;
+  height: 2px;
+  background: radial-gradient(circle, var(--ink2) 1px, transparent 1.3px) 0 0 / 6px 2px repeat-x;
+}
+.piste::after {
+  left: var(--f);
+  inset-block: 0;
+  border-left: 2px dotted var(--ink);
+}
+.ici {
+  position: absolute;
+  inset-block: 0;
+  width: 2.5px;
+  margin-left: -1.25px;
+  border-radius: 2px;
+  background: var(--pri);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.piste i,
+.piste s,
+.piste u {
+  position: absolute;
+  top: calc(12px + var(--y, 0px));
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.piste i,
+.piste s {
+  width: 12px;
+  height: 12px;
+}
+.piste i {
+  background: var(--c);
+  box-shadow: 0 0 0 1.5px var(--sky);
+  outline-offset: 3px;
+  cursor: pointer;
+  transition:
+    left 0.3s var(--douce),
+    scale 0.2s var(--douce),
+    opacity 0.2s;
+}
+.piste i.creux {
+  background: var(--sky);
+  border: 2.5px solid var(--c);
+}
+.piste i::after {
+  content: attr(data-n);
+  position: absolute;
+  top: 10.5px;
+  left: 50%;
+  translate: -50% 0;
+  font: 12px/12px var(--police);
+  color: var(--ink2);
+}
+.piste i.creux::after {
+  top: 8px;
+}
+.piste i.serre::after {
+  content: none;
+}
+.piste i.sort {
+  scale: 0.2;
+  opacity: 0;
+}
+/* Le jour 0 : plein si le chapitre est fini, creux s'il suit le plan. */
+.piste u {
+  width: 10px;
+  height: 10px;
+  rotate: 45deg;
+  border: 2px solid var(--c);
+  border-radius: 2px;
+  background: var(--c);
+  transition: left 0.35s var(--douce);
+}
+.prevu .piste u {
+  background: var(--sky);
+}
+.eti {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto auto var(--e);
+  max-width: var(--m);
+  height: 28px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.eti .s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.chap .eti {
+  gap: 7px;
+  padding: 0 4px;
+  pointer-events: none;
+}
+.vg .lg button {
+  min-height: 28px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.vg .lg .coche {
+  width: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center start;
+}
+.coche b {
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--c);
+  border-radius: 5px;
+  color: transparent;
+}
+.coche:hover b {
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+}
+.coche[aria-pressed="true"] b {
+  background: var(--c);
+  color: var(--bg);
+}
+.lg svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vg .lg .nm {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px 0 0;
+}
+.nm svg {
+  transition: rotate 0.2s var(--douce);
+}
+.nm[aria-expanded="false"] svg {
+  rotate: -90deg;
+}
+.vg .lg [hidden] {
+  display: none;
+}
+#r-lignes {
+  position: relative;
+}
 /* « + rappel », au bout de la phrase. */
 .vg .bande-phrase #r-plus {
   min-height: 28px;
