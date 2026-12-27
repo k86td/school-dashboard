@@ -1165,6 +1165,32 @@ fn renommer_un_chapitre_garde_ses_jours_et_ses_rappels() {
 }
 
 #[test]
+fn la_vue_dit_quand_un_chapitre_est_fini() {
+    let (mut e, t) = depart();
+    faire(&mut e, t, Action::AideClaude { active: true });
+    let (id, partie, fin) = chapitre_fini(&e);
+    let v = super::vue::vue(&e, t);
+    let mut prevus = 0;
+    for i in &v.travaux {
+        for s in &i.parties {
+            let examen = i.examen && s.partie.est_un_chapitre();
+            assert_eq!(s.chapitre.is_some(), examen);
+            let Some(ch) = &s.chapitre else { continue };
+            if let (Some(d), true) = (ch.jour, ch.prevu) {
+                assert!(d >= t && d <= i.d && s.partie.p < 100.0);
+                prevus += 1;
+            }
+            if i.id == id && s.partie.nom == partie {
+                assert_eq!((ch.jour, ch.prevu), (Some(fin), false));
+                let i = e.plan.travail(&id).unwrap();
+                assert_eq!(ch.cle, Retention::cle_du_chapitre(i, &partie));
+            }
+        }
+    }
+    assert!(prevus > 0);
+}
+
+#[test]
 fn un_reglage_d_avant_se_relit() {
     // Un réglage d'avant, sans jours propres, se relit ; et rien de plus ne s'écrit.
     let texte = serde_json::to_string(&Retention::default()).unwrap();
