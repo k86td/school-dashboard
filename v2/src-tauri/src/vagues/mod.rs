@@ -319,7 +319,11 @@ fn seance(plan: &Plan, d: Jour, f: &Fait) -> Option<Seance> {
         })
         .collect();
     if let Some((_, partie, _)) = f.rev.as_deref().and_then(calcul::lire_cle_de_revision) {
-        quoi.push(format!("Révision courte : {partie}"));
+        let reste = f.retenu.map(|p| format!(", {p} % resté"));
+        quoi.push(format!(
+            "Révision courte : {partie}{}",
+            reste.unwrap_or_default()
+        ));
     }
     Some(Seance {
         date: d.to_string(),
@@ -375,17 +379,22 @@ fn copier(app: &tauri::AppHandle) -> Result<(), String> {
             changer_les_copies(app, |p| p.copies_a_enlever.retain(|x| *x != e))?;
         } else if let Some((k, s)) = ajouter {
             let e = agenda.ajouter_seance(&s)?;
-            changer_les_copies(app, |p| {
-                match p.faits.values_mut().flatten().find(|f| f.k == k) {
-                    Some(f) => f.evenement = Some(e),
-                    // Enlevée pendant la copie.
-                    None => p.copies_a_enlever.push(e),
-                }
-            })?;
+            changer_les_copies(app, |p| ranger_la_copie(p, &k, &s, e))?;
         } else {
             return Ok(());
         }
     }
+}
+
+/// La copie `e` vient d'arriver dans l'agenda. Enlevée ou changée pendant ce
+/// temps-là, la séance ne la garde pas : une neuve se fera au tour d'après.
+fn ranger_la_copie(p: &mut Plan, k: &str, envoyee: &Seance, e: String) {
+    let trouvee = (p.faits.iter()).find_map(|(d, l)| Some((*d, l.iter().find(|f| f.k == k)?)));
+    if trouvee.and_then(|(d, f)| seance(p, d, f)).as_ref() != Some(envoyee) {
+        return p.copies_a_enlever.push(e);
+    }
+    let siennes = p.faits.values_mut().flatten().filter(|f| f.k == k);
+    siennes.for_each(|f| f.evenement = Some(e.clone()));
 }
 
 fn changer_les_copies(
