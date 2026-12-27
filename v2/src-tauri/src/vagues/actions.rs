@@ -606,6 +606,7 @@ impl Etat {
                     .ok_or("Cette révision n'est plus là.")?;
                 f.retenu = retenu.map(|r| r.clamp(0.0, 100.0).round());
                 f.note = note.trim().to_string();
+                f.evenement = None;
             }
             Action::DeplacerRevision { k, vers } => {
                 futur(*vers)?;

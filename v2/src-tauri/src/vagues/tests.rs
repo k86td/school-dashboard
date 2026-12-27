@@ -1974,3 +1974,33 @@ fn ce_qui_change_une_revision_en_plus_suit_celle_d_avant() {
     );
     assert_eq!(a_venir(&e, t, &id, &partie).len(), 1);
 }
+
+#[test]
+fn le_retour_refait_la_copie_de_la_seance() {
+    let (mut e, t, _, _, k) = une_revision_faite();
+    let copie = |e: &mut Etat| {
+        let f = e.plan.faits.get_mut(&Jour(t)).unwrap();
+        f.last_mut().unwrap().evenement.replace("E1".into())
+    };
+    copie(&mut e);
+    retour(&mut e, t, &k, 30.0);
+    assert_eq!(copie(&mut e), None);
+    let f = e.plan.faits[&Jour(t)].last().unwrap();
+    let s = super::seance(&e.plan, Jour(t), f).unwrap();
+    assert!(
+        s.quoi.iter().any(|q| q.ends_with(", 30 % resté")),
+        "{:?}",
+        s.quoi
+    );
+    // Le retour arrive pendant qu'une copie part : elle est refaite.
+    e.plan.copies_a_enlever.clear();
+    e.plan.jour = Some(Jour(t));
+    retour(&mut e, t, &k, 50.0);
+    super::ranger_la_copie(&mut e.plan, &k, &s, "E2".into());
+    assert_eq!(e.plan.copies_a_enlever, ["E2"]);
+    let f = e.plan.faits[&Jour(t)].last().unwrap();
+    let neuve = super::seance(&e.plan, Jour(t), f).unwrap();
+    super::ranger_la_copie(&mut e.plan, &k, &neuve, "E3".into());
+    assert_eq!(copie(&mut e), Some("E3".to_string()));
+    assert_eq!(e.plan.copies_a_enlever, ["E2"]);
+}
