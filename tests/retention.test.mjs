@@ -126,6 +126,26 @@ test("la bande dit le réglage, et montre une ligne par cours", async () => {
   assert.match(texte("#sem"), /Dont 45 min de révisions/);
 });
 
+test("un cours ouvert montre ses chapitres et leur jour 0", async () => {
+  innerHeight = 950;
+  // Un écran large : la place des noms, à gauche d'aujourd'hui.
+  $("#mer-svg").clientWidth = 9000;
+  document.dispatchEvent(new Event("ouvrir-session"));
+  await calme();
+  await ouvrir();
+  const eti = (cle) => ligne(cle).querySelector(".eti").textContent;
+  assert.match(eti("GEL-9999|1"), /ch\. 1.*fini le 19 janv\./);
+  assert.match(eti("GEL-9999|2"), /ch\. 2.*sera fini vers le 21 janv\./);
+  assert.ok(!ligne("GEL-9999|3"), "sans jour, rien à montrer");
+  assert.ok(ligne("GEL-9999|2").classes.has("prevu"));
+  await toucher(ligne("MAT-9991").querySelector(".nm"));
+  assert.ok(!ligne("GEL-9999|1"), "un seul cours ouvert à la fois");
+  assert.match(eti("quiz|Voir la matière"), /^la matière/);
+  await toucher(ligne("MAT-9991").querySelector(".nm"));
+  assert.equal($$(".lg").length, 2);
+  $("#mer-svg").clientWidth = 1000;
+});
+
 test("la durée, un jour de plus ou de moins, un rappel ajouté ou enlevé", async () => {
   await ouvrir();
   await motDe(0);
@@ -200,6 +220,17 @@ test("refusé, la bande reste ouverte et dit pourquoi", async () => {
   etat.refus = null;
 });
 
+test("un geste interrompu remet le point", async () => {
+  await ouvrir();
+  await souris("GEL-9999", "pointerdown", AUJ + 6);
+  await souris("GEL-9999", "pointermove", AUJ + 9);
+  await souris("GEL-9999", "pointercancel", AUJ + 9);
+  assert.deepEqual(essaye().propres, {});
+  await souris("GEL-9999", "pointerup", AUJ + 9);
+  await souris("GEL-9999", "pointerdown", AUJ + 6, { button: 2 });
+  assert.equal(bulle(), null);
+});
+
 test("le bilan avertit quand une semaine dépasse le maximum", async () => {
   etat.v.max = base.max = 12.8;
   await ouvrir();
@@ -237,6 +268,26 @@ test("le mot réglé garde le clavier", async () => {
   await motDe(0);
   await dans("#r-choix", "[data-h=0.5]");
   assert.ok(document.activeElement === $("#r-phrase [data-m=h]"));
+});
+
+test("une bulle ouverte se ferme avant qu'une ligne ajoute ; huit rappels au plus", async () => {
+  await ouvrir();
+  await cliquer("GEL-9999", AUJ + 6);
+  await cliquer("GEL-9999", AUJ + 11);
+  assert.equal(bulle(), null);
+  assert.equal(pointsDe("GEL-9999").length, 4);
+  await toucher("#r-annuler");
+  await avec({ ecarts: [1, 2, 3, 4, 5, 6, 7, 8] });
+  await cliquer("GEL-9999", AUJ + 11);
+  assert.deepEqual(essaye().propres, {});
+});
+
+test("« Remettre » sur un cours remet aussi ses chapitres ; chaque cours réglé, la phrase le dit", async () => {
+  await avec({ propres: { "GEL-9999": [3], "GEL-9999|2": [5], "MAT-9991": [4] } });
+  assert.match(texte("#r-bilan"), /Chaque cours a ses propres jours/);
+  await toucher(ligne("GEL-9999").querySelector(".retour"));
+  assert.deepEqual(essaye().propres, { "MAT-9991": [4] });
+  assert.doesNotMatch(texte("#r-bilan"), /Chaque cours/);
 });
 
 test("les cours cochés s'oublient d'une fois à l'autre", async () => {
@@ -280,4 +331,18 @@ test("un cours garde ses lignes jusqu'à son dernier examen", async () => {
   assert.deepEqual($$(".lg").map((z) => z.dataset.l), ["GEL-9999", "MAT-9991"]);
   base.travaux.pop();
   quiz.d = d;
+});
+
+test("le nom d'un cours s'arrête avant aujourd'hui ; celui d'un chapitre évite son losange", async () => {
+  $("#mer-svg").clientWidth = 9000;
+  document.dispatchEvent(new Event("ouvrir-session"));
+  await calme();
+  await ouvrir();
+  const place = (cle) => [ligne(cle).style["--e"], ligne(cle).style["--m"]].map(parseFloat);
+  const ici = milieu(AUJ - 0.5);
+  assert.deepEqual(place("GEL-9999"), [0, ici - 8]);
+  const [e, m] = place("GEL-9999|1");
+  assert.ok(e + m <= milieu(AUJ - 1) - 9, "à gauche du losange, déjà passé");
+  assert.equal(place("GEL-9999|2")[0], 28);
+  $("#mer-svg").clientWidth = 1000;
 });

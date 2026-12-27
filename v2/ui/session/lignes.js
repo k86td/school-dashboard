@@ -99,6 +99,7 @@ export function lignes(vue, { r, choisis, ouvert }, brancher) {
       un("u", z).style.left = `${x}px`;
       if (x < ici) [e, m] = ici - x - 20 > x - 38 ? [x + 12, m] : [e, x - 10];
       un(".eti .s", z).textContent = `${l.ch.prevu ? "sera fini vers le" : "fini le"} ${dire(l.ch.jour)}`;
+      passees(piste, l.ch, r);
     } else {
       un(".coche", z).setAttribute("aria-pressed", choisis.has(l.cle));
       un(".nm", z).setAttribute("aria-expanded", ouvert === l.cle);
@@ -108,6 +109,15 @@ export function lignes(vue, { r, choisis, ouvert }, brancher) {
     z.style.setProperty("--m", `${m - e}px`);
     placer(piste, revisions.filter((q) => (l.ch ? q.ch.cle === l.cle : q.ch.c === l.c)), !!l.ch);
   });
+}
+
+// Les rappels d'avant aujourd'hui : juste pour lire l'écart.
+function passees(piste, ch, r) {
+  for (const o of $$(".vieux", piste)) o.remove();
+  for (const { n } of duChapitre(r, ch)) {
+    if (ch.jour + n >= garde.aujourdhui) continue;
+    piste.insertAdjacentHTML("beforeend", `<b class="vieux" style="left:${milieu(ch.jour + n)}px"></b>`);
+  }
 }
 
 // Les points glissent vers leur jour ; ceux qui partent rapetissent.

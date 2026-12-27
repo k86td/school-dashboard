@@ -2,10 +2,10 @@
 // par cours sous la vague. Tout ce qu'on touche se voit tout de suite.
 import { annulerBande, fermerBande, finirBande, ouvrirBande, placerBande } from "./bande.js";
 import { apercu, garde, ui, vue } from "./etat.js";
-import { etager, lignes } from "./lignes.js";
+import { etager, lignes, surDeuxEtages } from "./lignes.js";
 import { bilan, phrase } from "./mots.js";
 import { $, $$, fmt, pluriel } from "./outils.js";
-import { deRust, JOURS_MAX, prochain, ranger, rappel, versRust } from "./reglage.js";
+import { chapitresDe, deRust, JOURS_MAX, prochain, ranger, rappel, versRust } from "./reglage.js";
 
 const choix = $("#r-choix");
 const DOUX = { focusVisible: false, preventScroll: true };
@@ -48,7 +48,7 @@ function peindre(r = reglage.r) {
   $("#r-couper").textContent = reglage.r.active ? "Couper" : "Planifier";
   $("#r-couper").classList.toggle("rouge", reglage.r.active);
   for (const el of $$("[data-lignes]")) el.hidden = !r.active;
-  if (r.active) lignes(vue, { ...reglage, r }, () => {});
+  if (r.active) lignes(vue, { ...reglage, r }, brancher);
   $("#r-bilan").innerHTML = bilan(garde, vue, [...reglage.choisis]);
 }
 
@@ -56,7 +56,13 @@ function peindre(r = reglage.r) {
 
 export function ouvrirRetention() {
   const r = deRust(garde.retention);
-  Object.assign(reglage, { r, mot: null, ouvert: null });
+  const chapitres = chapitresDe(garde);
+  const cours = chapitres[0]?.cours;
+  // Un cours déjà ouvert montre d'où les jours se comptent, si la semaine garde
+  // sa place : 28 px par ligne.
+  const rangs = new Set(chapitres.map((ch) => ch.c)).size + chapitres.filter((ch) => ch.cours === cours).length;
+  const place = !surDeuxEtages() && rangs * 28 <= innerHeight - 640;
+  Object.assign(reglage, { r, mot: null, ouvert: place ? cours : null });
   reglage.choisis.clear();
   choix.hidden = true;
   // La couche des révisions, après celles des cours, est celle qui ressort.
@@ -165,3 +171,26 @@ $("#r-phrase").addEventListener("click", (v) => {
   editer(e.k);
   essayer();
 });
+
+// ---- Les lignes ----------------------------------------------------------------------
+
+// Une ligne neuve reçoit ses gestes : cocher, ouvrir, remettre.
+function brancher(z, l) {
+  const clic = (q, f) => z.querySelector(q)?.addEventListener("click", f);
+  clic(".coche", () => {
+    if (!reglage.choisis.delete(l.cle)) reglage.choisis.add(l.cle);
+    peindre();
+  });
+  // Un seul cours ouvert à la fois, pour garder la vague et la semaine à l'écran.
+  clic(".nm", () => {
+    reglage.ouvert = reglage.ouvert === l.cle ? null : l.cle;
+    peindre();
+    replacer();
+  });
+  clic(".retour", () => {
+    const propres = { ...reglage.r.propres };
+    delete propres[l.cle];
+    for (const ch of chapitresDe(vue)) if (ch.cours === l.cle) delete propres[ch.cle];
+    essayer({ ...reglage.r, propres });
+  });
+}
