@@ -18,6 +18,8 @@ export const ui = {
   onglet: "jour",
   planPlie: localStorage.getItem("session-plan-plie") === "oui",
   planTout: false,
+  // « Ajouter des heures » est ouvert.
+  ajout: null,
 };
 
 export function recevoir(v) {
