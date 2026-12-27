@@ -7,6 +7,7 @@ import {
   couleur,
   dateDe,
   dire,
+  ecart,
   esc,
   finDuPlan,
   fmt,
@@ -20,6 +21,7 @@ import {
   nomRevision,
   petitNom,
   quand,
+  quart,
   semaineChoisie,
   semaineDe,
   somme,
@@ -53,6 +55,8 @@ export function semaine() {
   const tiree = vue.tirees.includes(w) && futur;
   const total = vue.total[w];
   const etat = !futur ? "Heures faites" : w === vue.w0 ? "Faite et proposée" : "Proposée par l'app";
+  const avant = garde.total[w];
+  const heures = ui.ajout && quart(avant) !== quart(total) ? `${fmt(avant)} → ${fmt(total)}` : fmt(total);
   const tete = `<div class="rang serre">
       <button type="button" class="ico" id="s-av" aria-label="Semaine d'avant"${w ? "" : " disabled"}>‹</button>
       <div><b>Semaine du ${dire(lundi(w))}</b>${
@@ -63,9 +67,9 @@ export function semaine() {
       <button type="button" class="ico" id="s-ap" aria-label="Semaine d'après"${w < vue.total.length - 1 ? "" : " disabled"}>›</button>
       <span class="sp"></span>
       ${
-        futur
+        futur && !ui.ajout
           ? `<span class="step"><button type="button" class="ico" id="hm" aria-label="Une heure de moins dans la semaine">−</button><b>${fmt(total)}</b><button type="button" class="ico" id="hp" aria-label="Une heure de plus dans la semaine">+</button></span>`
-          : `<b>${fmt(total)}</b>`
+          : `<b>${heures}</b>`
       }
     </div>`;
   const aide = vue.vu
@@ -81,7 +85,7 @@ export function semaine() {
   clic("#auto", () => agir({ type: "semaine_auto", d: lundi(w) }, "Semaine remise en automatique."));
 
   const jours = [0, 1, 2, 3, 4, 5, 6].map((k) => journeeDe(lundi(w) + k));
-  const pile = innerWidth >= 900 ? 190 : 150;
+  const pile = ui.ajout?.pile ?? (innerWidth >= 900 ? 190 : 150);
   // Pendant qu'on tire une journée, l'échelle ne bouge pas.
   if (!tire || tire.vague) {
     maximum = Math.max(3.5, Math.ceil(Math.max(...jours.map((j) => j.h + somme(j.manques.map((m) => m.h)))) + 0.75));
@@ -122,14 +126,15 @@ function colonne(j, pile) {
       return `<button ${attributs} class="bl ${classe}" style="height:${Math.max(REVISION, haut)}px;${c}" aria-label="Révision, ${esc(nomRevision(revision))}, ${fmt(h)}">${esc(petitNom(revision))}</button>`;
     }
     const texte =
-      haut >= 16 ? `<span class="bn">${esc(nom(i))}</span><span>${fmtCourt(h)}</span>` : "";
+      haut >= 16 ? `<span class="bn">${esc(nom(i))}</span><span>${b.ferme ? "+" : ""}${fmtCourt(h)}</span>` : "";
     return `<button ${attributs} class="bl ${classe}${haut < 36 ? " ligne" : ""}" style="height:${haut}px;${c}" aria-label="${esc(nom(i))}, ${fmt(h)}">${/auto|rate/.test(classe) ? TIRETS : ""}${texte}</button>`;
   });
   const classes = `cj${j.d === ui.jour ? " sel" : ""}${j.d < vue.aujourdhui ? " pas" : ""}`;
+  const de_plus = ui.ajout ? quart(j.h - journeeDe(j.d, garde).h) : 0;
   const auj = j.d === vue.aujourdhui ? ' class="auj"' : "";
   return `<div class="${classes}" data-d="${j.d}">
     <button type="button" class="hd" aria-pressed="${j.d === ui.jour}" aria-label="${jourLong(j.d)}, ${fmt(j.h)}">
-      <span${auj}>${dire(j.d, { weekday: "short" }).replace(".", "")} ${dateDe(j.d).getDate()}</span><b>${j.h ? fmt(j.h) : "–"}</b>
+      <span${auj}>${dire(j.d, { weekday: "short" }).replace(".", "")} ${dateDe(j.d).getDate()}</span><b>${j.h ? fmt(j.h) : "–"}</b>${ui.ajout ? `<em>${de_plus ? ecart(de_plus, fmtCourt) : ""}</em>` : ""}
     </button>
     <div class="pile" style="height:${pile + 26}px">${dedans.join("")}</div>
   </div>`;
@@ -204,7 +209,7 @@ function porter(v) {
   const el = v.currentTarget;
   const d = +el.closest(".cj").dataset.d;
   const { k, c: classe } = el.dataset;
-  if (classe === "rate" || v.button) return;
+  if (classe === "rate" || v.button || ui.ajout) return;
   if (v.pointerType === "mouse") v.preventDefault();
   const [largeur, hauteur] = [el.offsetWidth, el.offsetHeight];
   let image = null;

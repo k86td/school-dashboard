@@ -1,5 +1,6 @@
 // « Ajouter des heures » : une phrase dont on touche les mots, dans une bande
-// au bas de la page ; rien n'est gardé avant « Garder ».
+// au bas de la page. La vague et la semaine restent visibles et suivent chaque
+// mot ; rien n'est gardé avant « Garder ».
 import { agir, apercu, garde, oublierApercu, poserFantome, ui, vue } from "./etat.js";
 import {
   $,
@@ -10,7 +11,9 @@ import {
   fmt,
   iso,
   journeeDe,
+  lundi,
   nom,
+  quart,
   somme,
   travail,
   trop_tard,
@@ -20,12 +23,14 @@ import {
   ajuster,
   cibles,
   court,
+  dates,
   dernierJour,
   direLaFin,
   direLesJours,
   jourDe,
   jusqua,
   limite,
+  liste,
   nomDe,
   nomDuJour,
   numeroDuCours,
@@ -40,6 +45,7 @@ const cle = () => `k${Date.now().toString(36)}${Math.random().toString(36).slice
 // La règle qu'on écrit, et le mot ouvert.
 let r = null;
 let mot = null;
+let retour = 0;
 let jourVu = null;
 
 const faisables = (d) =>
@@ -62,18 +68,21 @@ function ouvrir(regle) {
   r = regle;
   mot = null;
   zone.innerHTML = "";
+  retour = scrollY;
   jourVu = ui.jour;
-  ui.ajout = {};
+  ui.ajout = { serie: r.cle, cours: numeroDuCours(r) };
   $("#snk").hidden = true;
   $("#a-garder").disabled = true;
   for (const el of $$("[data-ajout]")) el.hidden = false;
   figer(true);
   poserFantome();
-  montrer();
+  placer();
+  montrer(true);
   bande.focus({ preventScroll: true });
 }
 
 function figer(oui) {
+  document.body.classList.toggle("regle", oui);
   for (const el of $$(".barre-haut, #flags, #onglets, .tabs, .cols")) el.inert = oui;
 }
 
@@ -82,7 +91,9 @@ function fermerLAjout() {
   r = ui.ajout = null;
   for (const el of $$("[data-ajout]")) el.hidden = true;
   figer(false);
+  document.body.style.removeProperty("--mer");
   oublierApercu();
+  scrollTo(0, retour);
   $("#plu")?.focus({ preventScroll: true });
 }
 
@@ -118,12 +129,30 @@ addEventListener("keydown", (v) => {
   else annuler();
 });
 
+// La vague prend la hauteur qui reste au-dessus de la bande.
+function placer() {
+  const etroit = innerWidth < 700;
+  const libre = innerHeight - bande.offsetHeight + zone.offsetHeight - (etroit ? 56 : 58);
+  ui.ajout.pile = libre < 430 ? 80 : libre < 540 ? 110 : libre < 640 ? 140 : 180;
+  const bas = $("#sj").getBoundingClientRect().bottom - $(".sem").getBoundingClientRect().top;
+  // 26 : le haut de la pile, 18 : la ligne « +1 h » des jours.
+  const autre = $(".mer").offsetHeight - $("#mer").offsetHeight + bas - $(".pile").offsetHeight + ui.ajout.pile + 26 + 18;
+  document.body.style.setProperty("--mer", `${Math.max(150, Math.min(360, libre - autre))}px`);
+  scrollTo(0, $(".mer").offsetTop);
+}
+addEventListener("resize", () => {
+  if (!r) return;
+  placer();
+  montrer();
+});
+
 // ---- L'effet, à chaque changement --------------------------------------------------
 
 const lesPoses = (v) =>
   v.journees.flatMap((j) => j.blocs.filter((b) => b.serie === r.cle).map((b) => ({ d: j.d, h: b.h, id: b.id })));
 
-function montrer() {
+// `doux` : la vague et les blocs glissent ; pas pendant qu'on tire un curseur.
+function montrer(doux = false) {
   ajuster(r);
   const dit = { h: fmt(r.h), quoi: nomDe(r), jours: direLesJours(r), fin: sansPoint(direLaFin(r)) };
   for (const b of $$("[data-mot]")) {
@@ -131,6 +160,8 @@ function montrer() {
     b.setAttribute("aria-expanded", mot === b.dataset.mot);
   }
   $("#a-virgule").textContent = r.fin === "une" && r.jours.length === 1 ? "" : ",";
+  ui.ajout.cours = numeroDuCours(r);
+  ui.ajout.doux = doux;
   apercu(action(), (v, erreur) => {
     if (!r) return;
     const poses = v ? lesPoses(v) : [];
@@ -141,8 +172,29 @@ function montrer() {
 
 function bilan(poses, erreur) {
   const n = poses.length;
-  const total = `${fmt(somme(poses.map((p) => p.h)))} de plus${n > 1 ? ` en ${n} jours` : ""}.`;
-  $("#a-bilan").textContent = erreur ?? (n ? total : "Rien à ajouter ces jours-là.");
+  const dit = (a, b = "", alerte = false) =>
+    ($("#a-bilan").innerHTML = `<span>${a}</span> <span${alerte ? "" : ' class="detail"'}>${b}</span>`);
+  if (erreur) return dit(esc(erreur));
+  if (!n) return dit("<b>Rien à ajouter.</b>", `Il ne reste plus rien à faire pour ${esc(nomDe(r))} ces jours-là.`, true);
+  const ou = [...new Set(poses.map((p) => p.id))].map((id) => esc(nom(travail(id))));
+  const pour = pourUnCours(r) ? `<span class="detail">, pour ${liste(ou, ", puis ")}</span>` : "";
+  const dernier = n > 1 ? `. Le dernier : ${sansPoint(jourCourt(poses.at(-1).d))}` : "";
+  const a = `<b>${fmt(somme(poses.map((p) => p.h)))} de plus${n > 1 ? ` en ${n} jours` : ""}</b>${pour}${dernier}.`;
+
+  const avant = garde.total;
+  const apres = vue.total;
+  const trop = apres.findIndex((h, w) => w >= vue.w0 && quart(h) > vue.max && quart(avant[w]) <= vue.max);
+  // Il ne reste rien à avancer après le dernier jour.
+  const fini = n < dates(r).length && r.neuve;
+  if (trop >= 0) return dit(a, `${fini ? "Ensuite, tout est fait. " : ""}La semaine du ${dire(lundi(trop))} dépasse ton maximum de ${fmt(vue.max)}.`, true);
+  if (fini) return dit(a, "Ensuite, tout est fait : ça s'arrête tout seul.", true);
+  const ecarts = apres.map((h, w) => h - avant[w]);
+  const moins = ecarts.lastIndexOf(Math.min(...ecarts));
+  if (quart(-ecarts[moins]) > 0) {
+    const [x, y] = [fmt(avant[moins]), fmt(apres[moins])];
+    return dit(a, `Le total de ta session ne change pas : la semaine du ${dire(lundi(moins))} passe de ${x} à ${y}.`);
+  }
+  dit(a, r.neuve ? "Ces heures remplacent celles déjà prévues la même semaine." : "");
 }
 
 // ---- Changer un mot ------------------------------------------------------------------
@@ -173,14 +225,14 @@ const CHOIX = {
       <input type="range" min="0.25" max="${Math.max(5, r.h)}" step="0.25" value="${r.h}" aria-label="Durée chaque fois" aria-valuetext="${fmt(r.h)}">
       <button type="button" class="ico" data-p="0.25" aria-label="15 minutes de plus">+</button>`;
     const g = zone.querySelector("input");
-    const mettre = (h) => {
+    const mettre = (h, doux) => {
       r.h = Math.max(0.25, Math.min(+g.max, h));
       g.value = r.h;
       g.setAttribute("aria-valuetext", fmt(r.h));
-      montrer();
+      montrer(doux);
     };
     g.addEventListener("input", () => mettre(+g.value));
-    for (const b of $$("[data-p]", zone)) b.addEventListener("click", () => mettre(r.h + +b.dataset.p));
+    for (const b of $$("[data-p]", zone)) b.addEventListener("click", () => mettre(r.h + +b.dataset.p, true));
   },
   quoi() {
     // Un cours montre ses travaux ; un travail ferme la liste.
@@ -213,7 +265,7 @@ const CHOIX = {
         if (!sans.length) return;
         r.jours = sans.length < r.jours.length ? sans : [...r.jours, j];
         b.setAttribute("aria-pressed", r.jours.includes(j));
-        montrer();
+        montrer(true);
       });
     }
     brancherDate(vue.aujourdhui, (d) => {
@@ -221,7 +273,7 @@ const CHOIX = {
       if (typeof r.fin === "number" && r.fin < d) r.fin = "une";
       r.d0 = ui.jour = d;
       peindreLeChoix();
-      montrer();
+      montrer(true);
       zone.querySelector("input").focus();
     });
   },
@@ -236,7 +288,7 @@ const CHOIX = {
     });
     brancherDate(r.d0, (d) => {
       r.fin = d;
-      montrer();
+      montrer(true);
       choisir(null);
     });
   },
@@ -253,7 +305,7 @@ function toucher(mettre) {
   for (const b of $$("[data-v]", zone)) {
     b.addEventListener("click", () => {
       const reste = mettre(b.dataset.v);
-      montrer();
+      montrer(true);
       choisir(reste ? mot : null);
     });
   }

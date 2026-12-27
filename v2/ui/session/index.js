@@ -92,8 +92,11 @@ export function dessinerApercu() {
     return;
   }
   entete();
-  vagues(true);
-  semaine();
+  // « Ajouter des heures » : un mot changé fait glisser la vague et les blocs.
+  const doux = ui.ajout?.doux;
+  vagues(!doux);
+  if (doux) glisserLesBlocs(semaine);
+  else semaine();
   alerte();
   resteVu = performance.now();
 }

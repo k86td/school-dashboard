@@ -37,6 +37,7 @@ test("la bande s'ouvre sur une phrase déjà bonne, et Garder la garde", async (
   // GEL est déjà prévu ce jour-là : l'app propose l'autre cours.
   assert.equal(phrase(), "Ajouter 1 h à MAT aujourd'hui, une seule fois.");
   assert.equal($("#a-garder").disabled, false);
+  assert.ok(document.body.classList.contains("regle"));
   await toucher("#a-garder");
   const { type, regle } = derniere("agir");
   assert.deepEqual([type, regle], ["serie", { cours: "MAT-9991", h: 1, debut: iso(AUJ), jours: [2], fin: "une" }]);
@@ -45,13 +46,15 @@ test("la bande s'ouvre sur une phrase déjà bonne, et Garder la garde", async (
   assert.deepEqual(messages, ["MAT : 1 h de plus, mer. 20 janv."]);
 });
 
-test("Annuler et Échap referment sans rien garder", async () => {
+test("Annuler et Échap referment sans rien garder, là où on était", async () => {
+  scrollY = 300;
   await ouvrir();
   assert.notEqual(etatVu.vue.total[0], 10);
   ui.jour = AUJ + 1;
   await toucher("#a-annuler");
   assert.equal(etatVu.vue.total[0], 10);
   assert.equal(ui.jour, AUJ, "la journée qu'on regardait");
+  assert.equal(scrollY, 300);
   await ouvrir();
   await mot("h");
   await echap();
@@ -131,27 +134,71 @@ test("à partir d'un autre jour ; une date impossible est refusée", async () =>
   assert.match(phrase(), /une seule fois/, "la fin ne peut pas venir avant le début");
 });
 
-test("la ligne du bas dit combien, ou pourquoi pas", async () => {
+test("la phrase du bas dit combien, pour quoi et ce que ça change", async () => {
   await ouvrir();
-  assert.equal(texte("#a-bilan"), "1 h de plus.");
+  assert.match(texte("#a-bilan"), /^1 h de plus, pour Devoir 1 MAT\. Le total de ta session ne change pas : la semaine du 8 févr\. passe de 12 h à 11 h/);
   await mot("jours");
-  await toucher("[data-j=4]");
-  assert.equal(texte("#a-bilan"), "2 h de plus en 2 jours.");
-  etat.refus = "Pas ce jour-là.";
+  for (const j of [0, 1, 3, 4, 5, 6]) await toucher(`[data-j=${j}]`);
+  await mot("fin");
+  await choisir("quiz");
+  assert.match(texte("#a-bilan"), /^\d+ h de plus en \d+ jours/);
   await mot("h");
   await evenement("#a-choix input", "input", { value: "2" });
-  assert.equal(texte("#a-bilan"), "Pas ce jour-là.");
+  assert.match(texte("#a-bilan"), /dépasse ton maximum de 20 h/);
+  etat.refus = "Pas ce jour-là <b>.";
+  await evenement("#a-choix input", "input", { value: "1" });
+  assert.equal(texte("#a-bilan"), "Pas ce jour-là <b>.");
   assert.equal($("#a-garder").disabled, true);
   // Refusé en gardant : la bande reste ouverte.
   await toucher("#a-garder");
   assert.equal($("#ajout").hidden, false);
   assert.ok(ui.ajout);
-  etat.refus = null;
+});
+
+test("rien à ajouter, des heures qui s'arrêtent avant la fin, ou qui en remplacent", async () => {
+  await ouvrir();
   const essayer = commandes.essayer_action;
-  commandes.essayer_action = () => etat.v;
-  await evenement("#a-choix input", "input", { value: "1" });
-  assert.equal(texte("#a-bilan"), "Rien à ajouter ces jours-là.");
-  commandes.essayer_action = essayer;
+  const avec = async (f) => {
+    commandes.essayer_action = (a) => f(essayer(a));
+    await mot("h");
+    await toucher("[data-p=0.25]");
+    await mot("h");
+    commandes.essayer_action = essayer;
+  };
+  await avec(() => etat.v);
+  assert.match(texte("#a-bilan"), /Rien à ajouter\. Il ne reste plus rien à faire pour MAT/);
+  assert.equal($("#a-garder").disabled, true);
+  await avec((v) => ({ ...v, total: etat.v.total }));
+  assert.match(texte("#a-bilan"), /remplacent celles déjà prévues/);
+  await mot("jours");
+  await toucher("[data-j=3]");
+  await avec((v) => {
+    v.journees[3].blocs = [];
+    return v;
+  });
+  assert.match(texte("#a-bilan"), /ça s'arrête tout seul/);
+  await avec((v) => {
+    v.journees[3].blocs = [];
+    v.total[0] = 22;
+    return v;
+  });
+  assert.match(texte("#a-bilan"), /Ensuite, tout est fait\. La semaine du 18 janv\. dépasse/);
+});
+
+test("la vague et la semaine montrent l'effet, sans leurs poignées", async () => {
+  await ouvrir();
+  assert.match(texte("#sem"), /10 h → 11 h/);
+  assert.equal($("#hp"), null);
+  assert.match(texte("#s7"), /\+1 h/);
+  assert.match(texte("#mer-svg"), /\+1 h/);
+  assert.match(texte("#mer-svg"), /−1 h/);
+  innerWidth = 390;
+  await evenement(fenetre, "resize");
+  assert.match(texte("#s7"), /\+1:00/, "en court sur un cell");
+  await toucher("#a-annuler");
+  await evenement(fenetre, "resize");
+  assert.doesNotMatch(texte("#sem"), /→/);
+  assert.ok($("#hp"));
 });
 
 test("revenir devant l'app pendant qu'on règle ne change rien", async () => {

@@ -141,6 +141,40 @@
   line-height: 20px;
   color: var(--ink2);
 }
+#a-bilan b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Pendant ce temps, la page montre l'effet, sans ses autres réglages. */
+.regle #mer {
+  height: var(--mer);
+}
+.regle :is(#poi, #pj, #mini, .aide),
+.regle .mer .rang > :not(#leg),
+.regle .leg.bas,
+.regle #al {
+  display: none;
+}
+.regle .cols {
+  visibility: hidden;
+}
+#mer-svg .ecart {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--ink);
+  stroke: var(--sky);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.hd em {
+  height: 18px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--pri);
+}
 
 @media (max-width: 699px) {
   #ajout {
@@ -159,6 +193,15 @@
   #a-bilan {
     grid-column: 1;
     line-height: 18px;
+  }
+  #a-bilan .detail,
+  .regle #leg,
+  .regle .sem .rang .s {
+    display: none;
+  }
+  .regle .sem .rang b {
+    font-size: 14px;
+    white-space: nowrap;
   }
   .a-sem {
     flex: 1 0 100%;
