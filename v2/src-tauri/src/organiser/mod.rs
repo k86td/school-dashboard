@@ -10,18 +10,22 @@
 //! « Aujourd'hui ».
 
 pub mod claude;
+pub mod cours;
 pub mod rejeu;
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 use crate::calendar::{Changement, Echeance, NouvelleEcheance};
+use crate::learnharness::Lecture;
+use crate::settings::Reglages;
+use crate::vagues::modele::Jour;
 use claude::{Analyseur, Chapitre, Contexte, CoursConnu, Resultat};
 
 /// Taille maximale d'un document déposé.
@@ -38,6 +42,9 @@ static VERROU: Mutex<()> = Mutex::new(());
 
 /// Vrai pendant qu'un fil traite la file d'analyses.
 static EN_MARCHE: AtomicBool = AtomicBool::new(false);
+
+/// Le jour donné par l'écran en ouvrant la page, à l'heure d'ici.
+static AUJOURDHUI: AtomicI64 = AtomicI64::new(0);
 
 /// Tout ce que la page garde.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -785,6 +792,7 @@ pub struct VueOrganiser {
     pub documents: Vec<Document>,
     /// Sigles connus, pour choisir le cours d'un document.
     pub cours: Vec<String>,
+    pub trimestres: Vec<cours::VueTrimestre>,
     /// Chapitres confirmés par cours.
     pub chapitres: BTreeMap<String, Vec<Chapitre>>,
     /// Échéances gardées dans l'app (Google pas connecté).
@@ -798,8 +806,24 @@ pub(crate) fn google_connecte(app: &tauri::AppHandle) -> bool {
 }
 
 fn vue(app: &tauri::AppHandle) -> Result<VueOrganiser, String> {
+    let lecture = crate::learnharness::lire_learnharness(app).ok();
+    let reglages = crate::settings::de_l_app(app)?;
+    let jour = Jour(AUJOURDHUI.load(Ordering::SeqCst));
     let atelier = magasin_de_l_app(app)?.charger()?;
-    let mut cours: Vec<String> = crate::learnharness::lire_learnharness(app)
+    let google = google_connecte(app);
+    Ok(composer(atelier, lecture, &reglages, jour, google))
+}
+
+/// La page, à partir de ce qui a été lu.
+fn composer(
+    atelier: Atelier,
+    lecture: Option<Lecture>,
+    reglages: &Reglages,
+    jour: Jour,
+    google_connecte: bool,
+) -> VueOrganiser {
+    let trimestres = cours::par_trimestre(&atelier, lecture.as_ref(), &reglages.plan, jour);
+    let mut cours: Vec<String> = lecture
         .map(|l| {
             crate::learnharness::par_cours(l.sessions)
                 .into_iter()
@@ -813,18 +837,21 @@ fn vue(app: &tauri::AppHandle) -> Result<VueOrganiser, String> {
         }
     }
     cours.sort();
-    Ok(VueOrganiser {
+    VueOrganiser {
         documents: atelier.documents,
         cours,
+        trimestres,
         chapitres: atelier.chapitres,
         echeances_locales: atelier.echeances_locales,
-        google_connecte: google_connecte(app),
-    })
+        google_connecte,
+    }
 }
 
 /// Commande : la page « Organiser ». Relance les analyses coupées.
 #[tauri::command]
 pub fn organiser(app: tauri::AppHandle, aujourdhui: String) -> Result<VueOrganiser, String> {
+    let jour = Jour::lire(&aujourdhui).ok_or("Date invalide.")?;
+    AUJOURDHUI.store(jour.0, Ordering::SeqCst);
     let magasin = magasin_de_l_app(&app)?;
     if !EN_MARCHE.load(Ordering::SeqCst) && reprendre(&magasin)? {
         demarrer(&app, aujourdhui);
