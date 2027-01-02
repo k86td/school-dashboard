@@ -25,8 +25,10 @@ use tauri::Manager;
 use crate::calendar::{Changement, Echeance, NouvelleEcheance};
 use crate::learnharness::Lecture;
 use crate::settings::Reglages;
+use crate::trimestre::Trimestre;
 use crate::vagues::modele::Jour;
 use claude::{Analyseur, Chapitre, Contexte, CoursConnu, Resultat};
+use cours::Demande;
 
 /// Taille maximale d'un document déposé.
 const TAILLE_MAX: usize = 30 * 1024 * 1024;
@@ -793,6 +795,8 @@ pub struct VueOrganiser {
     /// Sigles connus, pour choisir le cours d'un document.
     pub cours: Vec<String>,
     pub trimestres: Vec<cours::VueTrimestre>,
+    /// Les sessions qu'on peut choisir pour un cours, et leur nom.
+    pub sessions_offertes: Vec<(Trimestre, String)>,
     /// Chapitres confirmés par cours.
     pub chapitres: BTreeMap<String, Vec<Chapitre>>,
     /// Échéances gardées dans l'app (Google pas connecté).
@@ -822,25 +826,13 @@ fn composer(
     jour: Jour,
     google_connecte: bool,
 ) -> VueOrganiser {
-    let trimestres = cours::par_trimestre(&atelier, lecture.as_ref(), &reglages.plan, jour);
-    let mut cours: Vec<String> = lecture
-        .map(|l| {
-            crate::learnharness::par_cours(l.sessions)
-                .into_iter()
-                .map(|c| c.sigle)
-                .collect()
-        })
-        .unwrap_or_default();
-    for c in atelier.documents.iter().filter_map(Document::cours) {
-        if !cours.contains(&c) {
-            cours.push(c);
-        }
-    }
-    cours.sort();
+    let choix = &reglages.sessions_des_cours;
+    let trimestres = cours::par_trimestre(&atelier, lecture.as_ref(), &reglages.plan, choix, jour);
     VueOrganiser {
         documents: atelier.documents,
-        cours,
+        cours: cours::sigles(trimestres.iter()),
         trimestres,
+        sessions_offertes: cours::offertes(choix, jour),
         chapitres: atelier.chapitres,
         echeances_locales: atelier.echeances_locales,
         google_connecte,
@@ -856,6 +848,15 @@ pub fn organiser(app: tauri::AppHandle, aujourdhui: String) -> Result<VueOrganis
     if !EN_MARCHE.load(Ordering::SeqCst) && reprendre(&magasin)? {
         demarrer(&app, aujourdhui);
     }
+    vue(&app)
+}
+
+/// Commande : ajoute un cours, ou change sa session.
+#[tauri::command]
+pub fn ranger_cours(app: tauri::AppHandle, demande: Demande) -> Result<VueOrganiser, String> {
+    let (cle, l) = (demande.cle()?, crate::learnharness::lire_learnharness(&app));
+    let dossiers = l.unwrap_or_default().dossiers_de_cours;
+    crate::settings::modifier(&app, |r| demande.garder(r, cle, &dossiers))?;
     vue(&app)
 }
 

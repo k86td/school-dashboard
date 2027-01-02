@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 use crate::learnharness::{fichiers, sigle};
+use crate::trimestre::Trimestre;
 
 /// Nom du fichier dans le dossier de config de l'app.
 pub const NOM_DU_FICHIER: &str = "reglages.json";
@@ -45,6 +46,11 @@ pub struct Reglages {
     /// Sigles de cours qui ont des échéances mais pas de dossier dans
     /// LearnHarness : l'app ne demande plus leur dossier.
     pub cours_hors_learnharness: Vec<String>,
+    /// La session choisie à la main d'un cours, par sigle (ou par id de
+    /// dossier LearnHarness sans sigle), ex. « GEL-9999 » → « H2027 ». Un cours
+    /// ajouté à la main n'existe qu'ici.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sessions_des_cours: BTreeMap<String, Trimestre>,
     /// Le plan de la session (page « Session ») : parties et % de chaque
     /// travail, semaines et journées réglées à la main, séances notées.
     pub plan: crate::vagues::modele::Plan,
@@ -214,6 +220,7 @@ fn du_formulaire(formulaire: Reglages, fichier: &Reglages) -> Reglages {
     Reglages {
         sigles_dossiers: fichier.sigles_dossiers.clone(),
         cours_hors_learnharness: fichier.cours_hors_learnharness.clone(),
+        sessions_des_cours: fichier.sessions_des_cours.clone(),
         plan: fichier.plan.clone(),
         ..formulaire
     }
@@ -282,10 +289,18 @@ pub fn cours_hors_learnharness(app: tauri::AppHandle, sigle: String) -> Result<P
 /// l'app le redemande.
 #[tauri::command]
 pub fn oublier_dossier(app: tauri::AppHandle, id: String) -> Result<Panneau, String> {
-    modifier(&app, |r| {
-        r.sigles_dossiers.remove(&id);
-    })?;
+    modifier(&app, |r| oublier(r, id))?;
     Ok(panneau(de_l_app(&app)?))
+}
+
+/// Oublie le sigle d'un dossier. La session choisie à la main pour ce cours
+/// suit le dossier.
+fn oublier(reglages: &mut Reglages, id: String) {
+    if let Some(d) = reglages.sigles_dossiers.remove(&id) {
+        if let Some(t) = reglages.sessions_des_cours.remove(&d.sigle) {
+            reglages.sessions_des_cours.insert(id, t);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -326,6 +341,10 @@ mod tests {
             )]),
             commande_claude: Some("/run/current-system/sw/bin/claude".into()),
             cours_hors_learnharness: vec!["GEL-9999".into()],
+            sessions_des_cours: BTreeMap::from([(
+                "GEL-2000".into(),
+                Trimestre::lire("H2027").unwrap(),
+            )]),
             ..Reglages::default()
         };
         sauver(&f, &r).unwrap();
@@ -357,9 +376,26 @@ mod tests {
         // Le formulaire de Réglages n'efface ni les sigles ni le plan.
         let mut avec_plan = r.clone();
         avec_plan.plan.vu = true;
+        let hiver = Trimestre::lire("H2027").unwrap();
+        avec_plan
+            .sessions_des_cours
+            .insert("GEL-2000".into(), hiver);
         let garde = du_formulaire(Reglages::default(), &avec_plan);
         assert_eq!(garde.sigles_dossiers, r.sigles_dossiers);
         assert!(garde.plan.vu);
+        assert_eq!(garde.sessions_des_cours["GEL-2000"], hiver);
+        // « Changer » le sigle d'un dossier : la session choisie reste au dossier.
+        let mut change = avec_plan.clone();
+        change.sessions_des_cours.insert("MAT-1910".into(), hiver);
+        oublier(&mut change, "f1".into());
+        assert!(change.sigles_dossiers.is_empty());
+        let cles: Vec<&String> = change.sessions_des_cours.keys().collect();
+        assert_eq!(cles, ["GEL-2000", "f1"]);
+        // Sans session choisie, ou un dossier inconnu : rien d'autre ne bouge.
+        let mut sans = r.clone();
+        oublier(&mut sans, "f1".into());
+        oublier(&mut sans, "f1".into());
+        assert!(sans.sigles_dossiers.is_empty() && sans.sessions_des_cours.is_empty());
         assert_eq!(garde.heures_par_semaine, None);
         let _ = fs::remove_dir_all(&d);
     }

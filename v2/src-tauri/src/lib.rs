@@ -55,6 +55,7 @@ pub fn run() {
             organiser::mettre_a_jour,
             organiser::ignorer_echeance,
             organiser::garder_chapitres,
+            organiser::ranger_cours,
             vagues::session,
             vagues::essayer_action,
             vagues::agir,
