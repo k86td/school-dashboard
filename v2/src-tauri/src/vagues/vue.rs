@@ -12,7 +12,7 @@ use super::calcul::{
 use super::modele::{Effort, Jour, Mode, Partie, Retention, Serie, Travail};
 use crate::calendar::Sorte;
 
-/// Une semaine au-dessus du maximum : l'app propose d'étaler ce qui dépasse.
+/// Un dépassement plus petit ne vaut pas la peine d'être dit.
 const DEPASSEMENT: f64 = 0.6;
 
 #[derive(Debug, Clone, Serialize)]
@@ -36,8 +36,8 @@ pub struct Vue {
     pub journees: Vec<VueJournee>,
     /// Le travail qui ne rentre plus avant son échéance, le pire d'abord.
     pub manque: Option<(String, f64)>,
-    /// La semaine qui dépasse le plus le maximum : (numéro, heures de trop).
-    pub depasse: Option<(usize, f64)>,
+    /// L'app dépasse le maximum, pour finir à temps.
+    pub depasse: Option<VueDepassement>,
     pub retard_total: f64,
     /// Les règles des heures en plus, par clé (`serie` d'un bloc).
     pub series: BTreeMap<String, Serie>,
@@ -45,6 +45,16 @@ pub struct Vue {
     pub estimations: Vec<VueEstimation>,
     pub aide_claude: bool,
     pub vu: bool,
+}
+
+/// De la semaine `de` à la semaine `a`, jusqu'à `h` heures de trop, à cause de
+/// ce qui est dû le jour `date`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VueDepassement {
+    pub de: usize,
+    pub a: usize,
+    pub h: f64,
+    pub date: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -295,10 +305,22 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
         .collect();
     let journees = journees(&c);
     let manque = c.manque.iter().max_by(|a, b| a.1.total_cmp(&b.1)).cloned();
-    let depasse = (c.w0..c.semaines)
-        .filter(|&w| c.total[w] > plan.max + DEPASSEMENT)
-        .max_by(|&a, &b| c.total[a].total_cmp(&c.total[b]))
-        .map(|w| (w, c.total[w] - plan.max));
+    let depasse = c.depassements.iter().find_map(|p| {
+        // Sans les heures ajoutées à la main, et sans les semaines réglées.
+        let trop = |w: usize| match plan.semaines.contains_key(&Jour(c.lundi(w))) {
+            true => 0.0,
+            false => c.total[w] - c.dj[w].max(0.0) - c.dls[w].max(0.0) - plan.max,
+        };
+        let de = (p.de..=p.a).find(|&w| trop(w) > DEPASSEMENT)?;
+        let suite = (de..=p.a).take_while(|&w| trop(w) > DEPASSEMENT);
+        let dus = (0..c.l.len()).map(|k| c.travail(k));
+        Some(VueDepassement {
+            de,
+            a: suite.clone().last()?,
+            h: suite.map(trop).fold(0.0, f64::max),
+            date: (dus.filter(|i| i.fin() <= p.fin).map(|i| i.date.0)).max()?,
+        })
+    });
     Vue {
         aujourdhui: t,
         debut: c.debut,

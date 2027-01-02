@@ -1,26 +1,28 @@
-// Le bandeau sous la semaine : une semaine trop chargée, ou du travail qui ne
-// rentre plus avant son échéance. Avec un bouton pour arranger ça.
-import { agir, vue } from "./etat.js";
-import { $, dire, esc, fmt, lundi, nom, travail } from "./outils.js";
+// La phrase sous la semaine, quand tout ne rentre pas : l'app dépasse ton
+// maximum pour finir à temps, ou tes réglages laissent trop peu d'heures.
+import { vue } from "./etat.js";
+import { $, dire, esc, fmt, lundi, nom, sansPoint, travail } from "./outils.js";
+
+// « Cette semaine dépasse », « Les semaines du 1er mars au 18 avr. dépassent chacune ».
+function semaines(de, a) {
+  const debut = `du ${dire(lundi(de))}`;
+  if (de === vue.w0 && a === de + 1) return "Cette semaine et la prochaine dépassent chacune";
+  if (de < a) return `Les semaines ${debut} au ${dire(lundi(a) + 6)} dépassent chacune`;
+  return `${["Cette semaine", "La semaine prochaine"][de - vue.w0] ?? `La semaine ${debut}`} dépasse`;
+}
+
+// Une durée ne se coupe pas en bout de ligne.
+const duree = (h) => fmt(h).replaceAll(" ", "\u00a0");
 
 export function alerte() {
   let texte = "";
-  let bouton = "";
-  let faire;
   if (vue.manque) {
     const [id, h] = vue.manque;
     const i = travail(id);
-    texte = `Il manque ${fmt(h)} pour ${esc(nom(i))} avant le ${dire(i.d)}.`;
-    bouton = "Remettre en auto";
-    faire = () => agir({ type: "tout_auto" }, "Les heures sont remises en automatique.");
+    texte = `Avec tes réglages, il manque ${duree(h)} pour ${esc(nom(i))} avant le ${sansPoint(dire(i.d))}.`;
   } else if (vue.depasse) {
-    const [w, h] = vue.depasse;
-    texte = `La semaine du ${dire(lundi(w))} dépasse ton maximum de ${fmt(h)}.`;
-    bouton = "Étaler";
-    faire = () =>
-      agir({ type: "semaine", d: lundi(w), h: vue.max }, "Le surplus est réparti dans les autres semaines.");
+    const { de, a, h, date } = vue.depasse;
+    texte = `${semaines(de, a)} ton maximum de ${duree(h)}, pour finir avant le ${sansPoint(dire(date))}.`;
   }
-  const el = $("#al");
-  el.innerHTML = texte ? `<div class="al"><p>${texte}</p><button type="button">${bouton}</button></div>` : "";
-  if (texte) el.querySelector("button").addEventListener("click", faire);
+  $("#al").innerHTML = texte ? `<div class="al${vue.manque ? "" : " info"}"><p>${texte}</p></div>` : "";
 }
