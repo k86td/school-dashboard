@@ -50,6 +50,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
 5. Lance l'app (`cargo run` dans `src-tauri`). Elle s'ouvre sur « Aujourd'hui » : ce que
    le plan met aujourd'hui (« C'est fait » le note), avec − et +
    pour enlever ou ajouter 30 min à la journée, et les prochaines échéances.
+   Dans « Session », la vague commence à la session courante (1er janvier, mai ou septembre). Ce
+   que tu as noté avant reste gardé, et un travail d'avant encore à venir y est toujours.
    Si Google ou LearnHarness manque, un avis le dit dans « Session », avec le bouton pour régler ça.
 6. **Organiser** : dépose un plan de cours ou un PDF de projet (glisser-déposer ou « Choisir des
    fichiers »). L'app en garde une copie (`~/.local/share/ca.k86td.dashboard-etude/organiser/`

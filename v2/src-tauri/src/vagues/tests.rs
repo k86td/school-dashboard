@@ -2177,3 +2177,60 @@ fn la_phrase_s_arrete_aux_semaines_reglees() {
     let p = super::vue::vue(&e, t).depasse.unwrap();
     assert_eq!((p.de, p.a), (c.w0 + 1, c.w0 + 2));
 }
+
+/// Noté tout l'automne, avec un rapport d'automne encore à remettre en janvier.
+#[test]
+fn la_vague_commence_a_la_session_courante_sans_perdre_de_travail() {
+    let jour = |j: &str| Jour::lire(j).unwrap().0;
+    let e = [
+        echeance("TP 1", Sorte::Tp, "2026-12-10", &[]),
+        echeance("Rapport", Sorte::Rapport, "2027-01-15", &[]),
+        echeance("Intra", Sorte::Examen, "2027-03-05", &[]),
+    ];
+    let mut p = Plan::default();
+    suivre(&mut p, &e, None, "2026-12-01");
+    let mut etat = avec_max(p, 14.0);
+    let tp = "GEL-9999/TP 1";
+    faire(
+        &mut etat,
+        jour("2026-12-01"),
+        noter(jour("2026-12-01"), tp, 2.0),
+    );
+    let c = repartir(&etat.plan, jour("2026-12-20"));
+    assert_eq!(c.debut, jour("2026-11-30"), "en automne, l'automne est là");
+
+    let avant = etat.plan.clone();
+    suivre(&mut etat.plan, &e, None, "2027-01-02");
+    let v = super::vue::vue(&etat, jour("2027-01-02"));
+    assert_eq!((v.debut, v.w0), (jour("2026-12-28"), 0));
+    // Les deux travaux à venir sont là au complet, et rien d'ancien n'est effacé.
+    let c = repartir(&etat.plan, jour("2027-01-02"));
+    let prevu: f64 = c.x.iter().flatten().sum();
+    let reste: f64 = v.travaux.iter().filter(|i| i.actif).map(|i| i.reste).sum();
+    assert_eq!(v.travaux.iter().filter(|i| i.actif).count(), 2);
+    assert!(reste > 0.0 && proche(prevu, reste), "{prevu} {reste}");
+    assert!(v.total[0] > 0.0);
+    assert_eq!(etat.plan.faits, avant.faits);
+    assert!(etat.plan.travail(tp).is_some());
+
+    // Le lundi d'après, rien de noté encore : on peut noter hier, ou le 1er.
+    for lundi in ["2027-01-04", "2027-01-11"] {
+        let c = repartir(&etat.plan, jour(lundi));
+        assert_eq!(c.debut, jour("2026-12-28"), "{lundi}");
+    }
+    // Le 1er janvier 2029 est un lundi : hier est dans la semaine d'avant.
+    let c = repartir(&etat.plan, jour("2029-01-01"));
+    assert_eq!(c.debut, jour("2028-12-25"));
+    let neuf = repartir(&Plan::default(), jour("2027-01-11"));
+    assert_eq!(neuf.debut, jour("2027-01-11"), "rien de noté du tout");
+
+    // Plus tard, la vague garde ce qui est noté depuis le 1er janvier.
+    faire(
+        &mut etat,
+        jour("2027-01-02"),
+        noter(jour("2027-01-02"), "GEL-9999/Rapport", 1.0),
+    );
+    let c = repartir(&etat.plan, jour("2027-02-20"));
+    assert_eq!(c.debut, jour("2026-12-28"));
+    assert!(proche(c.faites[0], 1.0), "sans les heures de décembre");
+}
