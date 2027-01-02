@@ -38,6 +38,12 @@ impl Trimestre {
         Trimestre { annee, saison }
     }
 
+    /// Son premier jour : le 1er janvier, mai ou septembre.
+    pub fn debut(self) -> Jour {
+        let mois = self.saison as i64 * 4 + 1;
+        Jour::lire(&format!("{}-{mois:02}-01", self.annee)).unwrap_or_default()
+    }
+
     /// `n` trimestres plus tard, ou plus tôt.
     pub fn plus(self, n: i64) -> Trimestre {
         let rang = self.annee * 3 + self.saison as i64 + n;
@@ -142,6 +148,9 @@ mod tests {
             ("2027-09-01", "Automne 2027"),
         ] {
             assert_eq!(du(jour).to_string(), attendu);
+            let (debut, veille) = (du(jour).debut(), Jour(du(jour).debut().0 - 1));
+            assert_eq!(Trimestre::du_jour(debut), du(jour));
+            assert_eq!(Trimestre::du_jour(veille), du(jour).plus(-1));
         }
         assert!(du("2026-12-31") < du("2027-01-01"));
         assert!(du("2027-01-01") < du("2027-05-01"));

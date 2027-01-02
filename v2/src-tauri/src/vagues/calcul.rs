@@ -18,12 +18,11 @@ use std::collections::BTreeMap;
 use super::modele::{quart, Bloc, Jour, Mode, Partie, Plan, Travail};
 use super::plafond::{Depassement, Limite, Semaines};
 use super::retours;
+use crate::trimestre::Trimestre;
 
 /// Semaines montrées au plus, à partir de la première.
 const SEMAINES_MAX: usize = 40;
 const SEMAINES_MIN: usize = 6;
-/// Semaines passées montrées au plus.
-const PASSE_MAX: i64 = 20;
 /// Passes de l'ajustement au plus.
 const PASSES_MAX: usize = 160;
 
@@ -337,14 +336,16 @@ pub fn repartir(plan: &Plan, t: i64) -> Calcul {
     dater(&mut plan, t);
     attribuer_les_heures_en_plus(&mut plan, t);
 
-    // La fenêtre : du premier jour noté à la dernière échéance.
+    // La fenêtre : du premier jour noté à la dernière échéance, sans remonter
+    // avant la session d'université courante. Ce qui est noté avant reste dans
+    // le plan. Le premier jour d'une session, hier se voit encore.
     let premier = [plan.faits.keys().next(), plan.manques.keys().next()]
         .into_iter()
         .flatten()
-        .map(|d| d.0)
-        .fold(t, i64::min);
+        .fold(t, |a, d| a.min(d.0));
+    let session = Trimestre::du_jour(Jour(t)).debut().0.min(t - 1);
+    let debut = Jour(premier.max(session)).lundi().0;
     let lundi = Jour(t).lundi().0;
-    let debut = Jour(premier).lundi().0.max(lundi - 7 * PASSE_MAX);
     let derniere = plan
         .travaux
         .iter()
