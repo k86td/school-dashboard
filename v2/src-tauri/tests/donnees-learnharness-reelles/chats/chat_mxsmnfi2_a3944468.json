@@ -1,0 +1,423 @@
+{
+	"id": "chat_mxsmnfi2_a3944468",
+	"title": "Intégrales doubles et changement de variables",
+	"createdAt": "2026-09-09T14:00:00.000Z",
+	"updatedAt": "2026-09-09T14:15:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfi30",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Intégrales doubles et changement de variables"
+				}
+			],
+			"timestamp": 1788962460000
+		},
+		{
+			"id": "msg_mxsmnfi62",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi61",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  rect[Intégrale sur un rectangle] --> fubini[Théorème de Fubini] --> regions[Régions générales]\n  regions --> polaire[Coordonnées polaires] --> jacobien[Jacobien]\n  jacobien --> applications[Aires et masses]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1788962520000
+		},
+		{
+			"id": "msg_mxsmnfi63",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi61",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "rect",
+							"title": "Intégrale sur un rectangle"
+						},
+						{
+							"id": "fubini",
+							"title": "Théorème de Fubini"
+						},
+						{
+							"id": "regions",
+							"title": "Régions générales"
+						},
+						{
+							"id": "polaire",
+							"title": "Coordonnées polaires"
+						},
+						{
+							"id": "jacobien",
+							"title": "Jacobien"
+						},
+						{
+							"id": "applications",
+							"title": "Aires et masses"
+						}
+					],
+					"edges": [
+						{
+							"from": "rect",
+							"to": "fubini"
+						},
+						{
+							"from": "fubini",
+							"to": "regions"
+						},
+						{
+							"from": "regions",
+							"to": "polaire"
+						},
+						{
+							"from": "polaire",
+							"to": "jacobien"
+						},
+						{
+							"from": "jacobien",
+							"to": "applications"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1788962580000
+		},
+		{
+			"id": "msg_mxsmnfi65",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi64",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "rect",
+						"question": "Question sur rect",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1788962640000
+		},
+		{
+			"id": "msg_mxsmnfi66",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi64",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1788962700000
+		},
+		{
+			"id": "msg_mxsmnfi67",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1788962760000
+		},
+		{
+			"id": "msg_mxsmnfi69",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi68",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "fubini",
+						"question": "Question sur fubini",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1788962820000
+		},
+		{
+			"id": "msg_mxsmnfi6a",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi68",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1788962880000
+		},
+		{
+			"id": "msg_mxsmnfi6b",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1788962940000
+		},
+		{
+			"id": "msg_mxsmnfi6d",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi6c",
+					"name": "explain",
+					"arguments": {
+						"type": "check",
+						"nodeId": "regions",
+						"question": "Explique regions",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1788963000000
+		},
+		{
+			"id": "msg_mxsmnfi6e",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi6c",
+			"toolName": "explain",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1788963060000
+		},
+		{
+			"id": "msg_mxsmnfi6f",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1788963120000
+		},
+		{
+			"id": "msg_mxsmnfi6h",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi6g",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "polaire",
+						"question": "Question sur polaire",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1788963180000
+		},
+		{
+			"id": "msg_mxsmnfi6i",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi6g",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1788963240000
+		},
+		{
+			"id": "msg_mxsmnfi6j",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1788963300000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "rect",
+				"title": "Intégrale sur un rectangle"
+			},
+			{
+				"id": "fubini",
+				"title": "Théorème de Fubini"
+			},
+			{
+				"id": "regions",
+				"title": "Régions générales"
+			},
+			{
+				"id": "polaire",
+				"title": "Coordonnées polaires"
+			},
+			{
+				"id": "jacobien",
+				"title": "Jacobien"
+			},
+			{
+				"id": "applications",
+				"title": "Aires et masses"
+			}
+		],
+		"edges": [
+			{
+				"from": "rect",
+				"to": "fubini"
+			},
+			{
+				"from": "fubini",
+				"to": "regions"
+			},
+			{
+				"from": "regions",
+				"to": "polaire"
+			},
+			{
+				"from": "polaire",
+				"to": "jacobien"
+			},
+			{
+				"from": "jacobien",
+				"to": "applications"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

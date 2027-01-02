@@ -1,0 +1,692 @@
+/* Material Design 3 (m3.material.io, version Expressive de 2026) : rôles de
+   couleur tirés de la graine #4C7A4E (vert), schéma « tonal spot » de
+   material-color-utilities ; échelle typographique, formes et mesures des
+   composants selon les jetons officiels (md.comp.*). Thème clair par défaut,
+   sombre selon le système, ou forcé dans Réglages (data-theme). */
+:root {
+  --md-primary: #38693c;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #b9f0b7;
+  --md-on-primary-container: #205026;
+  --md-secondary: #526350;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #d4e8d0;
+  --md-on-secondary-container: #3a4b39;
+  --md-tertiary: #39656c;
+  --md-tertiary-container: #bcebf2;
+  --md-on-tertiary-container: #1f4d53;
+  --md-error: #ba1a1a;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #93000a;
+  --md-surface: #f7fbf2;
+  --md-on-surface: #181d18;
+  --md-on-surface-variant: #424940;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f1f5ec;
+  --md-surface-container: #ebefe6;
+  --md-surface-container-high: #e6e9e1;
+  --md-surface-container-highest: #e0e4db;
+  --md-outline: #72796f;
+  --md-outline-variant: #c2c9bd;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="clair"]) {
+    --md-primary: #9ed49d;
+    --md-on-primary: #043912;
+    --md-primary-container: #205026;
+    --md-on-primary-container: #b9f0b7;
+    --md-secondary: #b9ccb5;
+    --md-on-secondary: #243424;
+    --md-secondary-container: #3a4b39;
+    --md-on-secondary-container: #d4e8d0;
+    --md-tertiary: #a1ced6;
+    --md-tertiary-container: #1f4d53;
+    --md-on-tertiary-container: #bcebf2;
+    --md-error: #ffb4ab;
+    --md-error-container: #93000a;
+    --md-on-error-container: #ffdad6;
+    --md-surface: #101410;
+    --md-on-surface: #e0e4db;
+    --md-on-surface-variant: #c2c9bd;
+    --md-surface-container-lowest: #0b0f0b;
+    --md-surface-container-low: #181d18;
+    --md-surface-container: #1c211b;
+    --md-surface-container-high: #272b26;
+    --md-surface-container-highest: #313630;
+    --md-outline: #8c9389;
+    --md-outline-variant: #424940;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="sombre"] {
+  --md-primary: #9ed49d;
+  --md-on-primary: #043912;
+  --md-primary-container: #205026;
+  --md-on-primary-container: #b9f0b7;
+  --md-secondary: #b9ccb5;
+  --md-on-secondary: #243424;
+  --md-secondary-container: #3a4b39;
+  --md-on-secondary-container: #d4e8d0;
+  --md-tertiary: #a1ced6;
+  --md-tertiary-container: #1f4d53;
+  --md-on-tertiary-container: #bcebf2;
+  --md-error: #ffb4ab;
+  --md-error-container: #93000a;
+  --md-on-error-container: #ffdad6;
+  --md-surface: #101410;
+  --md-on-surface: #e0e4db;
+  --md-on-surface-variant: #c2c9bd;
+  --md-surface-container-lowest: #0b0f0b;
+  --md-surface-container-low: #181d18;
+  --md-surface-container: #1c211b;
+  --md-surface-container-high: #272b26;
+  --md-surface-container-highest: #313630;
+  --md-outline: #8c9389;
+  --md-outline-variant: #424940;
+  color-scheme: dark;
+}
+
+/* Typographie MD3 (Roboto si présent, sinon la police du système). */
+:root {
+  /* Élévation niveau 1 (cartes élevées). */
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 30%), 0 1px 3px 1px rgb(0 0 0 / 15%);
+  --police: "Roboto", "Noto Sans", system-ui, sans-serif;
+  --forme-s: 8px;
+  --forme-m: 12px;
+  --forme-l: 16px;
+  --forme-xl: 28px;
+}
+[hidden] {
+  display: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 400 14px/20px var(--police);
+  letter-spacing: 0.25px;
+  color: var(--md-on-surface);
+  background: var(--md-surface);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+/* Barre du haut (top app bar, petite) et barre de navigation du bas. */
+.barre-haut {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 64px;
+  padding: 0 16px;
+  background: var(--md-surface);
+}
+.barre-haut h1 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 400;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 16px 88px;
+}
+.barre-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  /* Barre de navigation flexible : 64 dp, indicateur 56 × 32. */
+  height: 64px;
+  background: var(--md-surface-container);
+}
+.barre-nav button {
+  flex: 0 1 8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font: 500 12px/16px var(--police);
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.barre-nav .indicateur {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: 16px;
+  transition: background 0.2s;
+}
+.barre-nav button:hover .indicateur {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+.barre-nav button[aria-current="page"] {
+  color: var(--md-secondary);
+}
+.barre-nav button[aria-current="page"] .indicateur {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.icone {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  flex: none;
+}
+.icone.grande {
+  width: 40px;
+  height: 40px;
+  color: var(--md-primary);
+}
+
+/* Textes. */
+.titre-section {
+  margin: 24px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  color: var(--md-primary);
+}
+.carte > .titre-section:first-child {
+  margin-top: 0;
+}
+.titre-moyen {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0.15px;
+}
+.support {
+  color: var(--md-on-surface-variant);
+}
+.petit {
+  font-size: 12px;
+  line-height: 16px;
+}
+.erreur {
+  color: var(--md-error);
+}
+
+/* Cartes. */
+.carte {
+  display: block;
+  margin: 0 0 12px;
+  padding: 16px;
+  border-radius: var(--forme-m);
+  background: var(--md-surface-container-low);
+}
+.carte.vide {
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+/* Boutons MD3 : plein, tonal, texte. */
+button,
+.bouton {
+  font: 500 14px/20px var(--police);
+  letter-spacing: 0.1px;
+}
+.bouton,
+.barre-nav ~ * button {
+  cursor: pointer;
+}
+.bouton,
+.liste button,
+#documents button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--md-primary);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bouton.plein,
+button.plein,
+#documents button.plein {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.bouton.tonal,
+button.tonal,
+#documents button.tonal {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.bouton.texte,
+button.texte {
+  padding: 0 12px;
+}
+/* Couche d'état au survol et à l'appui. */
+.bouton::after,
+.liste button::after,
+#documents button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.bouton:hover::after,
+.liste button:hover::after,
+#documents button:hover::after {
+  opacity: 0.08;
+}
+.bouton:active::after,
+.liste button:active::after,
+#documents button:active::after {
+  opacity: 0.12;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--md-secondary);
+  outline-offset: 2px;
+}
+.bouton input[type="file"] {
+  display: none;
+}
+
+/* Champs : outlined text field Expressive. Étiquette dans le champ, en haut
+   (body small), texte en body large, coins de 12 dp, contour outline-variant,
+   contour primary de 2 dp au focus. 8 + 16 + 24 + 8 = 56 dp de haut. */
+.champ {
+  display: block;
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  cursor: text;
+}
+.champ:focus-within {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -1px;
+}
+.etiquette-champ {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+  color: var(--md-on-surface-variant);
+}
+.champ input,
+.champ select {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--md-on-surface);
+  font: 400 16px/24px var(--police);
+  letter-spacing: 0.5px;
+  caret-color: var(--md-primary);
+}
+.champ input:focus,
+.champ select:focus {
+  outline: none;
+}
+.champ input::placeholder {
+  color: var(--md-on-surface-variant);
+}
+select option {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+.rangee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.rangee .champ {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.rangee.fin {
+  justify-content: flex-end;
+  align-items: center;
+}
+.rangee.fin .support {
+  flex: 1;
+}
+
+/* Bannières : un avis (Google ou LearnHarness manque), un sigle à donner. */
+.banniere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 16px;
+  border-radius: var(--forme-m);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+/* Organiser : zone de dépôt, cartes de document, propositions. */
+.zone-depot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 24px 16px;
+  text-align: center;
+  border: 2px dashed var(--md-outline-variant);
+  background: transparent;
+}
+.zone-depot .rangee {
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+}
+#page-organiser.survol .zone-depot {
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+}
+#documents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.doc {
+  margin: 0 0 12px;
+  padding: 16px 16px 8px;
+  border-radius: var(--forme-m);
+  background: var(--md-surface-container-low);
+  box-shadow: var(--elevation-1);
+}
+.doc .entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.doc .titre {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.etat {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: var(--forme-s);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+}
+.etat.fini {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.etat.erreur {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+.etat.en_cours::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--md-primary);
+  animation: pulse 1s infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.2;
+  }
+}
+.doc .resume {
+  margin-top: 8px;
+  color: var(--md-on-surface-variant);
+}
+.doc .message-erreur {
+  margin-top: 8px;
+  color: var(--md-error);
+}
+.sous-titre {
+  margin: 16px 0 4px;
+  font-weight: 500;
+  color: var(--md-primary);
+}
+.liste,
+.propositions,
+.doc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.propositions li,
+.liste li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.propositions li:last-child,
+.liste li:last-child {
+  border-bottom: 0;
+}
+.propositions .icone {
+  color: var(--md-on-surface-variant);
+}
+.propositions li {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.propositions div.texte {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.liste span.texte {
+  flex: 1;
+  min-width: 0;
+}
+.propositions .titre-ligne {
+  font-size: 16px;
+  line-height: 24px;
+}
+.propositions .boutons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.propositions .boutons button {
+  padding: 0 12px;
+}
+.propositions li.fait .icone {
+  color: var(--md-primary);
+}
+.propositions li.passee {
+  opacity: 0.6;
+}
+.etiquette-choix {
+  flex: none;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.doc .tout {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.doc .manque li {
+  padding: 4px 0 4px 16px;
+  position: relative;
+}
+.doc .manque li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--md-tertiary);
+}
+.doc details {
+  margin-top: 8px;
+}
+.doc summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  color: var(--md-primary);
+  cursor: pointer;
+}
+.doc details li {
+  padding: 4px 0;
+}
+.doc .id {
+  display: inline-block;
+  min-width: 2.2em;
+  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.doc .actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Réglages : boutons segmentés pour le thème. */
+.segments {
+  display: flex;
+  border: 1px solid var(--md-outline);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.segments label {
+  flex: 1;
+  position: relative;
+}
+.segments label + label {
+  border-left: 1px solid var(--md-outline);
+}
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+.segments span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.segments input:checked + span {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.segments input:checked + span::before {
+  content: "✓";
+  margin-right: 8px;
+}
+.segments input:focus-visible + span {
+  outline: 3px solid var(--md-secondary);
+  outline-offset: -3px;
+}
+#google {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Liste déroulante au style MD3 (sans le rendu natif de GTK). */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 24px !important;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 5px) 10px, 100% 10px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.doc summary {
+  list-style: none;
+}
+.doc summary::-webkit-details-marker {
+  display: none;
+}
+.doc summary::before {
+  content: "▸";
+  width: 1.2em;
+}
+.doc details[open] summary::before {
+  content: "▾";
+}
+/* Dès qu'un document est là, la zone de dépôt se fait petite. */
+.zone-depot.compacte {
+  padding: 12px 16px;
+}
+.zone-depot.compacte > svg,
+.zone-depot.compacte > .titre-moyen,
+.zone-depot.compacte > .support:not(.erreur) {
+  display: none;
+}
+.zone-depot.compacte .rangee {
+  margin-top: 0;
+}
+.champ input[type="number"]::-webkit-inner-spin-button,
+.champ input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.erreur {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-error);
+}
+.propositions .changement {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-tertiary);
+}
+.champ input[type="date"]::-webkit-calendar-picker-indicator,
+.champ input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0.7;
+}

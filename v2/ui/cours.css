@@ -1,0 +1,70 @@
+/* « Organiser » : les cours par session d'université (voir cours.js). */
+#trimestres {
+  margin-top: 8px;
+}
+.trimestre .tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  list-style: none;
+}
+section.trimestre > .tete {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.trimestre summary {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.trimestre summary > * {
+  flex: none;
+}
+.trimestre summary .support {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trimestre summary::-webkit-details-marker {
+  display: none;
+}
+.trimestre summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.trimestre[open] summary::after {
+  transform: rotate(225deg);
+}
+.trimestre[open] summary .support {
+  display: none;
+}
+.trimestre .liste li {
+  padding: 0;
+}
+/* Toute la rangée se touche, comme une ligne de liste et non un bouton. */
+.trimestre .liste button {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-radius: var(--forme-s);
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.trimestre .dot {
+  flex: none;
+  background: var(--md-outline-variant);
+}
+.trimestre .texte > * {
+  display: block;
+}

@@ -66,6 +66,19 @@ Un problème est **bloquant** s'il montre un comportement fautif avec les étape
 
 Les deux captures utilisent les mêmes données, la même date et le même navigateur, pour que seul le code puisse faire bouger un pixel. Si 0 écran a bougé, la PR ne demande rien à Tristan pour l'UI.
 
+## Garder l'app fluide
+
+Dans l'app d'étude, `node v2/outils/perf.mjs` joue les mêmes gestes sur les mêmes données fictives et rend les chiffres. Les mots du tableau sont expliqués dans `v2/README.md`.
+
+| Mesure | Règle |
+| --- | --- |
+| PR à mesurer | toutes celles qui touchent `v2/ui` ou `v2/src-tauri/src` |
+| Lancements | 5 avant et 5 après, sur la même machine, sans autre travail en cours |
+| Un chiffre a changé | si les plages (min à max) ne se touchent pas et si l'écart est de 20 % ou plus, et d'au moins 2 |
+| Dans la PR | le tableau d'après, puis celui des changements |
+
+Pas encore de seuil à respecter : Tristan le choisira à partir des tableaux des PR.
+
 ## Organiser le repo
 
 | Mesure | Seuil |
@@ -86,6 +99,7 @@ Chaque PR contient ce tableau rempli :
 | Couverture des lignes modifiées | |
 | Problèmes bloquants trouvés / encore ouverts | |
 | Écrans capturés / modifiés | |
+| Chiffres de performance meilleurs / pires | |
 
 Une mesure qui ne s'applique pas s'écrit « s. o. » avec la raison.
 

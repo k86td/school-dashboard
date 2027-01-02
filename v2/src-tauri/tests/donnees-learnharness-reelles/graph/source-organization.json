@@ -1,0 +1,79 @@
+{
+	"version": 1,
+	"folders": [
+		{
+			"id": "folder_1eee51b3-140c-4341-ad99-4ad24a82f562",
+			"createdAt": "2026-12-18T06:48:44.870Z",
+			"name": "Automne 2026",
+			"parentId": null
+		},
+		{
+			"id": "folder_4ba739c2-6722-4a75-ae39-607b12d6bb25",
+			"createdAt": "2026-12-18T06:48:44.871Z",
+			"name": "Math2",
+			"parentId": "folder_1eee51b3-140c-4341-ad99-4ad24a82f562"
+		},
+		{
+			"id": "folder_339925e3-535b-4d83-b7de-2d34d6a5e121",
+			"createdAt": "2026-12-18T06:48:44.874Z",
+			"name": "Circuits",
+			"parentId": "folder_1eee51b3-140c-4341-ad99-4ad24a82f562"
+		},
+		{
+			"id": "folder_5a262e1d-35bf-414d-99fb-995e45e2c6e9",
+			"createdAt": "2026-12-18T06:48:44.876Z",
+			"name": "Mesures",
+			"parentId": "folder_1eee51b3-140c-4341-ad99-4ad24a82f562"
+		},
+		{
+			"id": "folder_1972dc72-e30e-4993-b4d2-464e23cccb15",
+			"createdAt": "2026-12-18T06:48:44.877Z",
+			"name": "OSA",
+			"parentId": "folder_1eee51b3-140c-4341-ad99-4ad24a82f562"
+		},
+		{
+			"id": "folder_e3d1bdbd-4a3b-4519-9ce3-b3f91118f58d",
+			"createdAt": "2026-12-18T06:48:44.878Z",
+			"name": "Logique",
+			"parentId": "folder_1eee51b3-140c-4341-ad99-4ad24a82f562"
+		},
+		{
+			"id": "folder_5c33c590-2a07-4af3-9a4c-e81435138f53",
+			"createdAt": "2026-12-18T06:48:44.879Z",
+			"name": "Hiver 2027",
+			"parentId": null
+		}
+	],
+	"placements": {
+		"chat_mxsmnfi2_a3944468": {
+			"folderId": "folder_4ba739c2-6722-4a75-ae39-607b12d6bb25"
+		},
+		"chat_mxsmnfi8_432f94c6": {
+			"folderId": "folder_4ba739c2-6722-4a75-ae39-607b12d6bb25"
+		},
+		"chat_mxsmnfi9_1c310e75": {
+			"folderId": "folder_4ba739c2-6722-4a75-ae39-607b12d6bb25"
+		},
+		"chat_mxsmnfi9_c57c6e29": {
+			"folderId": "folder_339925e3-535b-4d83-b7de-2d34d6a5e121"
+		},
+		"chat_mxsmnfia_8e35ae39": {
+			"folderId": "folder_339925e3-535b-4d83-b7de-2d34d6a5e121"
+		},
+		"chat_mxsmnfib_3d8fd721": {
+			"folderId": "folder_339925e3-535b-4d83-b7de-2d34d6a5e121"
+		},
+		"chat_mxsmnfib_f7d6a800": {
+			"folderId": "folder_5a262e1d-35bf-414d-99fb-995e45e2c6e9"
+		},
+		"chat_mxsmnfic_ae27bab6": {
+			"folderId": "folder_5a262e1d-35bf-414d-99fb-995e45e2c6e9"
+		},
+		"chat_mxsmnfic_7c5b4d3e": {
+			"folderId": "folder_1972dc72-e30e-4993-b4d2-464e23cccb15"
+		},
+		"chat_mxsmnfid_545c6650": {
+			"folderId": "folder_e3d1bdbd-4a3b-4519-9ce3-b3f91118f58d"
+		}
+	}
+}

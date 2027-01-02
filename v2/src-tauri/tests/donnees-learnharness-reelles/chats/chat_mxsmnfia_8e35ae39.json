@@ -1,0 +1,292 @@
+{
+	"id": "chat_mxsmnfia_8e35ae39",
+	"title": "Analyse nodale et maillage",
+	"createdAt": "2026-09-13T11:06:00.000Z",
+	"updatedAt": "2026-09-13T11:15:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfia2h",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Analyse nodale et maillage"
+				}
+			],
+			"timestamp": 1789297620000
+		},
+		{
+			"id": "msg_mxsmnfia2j",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfia2i",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph TD\n  kcl[Loi des noeuds] --> nodale[Analyse nodale] --> supernoeud[Supernoeud]\n  kvl[Loi des mailles] --> maillage[Analyse par maillage] --> supermaille[Supermaille]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789297680000
+		},
+		{
+			"id": "msg_mxsmnfia2k",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfia2i",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "kcl",
+							"title": "Loi des noeuds"
+						},
+						{
+							"id": "nodale",
+							"title": "Analyse nodale"
+						},
+						{
+							"id": "supernoeud",
+							"title": "Supernoeud"
+						},
+						{
+							"id": "kvl",
+							"title": "Loi des mailles"
+						},
+						{
+							"id": "maillage",
+							"title": "Analyse par maillage"
+						},
+						{
+							"id": "supermaille",
+							"title": "Supermaille"
+						}
+					],
+					"edges": [
+						{
+							"from": "kcl",
+							"to": "nodale"
+						},
+						{
+							"from": "nodale",
+							"to": "supernoeud"
+						},
+						{
+							"from": "kvl",
+							"to": "maillage"
+						},
+						{
+							"from": "maillage",
+							"to": "supermaille"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789297740000
+		},
+		{
+			"id": "msg_mxsmnfia2m",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfia2l",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "kcl",
+						"question": "Question sur kcl",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789297800000
+		},
+		{
+			"id": "msg_mxsmnfia2n",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfia2l",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789297860000
+		},
+		{
+			"id": "msg_mxsmnfia2o",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789297920000
+		},
+		{
+			"id": "msg_mxsmnfia2q",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfia2p",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "nodale",
+						"question": "Question sur nodale",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789297980000
+		},
+		{
+			"id": "msg_mxsmnfia2r",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfia2p",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789298040000
+		},
+		{
+			"id": "msg_mxsmnfia2s",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789298100000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "kcl",
+				"title": "Loi des noeuds"
+			},
+			{
+				"id": "nodale",
+				"title": "Analyse nodale"
+			},
+			{
+				"id": "supernoeud",
+				"title": "Supernoeud"
+			},
+			{
+				"id": "kvl",
+				"title": "Loi des mailles"
+			},
+			{
+				"id": "maillage",
+				"title": "Analyse par maillage"
+			},
+			{
+				"id": "supermaille",
+				"title": "Supermaille"
+			}
+		],
+		"edges": [
+			{
+				"from": "kcl",
+				"to": "nodale"
+			},
+			{
+				"from": "nodale",
+				"to": "supernoeud"
+			},
+			{
+				"from": "kvl",
+				"to": "maillage"
+			},
+			{
+				"from": "maillage",
+				"to": "supermaille"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

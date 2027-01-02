@@ -1,0 +1,490 @@
+{
+	"id": "chat_mxsmnfi9_c57c6e29",
+	"title": "Thévenin et Norton",
+	"createdAt": "2026-09-12T10:48:00.000Z",
+	"updatedAt": "2026-09-12T11:06:00.000Z",
+	"messages": [
+		{
+			"id": "msg_mxsmnfi91t",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Je veux étudier : Thévenin et Norton"
+				}
+			],
+			"timestamp": 1789210140000
+		},
+		{
+			"id": "msg_mxsmnfi91v",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Voici le plan."
+				},
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi91u",
+					"name": "plan_init",
+					"arguments": {
+						"mermaid": "graph LR\n  sources[Sources indépendantes] --> thevenin[Équivalent de Thévenin]\n  sources --> norton[Équivalent de Norton]\n  thevenin --> transfo[Transformation de sources]\n  norton --> transfo\n  transfo --> puissance[Transfert maximal de puissance]"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789210200000
+		},
+		{
+			"id": "msg_mxsmnfi91w",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi91u",
+			"toolName": "plan_init",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"ok": true,
+				"tree": {
+					"nodes": [
+						{
+							"id": "sources",
+							"title": "Sources indépendantes"
+						},
+						{
+							"id": "thevenin",
+							"title": "Équivalent de Thévenin"
+						},
+						{
+							"id": "norton",
+							"title": "Équivalent de Norton"
+						},
+						{
+							"id": "transfo",
+							"title": "Transformation de sources"
+						},
+						{
+							"id": "puissance",
+							"title": "Transfert maximal de puissance"
+						}
+					],
+					"edges": [
+						{
+							"from": "sources",
+							"to": "thevenin"
+						},
+						{
+							"from": "sources",
+							"to": "norton"
+						},
+						{
+							"from": "thevenin",
+							"to": "transfo"
+						},
+						{
+							"from": "norton",
+							"to": "transfo"
+						},
+						{
+							"from": "transfo",
+							"to": "puissance"
+						}
+					],
+					"version": 1
+				}
+			},
+			"isError": false,
+			"timestamp": 1789210260000
+		},
+		{
+			"id": "msg_mxsmnfi91y",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi91x",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "sources",
+						"question": "Question sur sources",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789210320000
+		},
+		{
+			"id": "msg_mxsmnfi91z",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi91x",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789210380000
+		},
+		{
+			"id": "msg_mxsmnfi920",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789210440000
+		},
+		{
+			"id": "msg_mxsmnfi922",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi921",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "thevenin",
+						"question": "Question sur thevenin",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789210500000
+		},
+		{
+			"id": "msg_mxsmnfi923",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi921",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789210560000
+		},
+		{
+			"id": "msg_mxsmnfi924",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789210620000
+		},
+		{
+			"id": "msg_mxsmnfi926",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi925",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "norton",
+						"question": "Question sur norton",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789210680000
+		},
+		{
+			"id": "msg_mxsmnfi927",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi925",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789210740000
+		},
+		{
+			"id": "msg_mxsmnfi928",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789210800000
+		},
+		{
+			"id": "msg_mxsmnfi92a",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi929",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "transfo",
+						"question": "Question sur transfo",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789210860000
+		},
+		{
+			"id": "msg_mxsmnfi92b",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi929",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789210920000
+		},
+		{
+			"id": "msg_mxsmnfi92c",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789210980000
+		},
+		{
+			"id": "msg_mxsmnfi92e",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "toolCall",
+					"id": "call_mxsmnfi92d",
+					"name": "quiz",
+					"arguments": {
+						"type": "check",
+						"nodeId": "puissance",
+						"question": "Question sur puissance",
+						"options": [
+							{
+								"label": "A"
+							},
+							{
+								"label": "B"
+							}
+						],
+						"correctAnswer": "A",
+						"explanation": "…"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "openrouter",
+			"model": "test",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"stopReason": "toolUse",
+			"timestamp": 1789211040000
+		},
+		{
+			"id": "msg_mxsmnfi92f",
+			"role": "toolResult",
+			"toolCallId": "call_mxsmnfi92d",
+			"toolName": "quiz",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"details": {
+				"answer": "A",
+				"correct": true
+			},
+			"isError": false,
+			"timestamp": 1789211100000
+		},
+		{
+			"id": "msg_mxsmnfi92g",
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "ok"
+				}
+			],
+			"timestamp": 1789211160000
+		}
+	],
+	"tree": {
+		"nodes": [
+			{
+				"id": "sources",
+				"title": "Sources indépendantes"
+			},
+			{
+				"id": "thevenin",
+				"title": "Équivalent de Thévenin"
+			},
+			{
+				"id": "norton",
+				"title": "Équivalent de Norton"
+			},
+			{
+				"id": "transfo",
+				"title": "Transformation de sources"
+			},
+			{
+				"id": "puissance",
+				"title": "Transfert maximal de puissance"
+			}
+		],
+		"edges": [
+			{
+				"from": "sources",
+				"to": "thevenin"
+			},
+			{
+				"from": "sources",
+				"to": "norton"
+			},
+			{
+				"from": "thevenin",
+				"to": "transfo"
+			},
+			{
+				"from": "norton",
+				"to": "transfo"
+			},
+			{
+				"from": "transfo",
+				"to": "puissance"
+			}
+		],
+		"version": 1
+	},
+	"version": 2
+}

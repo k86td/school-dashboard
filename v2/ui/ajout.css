@@ -1,0 +1,271 @@
+/* « Ajouter des heures » et « Révisions courtes » : une bande basse, sans voile. La vague et la semaine
+   restent visibles au-dessus. */
+.bande {
+  position: fixed;
+  z-index: 7;
+  inset: auto 8px 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  max-width: 1100px;
+  max-height: 78dvh;
+  margin: auto;
+  padding: 6px 16px 10px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line), 0 6px 28px rgb(0 0 0 / 32%);
+  animation: a-monte 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.bande[hidden],
+.bande-choix[hidden] {
+  display: none;
+}
+.bande:focus {
+  outline: 0;
+}
+@keyframes a-monte {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+.bande-phrase {
+  font-size: 19px;
+  line-height: 38px;
+}
+.bande-phrase > span {
+  white-space: nowrap;
+}
+/* Un mot à toucher : souligné de points. */
+.vg .bande-phrase button {
+  display: inline-block;
+  max-width: calc(100% - 10px);
+  min-height: 0;
+  margin: 0 -2px;
+  padding: 5px 2px 4px;
+  border-radius: 8px 8px 0 0;
+  font-size: inherit;
+  line-height: 1.25;
+  text-align: start;
+  white-space: normal;
+  color: var(--pri);
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 1px 100% / 6px 4px repeat-x;
+}
+.vg .bande-phrase button:hover {
+  background-color: color-mix(in srgb, var(--pri) 9%, transparent);
+}
+.vg .bande-phrase [aria-expanded="true"] {
+  color: var(--onpc);
+  background-color: var(--pc);
+}
+.bande-boutons {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.vg .bande-boutons button {
+  font-size: 14px;
+}
+.bande-choix {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0 4px;
+}
+#a-choix > p {
+  flex: 1 0 100%;
+}
+.vg .bande-choix input[type="range"] {
+  flex: 0 1 420px;
+}
+.vg .bande-choix .chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  font-weight: 400;
+}
+.vg .bande-choix .chip:hover {
+  border-color: var(--pri);
+}
+#a-choix .chip .s {
+  font-size: 13px;
+}
+.vg .bande-choix [aria-pressed="true"] {
+  font-weight: 500;
+}
+#a-choix [aria-pressed="true"] .s {
+  color: inherit;
+}
+.a-sem {
+  display: flex;
+  gap: 5px;
+}
+#a-choix .a-sem .chip {
+  justify-content: center;
+  gap: 3px;
+  width: 50px;
+  padding: 0;
+}
+.a-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 6px;
+  font-size: 14px;
+}
+.vg .a-date input {
+  width: auto;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+}
+@media (pointer: fine) {
+  .vg .bande :is(.bande-boutons, .bande-choix) button,
+  .vg .bande .a-date input,
+  .bande :is(.bande-boutons, .bande-choix) button,
+  .bande .a-date input {
+    min-height: 36px;
+    font-size: 14px;
+  }
+}
+.bande-bilan {
+  grid-column: 1 / -1;
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+.bande-bilan b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Les jours ajoutés, sous la vague et à la même échelle. */
+#a-jours {
+  position: relative;
+  height: 30px;
+}
+#a-jours::before {
+  content: "";
+  position: absolute;
+  inset: 14px 0 auto var(--x0);
+  height: 2px;
+  background: radial-gradient(circle, var(--ink2) 1px, transparent 1.3px) 0 0 / 6px 2px repeat-x;
+  opacity: 0.6;
+}
+#a-jours > p {
+  position: absolute;
+  top: 5px;
+  right: calc(100% - var(--x0) + 8px);
+  font-size: 13px;
+  white-space: nowrap;
+}
+#a-jours i {
+  position: absolute;
+  top: 15px;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1.5px var(--sky);
+  pointer-events: none;
+}
+#a-jours.serre i {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+}
+.vg #a-fin {
+  position: absolute;
+  top: 0;
+  height: 30px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#a-fin::-webkit-slider-runnable-track {
+  height: 30px;
+  background: none;
+}
+#a-fin::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 30px;
+  background: linear-gradient(var(--pri), var(--pri)) center / 4px 24px no-repeat;
+  cursor: ew-resize;
+}
+
+/* Pendant ce temps, la page montre l'effet, sans ses autres réglages. */
+.regle #mer {
+  height: var(--mer);
+}
+.regle :is(#poi, #pj, #mini, .aide),
+.regle .mer .rang > :not(#leg),
+.regle .leg.bas,
+.regle #al {
+  display: none;
+}
+.regle .cols {
+  visibility: hidden;
+}
+#mer-svg .ecart {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--ink);
+  stroke: var(--sky);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.hd em {
+  height: 18px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--pri);
+}
+
+@media (max-width: 699px) {
+  .bande {
+    inset: auto 0 0;
+    align-items: center;
+    border-radius: 20px 20px 0 0;
+  }
+  .bande-phrase {
+    grid-column: 1 / -1;
+    font-size: 18px;
+    line-height: 36px;
+  }
+  .bande-boutons {
+    grid-area: auto;
+  }
+  .bande-bilan {
+    grid-column: 1;
+    line-height: 18px;
+  }
+  .bande-bilan .detail,
+  #a-jours > p,
+  .regle #leg,
+  .regle .sem .rang .s {
+    display: none;
+  }
+  .regle .sem .rang b {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .a-sem {
+    flex: 1 0 100%;
+  }
+  #a-choix .a-sem .chip {
+    flex: 1;
+    width: auto;
+  }
+}

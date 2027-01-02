@@ -1,0 +1,214 @@
+/* Après une révision : ce qui en est resté. Le panneau se déplie sous son nom. */
+.auj-retour {
+  margin-bottom: 12px;
+}
+.auj-retour .nom > :last-child {
+  flex: none;
+}
+.rvl [data-retour] {
+  flex: 1 1 100%;
+}
+.retro {
+  display: grid;
+  grid-template-rows: 0fr;
+  max-width: 720px;
+  --fond-fiche: var(--card);
+  scroll-margin-bottom: 84px;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.retro.ouvert {
+  grid-template-rows: 1fr;
+}
+.retro .dedans {
+  overflow: hidden;
+  visibility: hidden;
+  padding: 0 10px;
+  transition: visibility 0s 0.3s;
+}
+/* Visible dès le début : le clavier va tout de suite à la barre. */
+.retro.ouvert .dedans {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.quest {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 32px;
+}
+.quest output {
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.retro .gli input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 36px;
+  opacity: 0;
+  cursor: pointer;
+}
+.retro .gli :is(.plein, b) {
+  transition: width 0.3s cubic-bezier(0.2, 0, 0, 1), left 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.retro.tire .gli :is(.plein, b) {
+  transition: none;
+}
+/* Rien de dit encore : la barre attend, à moitié pleine. */
+.gli.libre .plein {
+  opacity: 0.25;
+}
+.gli.libre b {
+  background: var(--fond-fiche);
+}
+.reperes {
+  display: flex;
+  justify-content: space-between;
+  margin: -6px -8px 0;
+}
+.reperes button {
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.suite {
+  min-height: 48px;
+  padding-top: 4px;
+}
+.retro .bas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 6px -10px 0;
+}
+.retro .note {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0 10px;
+}
+.retro:not(.notee) .note,
+.retro.notee [data-a="note"] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .retro,
+  .retro .dedans,
+  .retro .gli :is(.plein, b) {
+    transition: none;
+  }
+}
+.fois q {
+  quotes: "«\a0" "\a0»";
+  color: var(--ink);
+}
+/* Le fil du chapitre : `--x` place chaque marque, en %. */
+.fil {
+  position: relative;
+  height: 58px;
+  margin-top: 8px;
+}
+.fil::before {
+  content: "";
+  position: absolute;
+  inset: 27px 0 auto;
+  height: 2px;
+  background: radial-gradient(circle, var(--ink2) 1px, transparent 1.3px) 0 0 / 6px 2px repeat-x;
+  opacity: 0.6;
+}
+.fil > * {
+  position: absolute;
+  top: 28px;
+  left: var(--x);
+  transform: translate(-50%, -50%);
+}
+.fil u {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--c);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.fil .point,
+.fil s {
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid var(--c);
+  border-radius: 50%;
+  background: var(--fond-fiche);
+}
+.fil s {
+  border: 1.5px dashed var(--c);
+  background: none;
+}
+.fil .fini,
+.fil .proche {
+  background: var(--c);
+}
+.fil .proche {
+  z-index: 1;
+  width: 17px;
+  height: 17px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent);
+}
+.fil .parti {
+  opacity: 0;
+  scale: 0.2;
+}
+.fil :is(em, span) {
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-style: normal;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.fil em {
+  top: 9px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.fil span {
+  top: 48px;
+}
+/* La date de la prochaine ne couvre pas les mots des deux bouts. */
+.fil .quand {
+  left: clamp(136px, var(--x), 100% - 118px);
+}
+.fil .tete {
+  transform: translate(0, -50%);
+}
+.fil .bout {
+  transform: translate(-100%, -50%);
+}
+.fil .auj {
+  width: 2.5px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--pri);
+}
+.fil .fin {
+  height: 26px;
+  border-left: 2px dotted var(--ink);
+}
+.fil :is(.point, .quand) {
+  transition: left 0.3s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s, scale 0.2s;
+}
+.retro.tire .fil :is(.point, .quand) {
+  transition-duration: 0.1s;
+}
+@media (max-width: 699px) {
+  .fil .tete {
+    display: none;
+  }
+  .fil .quand {
+    left: clamp(28px, var(--x), 100% - 118px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fil :is(.point, .quand) {
+    transition: none;
+  }
+}
