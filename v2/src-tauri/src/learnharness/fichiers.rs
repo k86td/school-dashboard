@@ -22,7 +22,8 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{sigle, DossierANommer, Genre, Lecture, Progression, Session, Source};
+use super::{sigle, DossierANommer, DossierDeCours, Genre, Lecture, Progression, Session, Source};
+use crate::trimestre::Trimestre;
 
 /// Lit le dossier de données de LearnHarness (celui de LH_DATA_DIR).
 pub struct FichiersLocaux {
@@ -65,9 +66,11 @@ impl FichiersLocaux {
         sessions.sort_by(|a, b| b.modifiee.cmp(&a.modifiee).then_with(|| a.id.cmp(&b.id)));
         let mut a_nommer: Vec<DossierANommer> = Vec::new();
         let mut noms_cours = HashMap::new();
+        let mut cours = Vec::new();
         if let Some(org) = &org {
             let dossiers: HashMap<&str, &Dossier> =
                 org.folders.iter().map(|d| (d.id.as_str(), d)).collect();
+            cours = dossiers_de_cours(&org.folders, &dossiers, &self.sigles);
             for s in &mut sessions {
                 let depart = org
                     .placements
@@ -95,6 +98,7 @@ impl FichiersLocaux {
             dossier,
             nb_dossiers: org.as_ref().map_or(0, |o| o.folders.len()),
             noms_cours,
+            dossiers_de_cours: cours,
         })
     }
 }
@@ -502,6 +506,51 @@ fn ranger(
     a_nommer.map(Rangement::ANommer)
 }
 
+/// Les dossiers de cours : ceux qui ont un sigle, et ceux rangés directement
+/// dans un trimestre (« Automne 2026 / Math2 »), sauf s'ils rangent eux-mêmes
+/// des cours. Un dossier marqué « pas un cours » n'en est pas un.
+fn dossiers_de_cours(
+    liste: &[Dossier],
+    dossiers: &HashMap<&str, &Dossier>,
+    sigles: &HashMap<String, String>,
+) -> Vec<DossierDeCours> {
+    let parents = |d: &Dossier| {
+        let de = |d: &&Dossier| {
+            d.parent_id
+                .as_deref()
+                .and_then(|p| dossiers.get(p))
+                .copied()
+        };
+        // Borné, au cas où les parents feraient une boucle.
+        std::iter::successors(de(&d), de).take(liste.len())
+    };
+    let le_sigle = |d: &Dossier| match sigles.get(&d.id) {
+        Some(s) => Some(s.clone()).filter(|s| !s.is_empty()),
+        None => sigle(&d.name),
+    };
+    let range_des_cours: HashSet<&str> = (liste.iter())
+        .filter(|d| le_sigle(d).is_some())
+        .flat_map(|d| parents(d).map(|p| p.id.as_str()))
+        .collect();
+    let un_cours = |d: &Dossier| {
+        let trimestre = |d: &Dossier| Trimestre::lire(&d.name);
+        let sigle = le_sigle(d);
+        let dans_un_trimestre = || {
+            !sigles.contains_key(&d.id)
+                && !range_des_cours.contains(d.id.as_str())
+                && trimestre(d).is_none()
+                && parents(d).next().and_then(trimestre).is_some()
+        };
+        (sigle.is_some() || dans_un_trimestre()).then(|| DossierDeCours {
+            id: d.id.clone(),
+            nom: d.name.clone(),
+            sigle,
+            trimestre: trimestre(d).or_else(|| parents(d).find_map(trimestre)),
+        })
+    };
+    liste.iter().filter_map(un_cours).collect()
+}
+
 /// « Automne 2026 / Math2 » : le nom du dossier précédé de ses parents.
 fn chemin_du_dossier(dossiers: &HashMap<&str, &Dossier>, id: &str) -> String {
     let mut noms = Vec::new();
@@ -751,6 +800,71 @@ mod tests {
             chemin_du_dossier(&d, "f_exos"),
             "Automne 2026 / Math2 / Exercices"
         );
+    }
+
+    /// (id, nom, parent) → (nom, sigle, trimestre).
+    fn cours_de(
+        liste: &[(&str, &str, Option<&str>)],
+        sigles: &[(&str, &str)],
+    ) -> Vec<(String, Option<String>, Option<String>)> {
+        let liste: Vec<Dossier> = (liste.iter())
+            .map(|(id, nom, parent)| Dossier {
+                id: id.to_string(),
+                name: nom.to_string(),
+                parent_id: parent.map(String::from),
+            })
+            .collect();
+        let par_id = liste.iter().map(|d| (d.id.as_str(), d)).collect();
+        let sigles = (sigles.iter())
+            .map(|(id, s)| (id.to_string(), s.to_string()))
+            .collect();
+        dossiers_de_cours(&liste, &par_id, &sigles)
+            .into_iter()
+            .map(|d| (d.nom, d.sigle, d.trimestre.map(|t| t.to_string())))
+            .collect()
+    }
+
+    #[test]
+    fn les_cours_viennent_des_dossiers_et_de_leurs_parents() {
+        let barre = [
+            ("a", "A2026", None),
+            ("math", "Math2", Some("a")),
+            ("ch1", "Chapitre 1", Some("math")),
+            ("osa", "OSA", Some("a")),
+            ("club", "Club", Some("a")),
+            ("h", "Hiver 2027", None),
+            ("genie", "Génie", Some("h")),
+            ("gel", "GEL-9999", Some("genie")),
+            ("labos", "Labos", Some("gel")),
+            ("ift", "E2027 · IFT-1004", None),
+            ("mat", "MAT-1900", None),
+            ("rev", "Révisions", None),
+        ];
+        let sigles = [("osa", "GEL-1002"), ("club", "")];
+        let attendu = [
+            ("Math2", None, Some("Automne 2026")),
+            ("OSA", Some("GEL-1002"), Some("Automne 2026")),
+            ("GEL-9999", Some("GEL-9999"), Some("Hiver 2027")),
+            ("E2027 · IFT-1004", Some("IFT-1004"), Some("Été 2027")),
+            ("MAT-1900", Some("MAT-1900"), None),
+        ]
+        .map(|(n, s, t)| (n.to_string(), s.map(String::from), t.map(String::from)));
+        assert_eq!(cours_de(&barre, &sigles), attendu);
+        // Des parents en boucle ne bloquent rien.
+        let boucle = [("x", "H2027", Some("y")), ("y", "Cours", Some("x"))];
+        assert_eq!(cours_de(&boucle, &[]).len(), 1);
+    }
+
+    /// La barre latérale de Tristan : cinq cours sans sigle sous l'automne.
+    #[test]
+    fn les_cinq_cours_d_automne_sans_rien_entrer() {
+        let donnees =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/donnees-learnharness-reelles");
+        let l = FichiersLocaux::new(donnees).lire().unwrap();
+        let noms: Vec<&str> = l.dossiers_de_cours.iter().map(|d| d.nom.as_str()).collect();
+        assert_eq!(noms, ["Math2", "Circuits", "Mesures", "OSA", "Logique"]);
+        let automne = Trimestre::lire("Automne 2026");
+        assert!(l.dossiers_de_cours.iter().all(|d| d.trimestre == automne));
     }
 
     #[test]

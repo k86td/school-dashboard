@@ -13,6 +13,7 @@
 //!   Claude Code en arrière-plan).
 //! - [`settings`] : le fichier de réglages local.
 //! - [`today`] : la liste « Aujourd'hui » envoyée à l'écran.
+//! - [`trimestre`] : les sessions d'université, comme « Hiver 2027 ».
 
 pub mod calendar;
 pub mod google;
@@ -23,6 +24,7 @@ pub mod perf;
 pub mod priorities;
 pub mod settings;
 pub mod today;
+pub mod trimestre;
 pub mod vagues;
 
 /// Point d'entrée commun au bureau et, plus tard, au mobile.
