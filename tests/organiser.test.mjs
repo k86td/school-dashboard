@@ -20,6 +20,7 @@ const page = createContext({
   invoke: async () => structuredClone(recu),
   dateDuJour: () => "2027-01-20",
   montrerErreur: (e) => erreurs.push(e),
+  montrerLesCours() {},
   setTimeout: (f, ms) => ((attente = { f, ms }), 1),
   clearTimeout: () => (attente = null),
 });

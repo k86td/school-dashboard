@@ -240,6 +240,7 @@ function documentCarte(doc) {
 let montre = "";
 
 function montrerOrganiser(v) {
+  montrerLesCours(v.trimestres);
   montre = JSON.stringify(v);
   const select = document.getElementById("depot-cours");
   const choisi = select.value;

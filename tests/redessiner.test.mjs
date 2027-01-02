@@ -171,6 +171,7 @@ test("Organiser ne se refait que si un document a changé, et suit une analyse e
   let refaits = 0;
   parId("documents").replaceChildren = () => refaits++;
   parId("depot-cours").replaceChildren = () => {};
+  globalThis.montrerLesCours = () => {};
   runInThisContext(`const { invoke } = window.__TAURI__.core;${readFileSync(new URL("../v2/ui/organiser.js", import.meta.url), "utf8")}`);
   const afficher = async () => {
     await runInThisContext("afficherOrganiser()");
