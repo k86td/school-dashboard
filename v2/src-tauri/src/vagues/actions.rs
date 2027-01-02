@@ -22,12 +22,11 @@ use crate::calendar::Sorte;
 /// Heures par jour au plus, à la poignée.
 const JOURNEE_MAX: f64 = 16.0;
 
-/// Ce qu'une action change : le plan, et le maximum d'heures par semaine
+/// Ce qu'une action change : le plan, avec le maximum d'heures par semaine
 /// (le réglage « heures d'école par semaine »).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Etat {
     pub plan: Plan,
-    pub max: f64,
 }
 
 /// Une partie, telle que l'écran la renvoie dans « Modifier les champs ».
@@ -802,7 +801,7 @@ impl Etat {
                     }
                 }
             }
-            Action::Maximum { h } => self.max = heures(*h, 168.0)?.max(1.0),
+            Action::Maximum { h } => p.max = heures(*h, 168.0)?.max(1.0),
             Action::AideClaude { active } => p.aide_claude = *active,
             Action::Rendre { d, rendus, note } => {
                 passe(*d)?;

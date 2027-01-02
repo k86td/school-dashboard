@@ -18,6 +18,7 @@ pub mod actions;
 pub mod aide;
 pub mod calcul;
 pub mod modele;
+pub mod plafond;
 pub mod retours;
 pub mod series;
 pub mod suivi;
@@ -60,10 +61,11 @@ pub fn mettre_a_jour<R>(
 ) -> Result<(R, Etat), String> {
     let mut o = ouvert();
     let reglages = crate::settings::de_l_app(app)?;
+    let max = crate::priorities::heures_par_semaine(&reglages);
     let mut etat = Etat {
-        max: crate::priorities::heures_par_semaine(&reglages),
         plan: reglages.plan,
     };
+    etat.plan.max = max;
     let garde = etat.clone();
     etat.plan.cles_en_jours();
     let r = suivre(&mut etat);
@@ -83,8 +85,8 @@ pub fn mettre_a_jour<R>(
 fn garder(app: &tauri::AppHandle, etat: &Etat) -> Result<(), String> {
     crate::settings::modifier(app, |r| {
         r.plan = etat.plan.clone();
-        if (crate::priorities::heures_par_semaine(r) - etat.max).abs() > 0.001 {
-            r.heures_par_semaine = Some(etat.max);
+        if (crate::priorities::heures_par_semaine(r) - etat.plan.max).abs() > 0.001 {
+            r.heures_par_semaine = Some(etat.plan.max);
         }
     })
 }

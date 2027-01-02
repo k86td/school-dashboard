@@ -296,14 +296,14 @@ pub fn vue(etat: &Etat, t: i64) -> Vue {
     let journees = journees(&c);
     let manque = c.manque.iter().max_by(|a, b| a.1.total_cmp(&b.1)).cloned();
     let depasse = (c.w0..c.semaines)
-        .filter(|&w| c.total[w] > etat.max + DEPASSEMENT)
+        .filter(|&w| c.total[w] > plan.max + DEPASSEMENT)
         .max_by(|&a, &b| c.total[a].total_cmp(&c.total[b]))
-        .map(|w| (w, c.total[w] - etat.max));
+        .map(|w| (w, c.total[w] - plan.max));
     Vue {
         aujourdhui: t,
         debut: c.debut,
         w0: c.w0,
-        max: etat.max,
+        max: plan.max,
         cours: noms_courts(&plan.cours)
             .into_iter()
             .zip(&plan.cours)

@@ -30,7 +30,13 @@ fn maquette() -> Vec<Cas> {
 fn depart() -> (Etat, i64) {
     let plan = maquette().remove(0).plan;
     let t = plan.jour.unwrap().0;
-    (Etat { plan, max: 16.0 }, t)
+    (avec_max(plan, 16.0), t)
+}
+
+fn avec_max(plan: Plan, max: f64) -> Etat {
+    Etat {
+        plan: Plan { max, ..plan },
+    }
 }
 
 fn faire(e: &mut Etat, t: i64, a: Action) {
@@ -582,10 +588,7 @@ fn plus_et_moins_reglent_les_heures_du_jour() {
         let debut = cas.plan.jour.unwrap().0;
         for t in debut..debut + 6 {
             for sens in [[0.5; 4], [-0.5; 4], [0.5, -0.5, -0.5, 0.5]] {
-                let mut e = Etat {
-                    plan: cas.plan.clone(),
-                    max: 16.0,
-                };
+                let mut e = avec_max(cas.plan.clone(), 16.0);
                 for h in sens {
                     let avant = heures(&e, t, t);
                     let ou = format!("{} : {}, {h}", cas.nom, Jour(t));
@@ -640,9 +643,9 @@ fn une_journee_reglee_change_ce_jour_la() {
     let mut projet = Etat {
         plan: Plan {
             jour: Some(Jour(t)),
+            max: 14.0,
             ..Plan::default()
         },
-        max: 14.0,
     };
     faire(
         &mut projet,
@@ -672,12 +675,8 @@ fn une_journee_reglee_change_ce_jour_la() {
     let mut departs = vec![(projet, t)];
     for cas in maquette() {
         let t = cas.plan.jour.unwrap().0;
-        let max = 16.0;
-        let e = Etat {
-            plan: cas.plan,
-            max,
-        };
-        departs.push((e, t));
+        departs.push((avec_max(cas.plan.clone(), f64::INFINITY), t));
+        departs.push((avec_max(cas.plan, 16.0), t));
     }
     let bloc = |e: &Etat, t: i64| repartir(&e.plan, t).journee(t).first().cloned();
     let avant: [fn(&mut Etat, i64, Option<Prevu>); 4] = [
@@ -722,7 +721,9 @@ fn une_journee_reglee_change_ce_jour_la() {
                             assert!(ecart < 0.01, "{ou}");
                         }
                         if d == t && pas > 0.0 {
-                            assert!(heures(&e, t, d + 1) < suivant + 0.26, "{ou}");
+                            // Une semaine pleine fait bouger un bloc entier, de 30 minutes.
+                            let marge = if e.plan.max.is_finite() { 0.51 } else { 0.26 };
+                            assert!(heures(&e, t, d + 1) < suivant + marge, "{ou}");
                         }
                     }
                 }
@@ -1457,7 +1458,7 @@ fn le_pourcent_vient_de_learnharness_sauf_s_il_est_mis_a_la_main() {
 
     // « C'est fait » note le temps, mais laisse le % à LearnHarness.
     let t = Jour::lire("2027-02-04").unwrap().0;
-    let mut etat = Etat { plan: p, max: 14.0 };
+    let mut etat = avec_max(p, 14.0);
     faire(&mut etat, t, noter(t, "GEL-9999/Intra", 0.5));
     assert_eq!(pc(&etat.plan)[1..3], [0.0, 50.0]);
     assert_eq!(etat.plan.heures_faites(t), 0.5);
@@ -1500,7 +1501,7 @@ fn ce_qui_n_est_pas_note_devient_du_retard() {
     // « Je l'avais fait » : la séance va au bon jour, le retard baisse.
     let t = Jour::lire("2027-02-05").unwrap().0;
     let m = p.manques[&d][0].clone();
-    let mut etat = Etat { plan: p, max: 14.0 };
+    let mut etat = avec_max(p, 14.0);
     faire(
         &mut etat,
         t,
@@ -2003,4 +2004,88 @@ fn le_retour_refait_la_copie_de_la_seance() {
     super::ranger_la_copie(&mut e.plan, &k, &neuve, "E3".into());
     assert_eq!(copie(&mut e), Some("E3".to_string()));
     assert_eq!(e.plan.copies_a_enlever, ["E2"]);
+}
+/// Une session de cinq cours, avec cinq examens en onze jours (les données de
+/// `perf.mjs`), sans rien de réglé à la main.
+fn session_chargee(max: f64) -> (Etat, i64) {
+    let json = include_str!("../../tests/donnees-perf/ca.k86td.dashboard-etude/reglages.json");
+    let v: serde_json::Value = serde_json::from_str(json).unwrap();
+    let plan: Plan = serde_json::from_value(v["plan"].clone()).unwrap();
+    let t = plan.jour.unwrap().0;
+    let mut e = avec_max(plan, max);
+    faire(&mut e, t, Action::ToutAuto);
+    (e, t)
+}
+
+#[test]
+fn le_maximum_tient_tout_seul() {
+    let (e, t) = session_chargee(f64::INFINITY);
+    let libre = repartir(&e.plan, t);
+    assert!(semaine(&e, t, t) > 52.0);
+    for max in [45.0, 40.0, 35.0] {
+        let (e, t) = session_chargee(max);
+        let c = repartir(&e.plan, t);
+        let a_venir = &c.total[c.w0..];
+        assert!(
+            a_venir.iter().all(|h| *h < max + 0.1),
+            "{max} : {a_venir:?}"
+        );
+        let (a, b): (f64, f64) = (libre.total.iter().sum(), c.total.iter().sum());
+        assert!((a - b).abs() < 0.1, "{max} : {a} et {b}");
+        assert!(c.manque.is_empty());
+    }
+    // Rien ne dépasse : rien ne bouge, même à la fin d'une semaine.
+    let (e, t) = session_chargee(60.0);
+    for d in t..t + 7 {
+        let mut libre = e.plan.clone();
+        libre.max = f64::INFINITY;
+        assert_eq!(repartir(&e.plan, d).x, repartir(&libre, d).x);
+    }
+}
+
+#[test]
+fn une_semaine_entamee_compte_ce_qui_est_fait() {
+    let (mut e, t) = session_chargee(40.0);
+    // Le vendredi, 36 h de faites, et rien de pressé : 4 h au plus d'ici lundi.
+    for d in t..t + 4 {
+        faire(
+            &mut e,
+            d,
+            noter(d, "GEL-9999/projet-d-equipe-rapport-final", 9.0),
+        );
+    }
+    let dus = |i: &&mut Travail| i.date.0 <= t + 7;
+    for i in e.plan.travaux.iter_mut().filter(dus) {
+        i.parties.iter_mut().for_each(|s| s.p = 98.0);
+    }
+    let c = repartir(&e.plan, t + 4);
+    assert_eq!(c.faites[c.w0], 36.0);
+    assert!(c.total[c.w0] < 40.1, "{:?}", c.total);
+    assert!(c.total[c.w0 + 1] > 39.0, "{:?}", c.total);
+}
+
+#[test]
+fn ce_que_tristan_regle_gagne_sur_le_maximum() {
+    let (depart, t) = session_chargee(40.0);
+    let d = t + 14;
+    let mut e = depart.clone();
+    faire(&mut e, t, Action::Semaine { d, h: 48.0 });
+    assert!(proche(semaine(&e, t, d), 48.0));
+    // Deux heures de plus un jour d'une semaine déjà pleine.
+    let mut e = depart.clone();
+    let h = heures(&e, t, t + 1) + 2.0;
+    faire(&mut e, t, Action::Journee { d: t + 1, h });
+    assert!(proche(heures(&e, t, t + 1), h));
+    assert!((semaine(&e, t, t) - 42.0).abs() < 0.3);
+    // Après un examen, les heures ajoutées vont à ce qui reste à faire.
+    let plan = maquette().remove(7).plan;
+    let e = avec_max(plan, 14.0);
+    let t = e.plan.jour.unwrap().0;
+    for d in t + 9..t + 12 {
+        for h in [1.0, 2.0, 3.0, 4.0] {
+            let mut e = e.clone();
+            faire(&mut e, t, Action::Journee { d, h });
+            assert_eq!(heures(&e, t, d), h, "{} : {h}", Jour(d));
+        }
+    }
 }
