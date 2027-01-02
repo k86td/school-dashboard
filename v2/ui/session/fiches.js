@@ -131,7 +131,7 @@ export const brancherJour = (d, permis, choisir) => {
 };
 
 const optionsCours = (choisi) => {
-  const sigles = vue.cours.map((c) => c.sigle).filter(Boolean);
+  const sigles = [...new Set([...vue.cours.map((c) => c.sigle), ...ui.sigles])].filter(Boolean);
   return [
     ...sigles.map((s) => `<option value="${esc(s)}"${s === choisi ? " selected" : ""}>${esc(s)}</option>`),
     `<option value=""${choisi ? "" : " selected"}>Aucun cours</option>`,

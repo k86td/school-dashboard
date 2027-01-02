@@ -66,7 +66,8 @@ Pour un paquet installable : `cargo install tauri-cli --version "^2"`, puis `car
    dans un terminal pour te connecter à ton compte : sinon l'analyse échoue et la carte le dit.
    En haut de la page, tes cours sont rangés par session. L'app la trouve toute seule : le dossier
    parent dans LearnHarness (« H2027 », « Hiver 2027 », « Automne 2026 »…) ou les dates des
-   échéances, la plus récente des deux.
+   échéances, la plus récente des deux. « Ajouter un cours » en range un à la main, sans
+   LearnHarness ni Claude ; touche un cours pour changer sa session. Ton choix gagne toujours.
 7. **Réorganiser en cours de session** : touche un travail, dans « À venir » ou dans le plan, pour
    ouvrir sa fiche : « Modifier les champs » (nom, cours, date, heure, poids, durée) ou Supprimer
    (deux touchers ; dans SchoolDashboard, l'événement va dans la corbeille de Google Agenda). Un plan de cours mis à jour : Réanalyser. Seul ce que le document a changé

@@ -13,9 +13,11 @@ use serde::Serialize;
 use crate::calendar::Echeance;
 use crate::learnharness::{par_cours, DossierANommer, Lecture, Progression};
 use crate::organiser::claude::Chapitre;
+use crate::organiser::cours::sigles_a_venir;
 use crate::priorities;
 use crate::settings::Reglages;
 use crate::vagues::actions::Etat;
+use crate::vagues::modele::Jour;
 use crate::vagues::suivi::{synchroniser, Lectures};
 
 /// Ce que l'écran peut proposer de faire à côté d'un avis.
@@ -44,6 +46,9 @@ pub struct Autour {
     /// La progression de chaque cours lue dans LearnHarness, tant que le plan
     /// est vide : on voit que la lecture marche.
     pub cours: Vec<ApercuCours>,
+    /// Sigles des cours de la session courante et des suivantes, pour les
+    /// offrir quand on ajoute un travail.
+    pub sigles: Vec<String>,
 }
 
 /// Un cours qui a des échéances (ex. GEL-9999) sans dossier LearnHarness
@@ -257,6 +262,7 @@ pub fn assembler(aujourdhui: &str, sources: Sources, etat: &mut Etat) -> Autour 
             &a_nommer,
         ),
         cours: if plan_vide { apercu } else { Vec::new() },
+        sigles: Vec::new(),
     }
 }
 
@@ -292,16 +298,18 @@ pub(crate) async fn preparer(
     app: &tauri::AppHandle,
     aujourdhui: &str,
 ) -> Result<(Autour, Etat), String> {
-    if priorities::jour(aujourdhui).is_none() {
+    let Some(jour) = priorities::jour(aujourdhui).map(Jour) else {
         return Err(format!("Date invalide : « {aujourdhui} »."));
-    }
+    };
     let reglages = crate::settings::de_l_app(app)?;
     let echeances = lire_echeances(app, &reglages).await;
     let atelier = crate::organiser::magasin_de_l_app(app)?
         .charger()
         .unwrap_or_default();
+    let learnharness = crate::learnharness::lire_learnharness(app);
+    let sigles = sigles_a_venir(&atelier, learnharness.as_ref().ok(), &reglages, jour);
     let sources = Sources {
-        learnharness: crate::learnharness::lire_learnharness(app),
+        learnharness,
         echeances,
         locales: atelier
             .echeances_locales
@@ -311,7 +319,10 @@ pub(crate) async fn preparer(
         chapitres: atelier.chapitres_connus(),
         reglages,
     };
-    crate::vagues::mettre_a_jour(app, |etat| assembler(aujourdhui, sources, etat))
+    crate::vagues::mettre_a_jour(app, |etat| Autour {
+        sigles,
+        ..assembler(aujourdhui, sources, etat)
+    })
 }
 
 #[cfg(test)]
