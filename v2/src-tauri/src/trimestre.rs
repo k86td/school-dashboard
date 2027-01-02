@@ -5,6 +5,8 @@
 
 use std::fmt;
 
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
 use crate::calendar::api_google::date_civile;
 use crate::vagues::modele::Jour;
 
@@ -36,6 +38,20 @@ impl Trimestre {
         Trimestre { annee, saison }
     }
 
+    /// `n` trimestres plus tard, ou plus tôt.
+    pub fn plus(self, n: i64) -> Trimestre {
+        let rang = self.annee * 3 + self.saison as i64 + n;
+        let (saison, _) = SAISONS[rang.rem_euclid(3) as usize];
+        let annee = rang.div_euclid(3);
+        Trimestre { annee, saison }
+    }
+
+    /// « H2027 », comme il est gardé dans les réglages.
+    pub fn code(self) -> String {
+        let lettre = ["H", "E", "A"][self.saison as usize];
+        format!("{lettre}{}", self.annee)
+    }
+
     /// Le trouve dans un nom de dossier : « H2027 », « Hiver 2027 »,
     /// « GEL A2026 ».
     pub fn lire(texte: &str) -> Option<Trimestre> {
@@ -58,6 +74,20 @@ impl Trimestre {
             let annee = annee.parse().ok().filter(|a| (2000..2100).contains(a))?;
             Some(Trimestre { annee, saison })
         })
+    }
+}
+
+impl Serialize for Trimestre {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.code())
+    }
+}
+
+impl<'de> Deserialize<'de> for Trimestre {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Trimestre, D::Error> {
+        let texte = String::deserialize(d)?;
+        Trimestre::lire(&texte)
+            .ok_or_else(|| serde::de::Error::custom(format!("« {texte} » n'est pas une session")))
     }
 }
 
@@ -115,5 +145,23 @@ mod tests {
         }
         assert!(du("2026-12-31") < du("2027-01-01"));
         assert!(du("2027-01-01") < du("2027-05-01"));
+    }
+
+    #[test]
+    fn plus_tard_plus_tot_et_garde_en_code() {
+        let hiver = Trimestre::lire("H2027").unwrap();
+        let codes: Vec<String> = (-3..=3).map(|n| hiver.plus(n).code()).collect();
+        let attendu = [
+            "H2026", "E2026", "A2026", "H2027", "E2027", "A2027", "H2028",
+        ];
+        assert_eq!(codes, attendu);
+        for n in -3..=3 {
+            let texte = serde_json::to_string(&hiver.plus(n)).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Trimestre>(&texte).unwrap(),
+                hiver.plus(n)
+            );
+        }
+        assert!(serde_json::from_str::<Trimestre>("\"bientôt\"").is_err());
     }
 }
