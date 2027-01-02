@@ -8,6 +8,8 @@ pub mod fichiers;
 
 use serde::Serialize;
 
+use crate::trimestre::Trimestre;
+
 /// Le genre d'une session LearnHarness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -113,6 +115,17 @@ pub struct DossierANommer {
     pub chemin: String,
 }
 
+/// Un dossier de cours de la barre latérale, même sans session dedans.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DossierDeCours {
+    pub id: String,
+    /// Nom du dossier, ex. « Math2 ».
+    pub nom: String,
+    pub sigle: Option<String>,
+    /// Lu dans son nom ou dans ceux de ses parents, ex. « Automne 2026 ».
+    pub trimestre: Option<Trimestre>,
+}
+
 /// Ce que l'écran lit de LearnHarness.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Lecture {
@@ -126,6 +139,7 @@ pub struct Lecture {
     pub nb_dossiers: usize,
     /// Nom du dossier de chaque cours (sigle → « Math2 »), pour l'affichage.
     pub noms_cours: std::collections::HashMap<String, String>,
+    pub dossiers_de_cours: Vec<DossierDeCours>,
 }
 
 /// Ce que le reste de l'app attend de LearnHarness.
@@ -203,6 +217,10 @@ pub fn sigle(nom: &str) -> Option<String> {
                 .iter()
                 .collect::<String>()
                 .to_ascii_uppercase();
+            // « Ete 2027 » est un trimestre.
+            if lettres == "ETE" {
+                continue;
+            }
             let chiffres: String = c[i..i + 4].iter().collect();
             return Some(format!("{lettres}-{chiffres}"));
         }
@@ -260,6 +278,7 @@ mod tests {
         assert_eq!(sigle("MAT-19000"), None);
         assert_eq!(sigle("XMAT-1900"), None);
         assert_eq!(sigle("H2027"), None);
+        assert_eq!(sigle("Ete 2027"), None);
         assert_eq!(sigle("éMAT-1900"), None);
     }
 }
