@@ -2094,10 +2094,12 @@ fn ce_que_tristan_regle_gagne_sur_le_maximum() {
 fn quand_tout_ne_rentre_pas_l_app_depasse_juste_assez() {
     let (mut e, t) = session_chargee(30.0);
     let c = repartir(&e.plan, t);
-    // Cinq examens en onze jours : 33 h pendant deux semaines, pas 52.
+    // Cinq examens en onze jours : 35 h la première semaine, pas 52.
     let h = &c.total[c.w0..];
-    assert!(h[..2].iter().all(|h| *h > 32.0 && *h < 33.5), "{h:?}");
-    assert!(h[2..].iter().all(|h| *h < 30.6), "{h:?}");
+    assert!(h[0] > 33.0 && h[0] < 35.5, "{h:?}");
+    assert!(h[1..].iter().all(|h| *h < 30.6), "{h:?}");
+    // La veille de l'examen du mardi : au plus le double d'une journée moyenne.
+    assert!(heures(&e, t, t + 7) <= 9.0);
     assert!(c.manque.is_empty());
     // Une semaine plus basse à la main : l'autre prend le reste.
     faire(&mut e, t, Action::Semaine { d: t + 7, h: 25.0 });

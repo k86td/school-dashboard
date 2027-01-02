@@ -1,5 +1,5 @@
-//! Tenir le maximum d'heures par semaine : la place de chaque semaine, et de
-//! combien dépasser quand tout ne rentre pas.
+//! Tenir le maximum d'heures par semaine : la place de chaque semaine, celle
+//! des jours avant une échéance, et de combien dépasser quand rien ne rentre.
 
 /// Une journée prend au plus ce nombre de fois la moyenne d'une semaine pleine.
 const BLITZ: f64 = 2.0;
@@ -80,6 +80,31 @@ impl Semaines<'_> {
         l.filter(|(&fin, _)| fin <= f).map(|(_, h)| h).sum()
     }
 
+    /// Les échéances de la semaine `w` qui laissent trop peu de jours pour y
+    /// mettre une semaine pleine.
+    fn milieu(&self, w: usize) -> Vec<i64> {
+        let (a, b) = self.bornes(w);
+        let mut l: Vec<i64> = (self.fins.iter().copied())
+            .filter(|&f| f > a && f < b && BLITZ * ((f - a) as f64) < 7.0)
+            .collect();
+        l.sort_unstable();
+        l.dedup();
+        l
+    }
+
+    /// La place du début de la semaine `s` au jour `f` de la semaine `w`, avec `max`
+    /// heures par semaine. Une échéance en début de semaine fait monter les
+    /// semaines d'avant, pas la sienne.
+    fn place_avant(&self, s: usize, w: usize, f: i64, max: f64) -> f64 {
+        let avant: f64 = (s..w).map(|w| self.place(w, max)).sum();
+        avant
+            + if f == self.bornes(w).1 {
+                self.place(w, max)
+            } else {
+                (self.place(w, self.max)).min(self.debut_de(w, f, self.max))
+            }
+    }
+
     /// Le plus petit maximum qui donne `h` heures de place, s'il y en a un.
     fn juste_assez(&self, h: f64, place: impl Fn(f64) -> f64) -> Option<f64> {
         let (mut bas, mut haut) = (self.max, MAXIMUM);
@@ -101,46 +126,62 @@ impl Semaines<'_> {
         // `avant` : ce qui est déjà placé, ou perdu, avant la semaine `s`.
         let (mut s, mut avant) = (self.w0, 0.0);
         loop {
-            let place = |w: usize, max: f64| (s..=w).map(|w| self.place(w, max)).sum::<f64>();
             let mut pire: Option<(Depassement, f64)> = None;
             let mut perdues = 0.0;
             for w in s..nb {
                 let fin = self.bornes(w).1;
-                let h = self.dues(fin) - avant - perdues;
-                if place(w, self.max) >= h - 0.01 {
-                    continue;
-                }
-                let Some(max) = self.juste_assez(h, |max| place(w, max)) else {
-                    // Les heures réglées à la main ne suffisent pas.
-                    perdues += h - place(w, MAXIMUM);
-                    continue;
-                };
-                if pire.is_none_or(|(p, _)| max > p.max) {
-                    let (de, a) = (s, w);
-                    let dernier = (self.fins.iter().copied()).filter(|&x| x <= fin).max();
-                    let fin = dernier.unwrap_or(fin);
-                    pire = Some((Depassement { de, a, max, fin }, perdues));
+                for f in self.milieu(w).into_iter().chain([fin]) {
+                    let h = self.dues(f) - avant - perdues;
+                    let place = |max: f64| self.place_avant(s, w, f, max);
+                    if place(self.max) >= h - 0.01 {
+                        continue;
+                    }
+                    let Some(max) = self.juste_assez(h, place) else {
+                        // Rien à y faire : la journée monte, ou les heures
+                        // réglées à la main ne suffisent pas.
+                        if f == fin {
+                            perdues += h - place(MAXIMUM);
+                        }
+                        continue;
+                    };
+                    if pire.is_none_or(|(p, _)| max > p.max) {
+                        let (de, a) = (s, if f == fin { w } else { w - 1 });
+                        let fin = (self.fins.iter().copied()).filter(|&x| x <= f).max();
+                        let fin = fin.unwrap_or(f);
+                        pire = Some((Depassement { de, a, max, fin }, perdues));
+                    }
                 }
             }
             let Some((p, perdues)) = pire else {
                 return trouves;
             };
-            avant += perdues + place(p.a, p.max);
+            avant += perdues + (p.de..=p.a).map(|w| self.place(w, p.max)).sum::<f64>();
             s = p.a + 1;
             trouves.push(p);
         }
     }
 
-    /// Ce que chaque semaine peut prendre, avec les dépassements.
+    /// Une limite par semaine, et une par échéance en milieu de semaine : sans
+    /// elle, un examen du mardi mettrait toute la semaine dans son lundi.
     pub fn limites(&self) -> (Vec<Depassement>, Vec<Limite>) {
         let plus = self.depassements();
-        let limites = (self.w0..self.prises.len()).map(|w| {
-            let trop = plus.iter().find(|p| p.de <= w && w <= p.a);
-            let qui = (0..self.fins.len()).collect();
-            let h = self.place(w, trop.map_or(self.max, |p| p.max));
-            Limite { w, qui, h }
-        });
-        let limites = limites.collect();
+        let tous: Vec<usize> = (0..self.fins.len()).collect();
+        let mut limites = Vec::new();
+        let mut avant = 0.0;
+        for w in self.w0..self.prises.len() {
+            let max = (plus.iter().find(|p| p.de <= w && w <= p.a)).map_or(self.max, |p| p.max);
+            let place = self.place(w, max);
+            for f in self.milieu(w) {
+                let qui = (tous.iter().copied())
+                    .filter(|&k| self.fins[k] <= f)
+                    .collect();
+                let h = self.debut_de(w, f, max).max(self.dues(f) - avant);
+                limites.push(Limite { w, qui, h });
+            }
+            let qui = tous.clone();
+            limites.push(Limite { w, qui, h: place });
+            avant += place;
+        }
         (plus, limites)
     }
 }
