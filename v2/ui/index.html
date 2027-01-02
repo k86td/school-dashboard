@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="ajout.css" />
     <link rel="stylesheet" href="lignes.css" />
     <link rel="stylesheet" href="retour.css" />
+    <link rel="stylesheet" href="cours.css" />
     <!-- Thème choisi (Auto, Clair, Sombre), appliqué avant le premier rendu. -->
     <script src="theme.js"></script>
   </head>
@@ -93,6 +94,8 @@
     </main>
 
     <main id="page-organiser" hidden>
+      <!-- Les cours par session (voir cours.js). -->
+      <div id="trimestres"></div>
       <form id="depot" class="carte zone-depot">
         <svg class="icone grande" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 14h-3v3h-2v-3H8v-2h3v-3h2v3h3v2zm-3-7V3.5L18.5 9H13z" /></svg>
         <p class="titre-moyen">Dépose un plan de cours ou un PDF de projet</p>
@@ -226,5 +229,6 @@
     <script src="main.js"></script>
     <script src="organiser.js"></script>
     <script type="module" src="session/index.js"></script>
+    <script type="module" src="cours.js"></script>
   </body>
 </html>
