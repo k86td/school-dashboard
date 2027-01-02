@@ -18,6 +18,8 @@ export const ui = {
   onglet: "jour",
   planPlie: localStorage.getItem("session-plan-plie") === "oui",
   planTout: false,
+  // Les cours rangés dans la session courante ou une suivante (« Organiser »).
+  sigles: [],
   // « Ajouter des heures » est ouvert : { serie, cours, pile, doux }.
   ajout: null,
   // La révision faite dont le panneau est ouvert : la clé qu'elle avait.

@@ -9,6 +9,11 @@
   gap: 0 12px;
   list-style: none;
 }
+section.trimestre > .tete {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+}
 .trimestre summary {
   flex-wrap: nowrap;
   cursor: pointer;
@@ -40,14 +45,26 @@
 .trimestre[open] summary .support {
   display: none;
 }
-.trimestre .liste li:last-child {
-  padding-bottom: 0;
+.trimestre .liste li {
+  padding: 0;
+}
+/* Toute la rangée se touche, comme une ligne de liste et non un bouton. */
+.trimestre .liste button {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-radius: var(--forme-s);
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
 }
 .trimestre .dot {
   flex: none;
   background: var(--md-outline-variant);
 }
-.trimestre .texte {
-  flex: 1;
-  min-width: 0;
+.trimestre .texte > * {
+  display: block;
 }

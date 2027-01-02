@@ -193,6 +193,18 @@ pub fn sigles<'a>(trimestres: impl Iterator<Item = &'a VueTrimestre>) -> Vec<Str
     cles.collect::<BTreeSet<String>>().into_iter().collect()
 }
 
+/// Les sigles des cours du trimestre courant et des suivants.
+pub fn sigles_a_venir(
+    atelier: &Atelier,
+    lecture: Option<&Lecture>,
+    reglages: &Reglages,
+    jour: Jour,
+) -> Vec<String> {
+    let choix = &reglages.sessions_des_cours;
+    let tous = par_trimestre(atelier, lecture, &reglages.plan, choix, jour);
+    sigles(tous.iter().filter(|t| !t.passe))
+}
+
 /// Les sessions offertes pour un cours : un an avant, un an après, et celles
 /// déjà choisies.
 pub fn offertes(choix: &Choix, aujourdhui: Jour) -> Vec<(Trimestre, String)> {
@@ -483,6 +495,13 @@ mod tests {
             ["Hiver 2027* : GEL-2000 GEL-9999", "Été 2027 : Math2"]
         );
         assert_eq!(sigles(v.iter()), ["GEL-2000", "GEL-9999"]);
+        let mars = Jour::lire("2028-03-01").unwrap();
+        let r = Reglages {
+            sessions_des_cours: [("IFT-1004".into(), t("E2028").unwrap())].into(),
+            ..Reglages::default()
+        };
+        let venir = sigles_a_venir(&Atelier::default(), Some(&l), &r, mars);
+        assert_eq!(venir, ["IFT-1004"], "GEL-9999 est passé");
         let (ajoute, math) = (&v[0].cours[0], &v[1].cours[0]);
         assert_eq!(ajoute.details, "Pas dans LearnHarness, ajouté par toi");
         assert!(ajoute.ajoute && ajoute.trouvee.is_none() && !v[0].cours[1].ajoute);

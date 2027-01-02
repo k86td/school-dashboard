@@ -35,7 +35,7 @@ function onglets() {
 const enVue = () => !($("#page-session").hidden && $("#page-aujourdhui").hidden);
 
 // Ce qui a été lu en plus du plan : avis, dossiers à relier, cours.
-let lu = { avis: [], a_relier: [], cours: [] };
+let lu = { avis: [], a_relier: [], cours: [], sigles: [] };
 
 export function toutDessiner() {
   if (!vue || !enVue()) return;
@@ -112,6 +112,7 @@ async function ouvrir() {
     const { jour } = ui;
     recevoir(recu.vue);
     lu = recu;
+    ui.sigles = lu.sigles ?? [];
     autour(lu);
     // Rien de neuf : l'écran montre déjà ce plan, et cette journée.
     if (neuf || ui.jour !== jour) toutDessiner();
